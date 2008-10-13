@@ -1047,7 +1047,11 @@ function BankItems_CreateFrames()
 	temp:SetPoint("TOPRIGHT", -20, -40)
 	temp:SetText(BANKITEMS_OPTION_TEXT)
 	temp:SetScript("OnClick", function()
-		InterfaceOptionsFrame_OpenToFrame(BANKITEMS_VERSIONTEXT)
+		if GameVersion >= 30000 then
+			InterfaceOptionsFrame_OpenToCategory(BANKITEMS_VERSIONTEXT)
+		else
+			InterfaceOptionsFrame_OpenToFrame(BANKITEMS_VERSIONTEXT)
+		end
 	end)
 
 	-- Create the 28 main bank buttons
