@@ -6,7 +6,7 @@ if GetLocale() == "deDE" then
 	BINDING_NAME_TOGGLEBANKITEMSBANK = "BankItems und alle Banktaschen ein-/ausblenden"
 	BINDING_NAME_TOGGLEBANKITEMSGUILDBANK = "BankItems Gildenbank ein-/ausblenden"
 
-	BANKITEMS_VERSIONTEXT = "BankItems v24002"
+	BANKITEMS_VERSIONTEXT = "BankItems v30000"
 	BANKITEMS_HELPTEXT1 = "/bi oder /bankitems eintippen, um BankItems zu öffnen"
 	BANKITEMS_HELPTEXT2 = "-- /bi all : Öffnet BankItems und alle Taschen (inklusive Bank)"
 	BANKITEMS_HELPTEXT3 = "-- /bi allbank : Öffnet BankItems und alle Banktaschen"

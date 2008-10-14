@@ -8,7 +8,7 @@ BINDING_NAME_TOGGLEBANKITEMSALL		= "打开离线银行及所有包裹"
 BINDING_NAME_TOGGLEBANKITEMSBANK	= "打开离线银行及银行包裹"
 BINDING_NAME_TOGGLEBANKITEMSGUILDBANK	= "打开离线公会银行"
 
-BANKITEMS_VERSIONTEXT	= "BankItems v24002"
+BANKITEMS_VERSIONTEXT	= "BankItems v30000"
 BANKITEMS_HELPTEXT1 	= "输入 /bi 或 /bankitems 打开离线银行"
 BANKITEMS_HELPTEXT2 	= "-- /bi all : 打开离线银行及所有包裹"
 BANKITEMS_HELPTEXT3 	= "-- /bi allbank : 打开离线银行及所有银行包裹"

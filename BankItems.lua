@@ -1,6 +1,6 @@
 ﻿--[[*****************************************************************
-	BankItems v24002
-	27th September 2008
+	BankItems v30000
+	14th October 2008
 
 	Author: Xinhuan @ US Blackrock Alliance
 	*****************************************************************
@@ -255,11 +255,11 @@ Xinhuan's Note:
 -- UPDATED: BankItems no longer stores iconpath data or itemcount data if it is 1. This results in roughly 30% reduction in savedvariable size.
 
 
--- 27th September 2008, by Xinhuan @ Blackrock US Alliance: Version 24002
--- For use with Live Servers v2.4.3.8606 or WotLK Beta Servers v3.0.2.8982.
+-- 14th October 2008, by Xinhuan @ Blackrock US Alliance: Version 30000
+-- For use with Live Servers v3.0.2.9056 or WotLK Beta Servers v3.0.2.9061.
 -- FIXED: Fix errors resulting from the base UI code being rewritten to use locals and "self" arguments in WotLK.
 -- UPDATED: Delay creation of some 600+ child frames and textures (mostly item buttons) until they are shown (saves 50kb). Experimental. May screw up Skinner.
-
+-- UPDATED: Add upgrade function to convert old TBC format links to new WotLK format links.
 
 
 BankItems_Save           = {}     -- table, SavedVariable, can't be local
@@ -773,6 +773,9 @@ function BankItems_Frame_OnEvent(self, event, ...)
 	elseif event == "VARIABLES_LOADED" then
 		BankItems_UpgradeDataToTBC()
 		BankItems_UpgradeDataTo24001()
+		if GameVersion >= 30000 then
+			BankItems_UpgradeDataToWrath()
+		end
 		BankItems_Initialize()
 		BankItems_Generate_ItemCache()
 
@@ -1751,6 +1754,53 @@ function BankItems_UpgradeDataTo24001()
 		end
 	end
 	BankItems_Save.Upgraded = 2
+end
+
+function BankItems_UpgradeDataToWrath()
+	if not BankItems_Save then return end
+	if BankItems_Save.Upgraded and BankItems_Save.Upgraded >= 3 then return end
+
+	local bagString
+	for key, value in pairs(BankItems_Save) do
+		if type(value) == "table" and key ~= "Behavior" and key ~= "Behavior2" then
+			for num = 1, 28 do
+				if value[num] then
+					if value[num].link then
+						value[num].link = gsub(value[num].link, "item:(.-):(.-):(.-):(.-):(.-):(.-):(.-):(.-)|h", "item:%1:%2:%3:%4:%5:%6:%7:%8:70|h")
+					end
+				end
+			end
+			for _, bagNum in ipairs(BAGNUMBERS) do
+				bagString = "Bag"..bagNum
+				if value[bagString] then
+					if value[bagString].link then
+						value[bagString].link = gsub(value[bagString].link, "item:(.-):(.-):(.-):(.-):(.-):(.-):(.-):(.-)|h", "item:%1:%2:%3:%4:%5:%6:%7:%8:70|h")
+					end
+					for bagItem = 0, max(value[bagString].size, #value[bagString]) do
+						if value[bagString][bagItem] then
+							if type(value[bagString][bagItem].link) == "string" then
+								value[bagString][bagItem].link = gsub(value[bagString][bagItem].link, "item:(.-):(.-):(.-):(.-):(.-):(.-):(.-):(.-)|h", "item:%1:%2:%3:%4:%5:%6:%7:%8:70|h")
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	for key, value in pairs(BankItems_SaveGuild) do
+		for i = 1, 6 do
+			if value[i] then
+				for j = 1, 98 do
+					if value[i][j] then
+						if value[i][j].link then
+							value[i][j].link = gsub(value[i][j].link, "item:(.-):(.-):(.-):(.-):(.-):(.-):(.-):(.-)|h", "item:%1:%2:%3:%4:%5:%6:%7:%8:70|h")
+						end
+					end
+				end
+			end
+		end
+	end
+	BankItems_Save.Upgraded = 3
 end
 
 function BankItems_SlashHandler(msg)

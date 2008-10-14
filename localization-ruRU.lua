@@ -6,7 +6,7 @@ BINDING_NAME_TOGGLEBANKITEMSALL		= "Открыть/Закрыть BankItems и �
 BINDING_NAME_TOGGLEBANKITEMSBANK	= "Открыть/Закрыть BankItems и все сумка банка"
 BINDING_NAME_TOGGLEBANKITEMSGUILDBANK	= "Открыть/Закрыть BankItems Гильд Банк"
 
-BANKITEMS_VERSIONTEXT	= "BankItems v24002"
+BANKITEMS_VERSIONTEXT	= "BankItems v30000"
 BANKITEMS_HELPTEXT1 	= "Для открытия BankItems введите: /bi или /bankitems"
 BANKITEMS_HELPTEXT2 	= "-- /bi all : открыть BankItems и все сумки"
 BANKITEMS_HELPTEXT3 	= "-- /bi allbank : открыть BankItems и все сумки банка"
