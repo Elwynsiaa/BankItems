@@ -1,5 +1,5 @@
 ﻿--[[*****************************************************************
-	BankItems v30000
+	BankItems v30001
 	14th October 2008
 
 	Author: Xinhuan @ US Blackrock Alliance
@@ -260,6 +260,11 @@ Xinhuan's Note:
 -- FIXED: Fix errors resulting from the base UI code being rewritten to use locals and "self" arguments in WotLK.
 -- UPDATED: Delay creation of some 600+ child frames and textures (mostly item buttons) until they are shown (saves 50kb). Experimental. May screw up Skinner.
 -- UPDATED: Add upgrade function to convert old TBC format links to new WotLK format links.
+
+
+-- 15th October 2008, by Xinhuan @ Blackrock US Alliance: Version 30001
+-- For use with Live Servers v3.0.2.9056 or WotLK Beta Servers v3.0.2.9061.
+-- FIXED: Fix errors that appear when opening the Addon options frame.
 
 
 BankItems_Save           = {}     -- table, SavedVariable, can't be local
@@ -3906,14 +3911,22 @@ do
 			BankItems_SelfCache = newTable()
 			BankItems_GuildCache = newTable()
 			UIDropDownMenu_DisableDropDown(BankItems_GTTDropDown)
-			OptionsFrame_DisableCheckBox(BankItems_OptionsFrame_TTSoulbound)
+			if GameVersion < 30000 then
+				OptionsFrame_DisableCheckBox(BankItems_OptionsFrame_TTSoulbound)
+			else
+				BlizzardOptionsPanel_CheckButton_Disable(BankItems_OptionsFrame_TTSoulbound)
+			end
 		else
 			BankItems_Save.TooltipInfo = true
 			BankItems_Generate_ItemCache()
 			BankItems_Generate_SelfItemCache()
 			BankItems_Generate_GuildItemCache()
 			UIDropDownMenu_EnableDropDown(BankItems_GTTDropDown)
-			OptionsFrame_EnableCheckBox(BankItems_OptionsFrame_TTSoulbound)
+			if GameVersion < 30000 then
+				OptionsFrame_EnableCheckBox(BankItems_OptionsFrame_TTSoulbound)
+			else
+				BlizzardOptionsPanel_CheckButton_Enable(BankItems_OptionsFrame_TTSoulbound)
+			end
 			BankItems_HookTooltips()
 		end
 		self:SetChecked(BankItems_Save.TooltipInfo)
@@ -4126,7 +4139,11 @@ function BankItems_Options_Init()
 		BankItems_HookTooltips()
 	else
 		UIDropDownMenu_DisableDropDown(BankItems_GTTDropDown)
-		OptionsFrame_DisableCheckBox(BankItems_OptionsFrame_TTSoulbound)
+		if GameVersion < 30000 then
+			OptionsFrame_DisableCheckBox(BankItems_OptionsFrame_TTSoulbound)
+		else
+			BlizzardOptionsPanel_CheckButton_Disable(BankItems_OptionsFrame_TTSoulbound)
+		end
 	end
 end
 
