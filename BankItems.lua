@@ -4414,7 +4414,7 @@ function BankItems_Hook_GameTooltip_SetHyperlink(self, hyperlink)
 		LootLink:Tooltips_AddAllApplicableInfo(hyperlink, self, BankItems_Quantity)
 	end
 	-- Add HealPoints extra tooltip info
-	if IsAddOnLoaded("HealPoints") and HealPoints and HealPoints.ISHEALER == 1 and HealPoints:IsActive() then
+	if IsAddOnLoaded("HealPoints") and HealPoints and HealPoints.ISHEALER == 1 and HealPoints:IsEnabled() then
 		HealPoints:DrawTooltip(self, hyperlink)
 	end
 end
