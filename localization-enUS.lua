@@ -6,7 +6,7 @@ BINDING_NAME_TOGGLEBANKITEMSALL		= "Toggle BankItems and all Bags"
 BINDING_NAME_TOGGLEBANKITEMSBANK	= "Toggle BankItems and all Bank Bags"
 BINDING_NAME_TOGGLEBANKITEMSGUILDBANK	= "Toggle BankItems Guild Bank"
 
-BANKITEMS_VERSIONTEXT	= "BankItems v30000"
+BANKITEMS_VERSIONTEXT	= "BankItems v30002"
 BANKITEMS_HELPTEXT1 	= "Type /bi or /bankitems to open BankItems"
 BANKITEMS_HELPTEXT2 	= "-- /bi all : open BankItems and all bags"
 BANKITEMS_HELPTEXT3 	= "-- /bi allbank : open BankItems and all bank bags only"

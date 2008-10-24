@@ -6,7 +6,7 @@ if GetLocale() == "frFR" then
 	BINDING_NAME_TOGGLEBANKITEMSBANK = "Ouvrir/fermer BankItems et les sacs de banque"
 	BINDING_NAME_TOGGLEBANKITEMSGUILDBANK = "Ouvrir/fermer la banque de guilde de BankItems"
 
-	BANKITEMS_VERSIONTEXT	= "BankItems v30000"
+	BANKITEMS_VERSIONTEXT	= "BankItems v30002"
 	BANKITEMS_HELPTEXT1 = "Tapez /bi ou /bankitems pour ouvrir BankItems"
 	BANKITEMS_HELPTEXT2 = "-- /bi all : ouvre BankItems et tous les sacs"
 	BANKITEMS_HELPTEXT3 = "-- /bi allbank : ouvre BankItems et uniquement tous les sacs de banque"

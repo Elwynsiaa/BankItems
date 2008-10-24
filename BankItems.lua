@@ -1,6 +1,6 @@
 ﻿--[[*****************************************************************
-	BankItems v30001
-	14th October 2008
+	BankItems v30002
+	24th October 2008
 
 	Author: Xinhuan @ US Blackrock Alliance
 	*****************************************************************
@@ -265,6 +265,12 @@ Xinhuan's Note:
 -- 15th October 2008, by Xinhuan @ Blackrock US Alliance: Version 30001
 -- For use with Live Servers v3.0.2.9056 or WotLK Beta Servers v3.0.2.9061.
 -- FIXED: Fix errors that appear when opening the Addon options frame.
+
+
+-- 24th October 2008, by Xinhuan @ Blackrock US Alliance: Version 30002
+-- FIXED: Fix errors that occur when used with HealPoints.
+-- FIXED: Fix errors that occur when clearing data of a player/guildbank.
+-- REMOVED: Removed support for Saeris' Lootlink, which is discontinued and no longer works in patch 3.0.2.
 
 
 BankItems_Save           = {}     -- table, SavedVariable, can't be local
@@ -1834,7 +1840,11 @@ function BankItems_SlashHandler(msg)
 	elseif msg == "clear" then
 		if BankItems_Frame:IsVisible() then
 			BankItems_DelPlayer(bankPlayerName)
-			BankItems_UserDropdown_OnClick(selfPlayerName)
+			if GameVersion < 30000 then
+				BankItems_UserDropdown_OnClick(selfPlayerName)
+			else
+				BankItems_UserDropdown_OnClick(nil, selfPlayerName)
+			end
 			if bankPlayerName == selfPlayerName then
 				BankItems_Generate_SelfItemCache()
 			else
@@ -1853,7 +1863,11 @@ function BankItems_SlashHandler(msg)
 		-- Now delete yourself
 		BankItems_DelPlayer(selfPlayerName)
 		BankItems_Chat(BANKITEMS_ALL_DELETED_TEXT)
-		BankItems_UserDropdown_OnClick(selfPlayerName)
+		if GameVersion < 30000 then
+			BankItems_UserDropdown_OnClick(selfPlayerName)
+		else
+			BankItems_UserDropdown_OnClick(nil, selfPlayerName)
+		end
 		BankItems_Generate_ItemCache()
 		BankItems_Generate_SelfItemCache()
 		return
@@ -4401,22 +4415,4 @@ do
 		end)
 	BankItems_ExportFrame_Scroll:SetScrollChild(BankItems_ExportFrame_ScrollText)
 end
-
-
-----------------------------------------------------------------------------------
--- Code to add additional tooltip information since the lazy authors didn't hook GameTooltip:SetHyperlink()
--- but hooked everything else (:SetBagItem, :SetLootItem, :SetQuestItem, :SetQuestLogItem, :SetTradeSkillItem,
--- :SetMerchantItem, :SetAuctionItem, :SetLootRollItem, :SetInventoryItem, :SetItemRef).
-
-function BankItems_Hook_GameTooltip_SetHyperlink(self, hyperlink)
-	-- Add Saeris Lootlink extra tooltip info
-	if IsAddOnLoaded("LootLink") and LootLink_Database then
-		LootLink:Tooltips_AddAllApplicableInfo(hyperlink, self, BankItems_Quantity)
-	end
-	-- Add HealPoints extra tooltip info
-	if IsAddOnLoaded("HealPoints") and HealPoints and HealPoints.ISHEALER == 1 and HealPoints:IsEnabled() then
-		HealPoints:DrawTooltip(self, hyperlink)
-	end
-end
-hooksecurefunc(GameTooltip, "SetHyperlink", BankItems_Hook_GameTooltip_SetHyperlink)
 
