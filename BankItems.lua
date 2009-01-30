@@ -781,7 +781,7 @@ function BankItems_Frame_OnEvent(self, event, ...)
 		BankItems_Generate_ItemCache()
 		self:UnregisterEvent(event)
 
-	elseif event == "VARIABLES_LOADED" then
+	elseif event == "ADDON_LOADED" and arg1 == "BankItems" then
 		BankItems_UpgradeDataToTBC()
 		BankItems_UpgradeDataTo24001()
 		if GameVersion >= 30000 then
@@ -789,6 +789,11 @@ function BankItems_Frame_OnEvent(self, event, ...)
 		end
 		BankItems_Initialize()
 		BankItems_Generate_ItemCache()
+		self:UnregisterEvent(event)
+
+	elseif event == "VARIABLES_LOADED" then
+		-- This overrides layout-cache.txt and also ensures all non-LoD addons have already loaded
+		BankItems_Initialize2()
 
 	end
 end
@@ -964,6 +969,7 @@ BankItems_Frame:SetScript("OnHide", BankItems_Frame_OnHide)
 BankItems_Frame:SetScript("OnEvent", BankItems_Frame_OnEvent)
 BankItems_Frame:SetScript("OnDragStart", BankItems_Frame_OnDragStart)
 BankItems_Frame:SetScript("OnDragStop", BankItems_Frame_OnDragStop)
+BankItems_Frame:RegisterEvent("ADDON_LOADED")
 BankItems_Frame:RegisterEvent("VARIABLES_LOADED")
 BankItems_Frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 BankItems_Frame:RegisterEvent("PLAYER_MONEY")
@@ -1914,7 +1920,9 @@ function BankItems_Initialize()
 	selfPlayerName = UnitName("player").."|"..selfPlayerRealm
 	BankItems_Save[selfPlayerName] = BankItems_Save[selfPlayerName] or newTable()
 	selfPlayer = BankItems_Save[selfPlayerName]
+end
 
+function BankItems_Initialize2()
 	if not BankItems_Save.pospoint then
 		BankItems_Save.pospoint = "TOPLEFT"
 		BankItems_Save.posrelpoint = "TOPLEFT"
