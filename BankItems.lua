@@ -3885,8 +3885,8 @@ do
 			self:SetChecked(true)
 			BankItems_Frame:SetAttribute("UIPanelLayout-enabled", true)
 			BankItems_ScaleSlider:SetValue(100)
-			BankItems_Chat(BANKITEMS_BAGPARENT_CAUTION11_TEXT)
-			BankItems_Chat(BANKITEMS_BAGPARENT_CAUTION12_TEXT)
+			--BankItems_Chat(BANKITEMS_BAGPARENT_CAUTION11_TEXT)
+			--BankItems_Chat(BANKITEMS_BAGPARENT_CAUTION12_TEXT)
 		end
 	end)
 
