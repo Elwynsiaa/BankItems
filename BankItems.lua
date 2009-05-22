@@ -300,7 +300,7 @@ local BankItems_GuildCache   = {} -- table, contains a cache of selected guild's
 local BankItems_TooltipCache = {} -- table, contains a cache of tooltip lines that have been added
 
 -- For fixing code differences in WotLK, remove after launch
-local GameVersion = select(4, GetBuildInfo())
+-- local GameVersion = select(4, GetBuildInfo())
 
 -- Some constants
 local BANKITEMS_BOTTOM_SCREEN_LIMIT	= 80 -- Pixels from bottom not to overlap BankItem bags
@@ -784,9 +784,7 @@ function BankItems_Frame_OnEvent(self, event, ...)
 	elseif event == "ADDON_LOADED" and arg1 == "BankItems" then
 		BankItems_UpgradeDataToTBC()
 		BankItems_UpgradeDataTo24001()
-		if GameVersion >= 30000 then
-			BankItems_UpgradeDataToWrath()
-		end
+		BankItems_UpgradeDataToWrath()
 		BankItems_Initialize()
 		BankItems_Generate_ItemCache()
 		self:UnregisterEvent(event)
@@ -1067,11 +1065,7 @@ function BankItems_CreateFrames()
 	temp:SetPoint("TOPRIGHT", -20, -40)
 	temp:SetText(BANKITEMS_OPTION_TEXT)
 	temp:SetScript("OnClick", function()
-		if GameVersion >= 30000 then
-			InterfaceOptionsFrame_OpenToCategory(BANKITEMS_VERSIONTEXT)
-		else
-			InterfaceOptionsFrame_OpenToFrame(BANKITEMS_VERSIONTEXT)
-		end
+		InterfaceOptionsFrame_OpenToCategory(BANKITEMS_VERSIONTEXT)
 	end)
 
 	-- Create the 28 main bank buttons
@@ -1218,11 +1212,7 @@ function BankItems_CreateFrames()
 	CreateFrame("Frame", "BankItems_UserDropdown", BankItems_Frame, "UIDropDownMenuTemplate")
 	BankItems_UserDropdown:SetPoint("TOPRIGHT", BankItems_Frame, "BOTTOMRIGHT", -65, 69)
 	BankItems_UserDropdown:SetHitRectInsets(16, 16, 0, 0)
-	if GameVersion >= 30000 then
-		UIDropDownMenu_SetWidth(BankItems_UserDropdown, 140)
-	else
-		UIDropDownMenu_SetWidth(140, BankItems_UserDropdown)
-	end
+	UIDropDownMenu_SetWidth(BankItems_UserDropdown, 140)
 	UIDropDownMenu_EnableDropDown(BankItems_UserDropdown)
 
 	-- Create the Export Button
@@ -1410,11 +1400,7 @@ function BankItems_CreateFrames()
 	CreateFrame("Frame", "BankItems_GuildDropdown", BankItems_GBFrame, "UIDropDownMenuTemplate")
 	BankItems_GuildDropdown:SetPoint("TOPLEFT", 8, -38)
 	BankItems_GuildDropdown:SetHitRectInsets(16, 16, 0, 0)
-	if GameVersion >= 30000 then
-		UIDropDownMenu_SetWidth(BankItems_GuildDropdown, 200)
-	else
-		UIDropDownMenu_SetWidth(200, BankItems_GuildDropdown)
-	end
+	UIDropDownMenu_SetWidth(BankItems_GuildDropdown, 200)
 	UIDropDownMenu_EnableDropDown(BankItems_GuildDropdown)
 
 	-- Create the Show All Realms checkbox
@@ -1846,11 +1832,7 @@ function BankItems_SlashHandler(msg)
 	elseif msg == "clear" then
 		if BankItems_Frame:IsVisible() then
 			BankItems_DelPlayer(bankPlayerName)
-			if GameVersion < 30000 then
-				BankItems_UserDropdown_OnClick(selfPlayerName)
-			else
-				BankItems_UserDropdown_OnClick(nil, selfPlayerName)
-			end
+			BankItems_UserDropdown_OnClick(nil, selfPlayerName)
 			if bankPlayerName == selfPlayerName then
 				BankItems_Generate_SelfItemCache()
 			else
@@ -1869,11 +1851,7 @@ function BankItems_SlashHandler(msg)
 		-- Now delete yourself
 		BankItems_DelPlayer(selfPlayerName)
 		BankItems_Chat(BANKITEMS_ALL_DELETED_TEXT)
-		if GameVersion < 30000 then
-			BankItems_UserDropdown_OnClick(selfPlayerName)
-		else
-			BankItems_UserDropdown_OnClick(nil, selfPlayerName)
-		end
+		BankItems_UserDropdown_OnClick(nil, selfPlayerName)
 		BankItems_Generate_ItemCache()
 		BankItems_Generate_SelfItemCache()
 		return
@@ -2540,9 +2518,6 @@ function BankItems_UserDropdownGenerateKeys()
 end
 
 function BankItems_UserDropdown_OnClick(button, playerName, text)
-	if GameVersion < 30000 then
-		playerName, text = button, playerName
-	end
 	text = text or gsub(playerName, "|", BANKITEMS_OF_TEXT)
 	CloseDropDownMenus()
 	BankItems_UserDropdownText:SetText(text)
@@ -3487,9 +3462,6 @@ function BankItems_GuildDropdown_Initialize()
 end
 
 function BankItems_GuildDropdown_OnClick(button, guildName, text)
-	if GameVersion < 30000 then
-		guildName, text = button, guildName
-	end
 	text = text or gsub(guildName, "(.*)|", "<%1>"..BANKITEMS_OF_TEXT)
 	CloseDropDownMenus()
 	BankItems_GuildDropdownText:SetText(text)
@@ -3712,14 +3684,9 @@ do
 	temp:SetPoint("TOPLEFT", 80, -49)
 	temp:SetText(BANKITEMS_GBANKS_TEXT)
 	temp:SetScript("OnClick", BankItems_DisplayGuildBank)
-	if GameVersion < 30000 then
-		temp2, _, temp3 = temp:GetFont()
-		temp:SetFont(temp2, 10, temp3)
-	else
-		--TOFIX
-		--temp2, _, temp3 = temp:GetNormalFontObject()
-		--temp:SetNormalFontObject(temp2, 10, temp3)
-	end
+	temp:SetNormalFontObject("GameFontHighlightSmall")
+	temp:SetHighlightFontObject("GameFontHighlightSmall")
+	temp:SetDisabledFontObject("GameFontDisableSmall")
 end
 
 
@@ -3933,22 +3900,14 @@ do
 			BankItems_SelfCache = newTable()
 			BankItems_GuildCache = newTable()
 			UIDropDownMenu_DisableDropDown(BankItems_GTTDropDown)
-			if GameVersion < 30000 then
-				OptionsFrame_DisableCheckBox(BankItems_OptionsFrame_TTSoulbound)
-			else
-				BlizzardOptionsPanel_CheckButton_Disable(BankItems_OptionsFrame_TTSoulbound)
-			end
+			BlizzardOptionsPanel_CheckButton_Disable(BankItems_OptionsFrame_TTSoulbound)
 		else
 			BankItems_Save.TooltipInfo = true
 			BankItems_Generate_ItemCache()
 			BankItems_Generate_SelfItemCache()
 			BankItems_Generate_GuildItemCache()
 			UIDropDownMenu_EnableDropDown(BankItems_GTTDropDown)
-			if GameVersion < 30000 then
-				OptionsFrame_EnableCheckBox(BankItems_OptionsFrame_TTSoulbound)
-			else
-				BlizzardOptionsPanel_CheckButton_Enable(BankItems_OptionsFrame_TTSoulbound)
-			end
+			BlizzardOptionsPanel_CheckButton_Enable(BankItems_OptionsFrame_TTSoulbound)
 			BankItems_HookTooltips()
 		end
 		self:SetChecked(BankItems_Save.TooltipInfo)
@@ -3958,11 +3917,7 @@ do
 	CreateFrame("Frame", "BankItems_GTTDropDown", BankItems_OptionsFrame, "UIDropDownMenuTemplate")
 	BankItems_GTTDropDown:SetPoint("TOPLEFT", 25, -157)
 	BankItems_GTTDropDown:SetHitRectInsets(16, 16, 0, 0)
-	if GameVersion >= 30000 then
-		UIDropDownMenu_SetWidth(BankItems_GTTDropDown, 300)
-	else
-		UIDropDownMenu_SetWidth(300, BankItems_GTTDropDown)
-	end
+	UIDropDownMenu_SetWidth(BankItems_GTTDropDown, 300)
 	UIDropDownMenu_EnableDropDown(BankItems_GTTDropDown)
 	BankItems_GTTDropDown:CreateFontString("BankItems_GTTDropDownLabel", "BACKGROUND", "GameFontNormalSmall")
 	BankItems_GTTDropDownLabel:SetPoint("BOTTOMLEFT", BankItems_GTTDropDown, "TOPLEFT", 21, 1)
@@ -3983,22 +3938,14 @@ do
 	CreateFrame("Frame", "BankItems_BehaviorDropDown", BankItems_OptionsFrame, "UIDropDownMenuTemplate")
 	BankItems_BehaviorDropDown:SetPoint("TOPLEFT", 5, -224)
 	BankItems_BehaviorDropDown:SetHitRectInsets(16, 16, 0, 0)
-	if GameVersion >= 30000 then
-		UIDropDownMenu_SetWidth(BankItems_BehaviorDropDown, 320)
-	else
-		UIDropDownMenu_SetWidth(320, BankItems_BehaviorDropDown)
-	end
+	UIDropDownMenu_SetWidth(BankItems_BehaviorDropDown, 320)
 	UIDropDownMenu_EnableDropDown(BankItems_BehaviorDropDown)
 	BankItems_BehaviorDropDown:CreateFontString("BankItems_BehaviorDropDownLabel", "BACKGROUND", "GameFontNormalSmall")
 	BankItems_BehaviorDropDownLabel:SetPoint("BOTTOMLEFT", BankItems_BehaviorDropDown, "TOPLEFT", 21, 1)
 	BankItems_BehaviorDropDownLabel:SetText(BANKITEMS_BEHAVIOR_TEXT)
 
 	-- Minimap Button Radius slider
-	if GameVersion < 30000 then
-		CreateFrame("Slider", "BankItems_ButtonRadiusSlider", BankItems_OptionsFrame, "InterfaceOptionsSliderTemplate")
-	else
-		CreateFrame("Slider", "BankItems_ButtonRadiusSlider", BankItems_OptionsFrame, "OptionsSliderTemplate")
-	end
+	CreateFrame("Slider", "BankItems_ButtonRadiusSlider", BankItems_OptionsFrame, "OptionsSliderTemplate")
 	BankItems_ButtonRadiusSlider:SetWidth(335)
 	BankItems_ButtonRadiusSlider:SetHeight(16)
 	BankItems_ButtonRadiusSlider:SetPoint("TOPLEFT", 25, -268)
@@ -4014,11 +3961,7 @@ do
 	end)
 
 	-- Minimap Button Position slider
-	if GameVersion < 30000 then
-		CreateFrame("Slider", "BankItems_ButtonPosSlider", BankItems_OptionsFrame, "InterfaceOptionsSliderTemplate")
-	else
-		CreateFrame("Slider", "BankItems_ButtonPosSlider", BankItems_OptionsFrame, "OptionsSliderTemplate")
-	end
+	CreateFrame("Slider", "BankItems_ButtonPosSlider", BankItems_OptionsFrame, "OptionsSliderTemplate")
 	BankItems_ButtonPosSlider:SetWidth(335)
 	BankItems_ButtonPosSlider:SetHeight(16)
 	BankItems_ButtonPosSlider:SetPoint("TOPLEFT", 25, -301)
@@ -4034,11 +3977,7 @@ do
 	end)
 
 	-- Transparency slider
-	if GameVersion < 30000 then
-		CreateFrame("Slider", "BankItems_TransparencySlider", BankItems_OptionsFrame, "InterfaceOptionsSliderTemplate")
-	else
-		CreateFrame("Slider", "BankItems_TransparencySlider", BankItems_OptionsFrame, "OptionsSliderTemplate")
-	end
+	CreateFrame("Slider", "BankItems_TransparencySlider", BankItems_OptionsFrame, "OptionsSliderTemplate")
 	BankItems_TransparencySlider:SetWidth(335)
 	BankItems_TransparencySlider:SetHeight(16)
 	BankItems_TransparencySlider:SetPoint("TOPLEFT", 25, -334)
@@ -4055,11 +3994,7 @@ do
 	end)
 
 	-- Scale slider
-	if GameVersion < 30000 then
-		CreateFrame("Slider", "BankItems_ScaleSlider", BankItems_OptionsFrame, "InterfaceOptionsSliderTemplate")
-	else
-		CreateFrame("Slider", "BankItems_ScaleSlider", BankItems_OptionsFrame, "OptionsSliderTemplate")
-	end
+	CreateFrame("Slider", "BankItems_ScaleSlider", BankItems_OptionsFrame, "OptionsSliderTemplate")
 	BankItems_ScaleSlider:SetWidth(335)
 	BankItems_ScaleSlider:SetHeight(16)
 	BankItems_ScaleSlider:SetPoint("TOPLEFT", 25, -367)
@@ -4161,11 +4096,7 @@ function BankItems_Options_Init()
 		BankItems_HookTooltips()
 	else
 		UIDropDownMenu_DisableDropDown(BankItems_GTTDropDown)
-		if GameVersion < 30000 then
-			OptionsFrame_DisableCheckBox(BankItems_OptionsFrame_TTSoulbound)
-		else
-			BlizzardOptionsPanel_CheckButton_Disable(BankItems_OptionsFrame_TTSoulbound)
-		end
+		BlizzardOptionsPanel_CheckButton_Disable(BankItems_OptionsFrame_TTSoulbound)
 	end
 end
 
@@ -4182,9 +4113,6 @@ function BankItems_BehaviorDropDown_Initialize()
 end
 
 function BankItems_BehaviorDropDown_OnClick(button, selected)
-	if GameVersion < 30000 then
-		selected = button
-	end
 	BankItems_Save.Behavior[selected] = not BankItems_Save.Behavior[selected]
 end
 
@@ -4201,9 +4129,6 @@ function BankItems_GuildTTDropdown_Initialize()
 end
 
 function BankItems_GuildTTDropdown_OnClick(button, guildName, text)
-	if GameVersion < 30000 then
-		guildName, text = button, guildName
-	end
 	BankItems_SaveGuild[guildName].track = not BankItems_SaveGuild[guildName].track
 	BankItems_Generate_GuildItemCache()
 	local n = 0
@@ -4306,16 +4231,9 @@ do
 	CreateFrame("Frame", "BankItems_ExportFrame_SearchDropDown", BankItems_ExportFrame, "UIDropDownMenuTemplate")
 	BankItems_ExportFrame_SearchDropDown:SetPoint("BOTTOMLEFT", -9, 45)
 	BankItems_ExportFrame_SearchDropDown:SetHitRectInsets(16, 16, 0, 0)
-	if GameVersion >= 30000 then
-		UIDropDownMenu_SetWidth(BankItems_ExportFrame_SearchDropDown, 150)
-	else
-		UIDropDownMenu_SetWidth(150, BankItems_ExportFrame_SearchDropDown)
-	end
+	UIDropDownMenu_SetWidth(BankItems_ExportFrame_SearchDropDown, 150)
 	UIDropDownMenu_EnableDropDown(BankItems_ExportFrame_SearchDropDown)
 	function BankItems_ExportFrame_SearchDropDown_OnClick(button, selected)
-		if GameVersion < 30000 then
-			selected = button
-		end
 		BankItems_Save.Behavior2[selected] = not BankItems_Save.Behavior2[selected]
 	end
 	BankItems_ExportFrame_SearchDropDown.initialize = function()
@@ -4394,27 +4312,9 @@ do
 		BankItems_ExportFrame_ScrollText:SetAutoFocus(false)
 		BankItems_ExportFrame_ScrollText:SetMultiLine(true)
 		BankItems_ExportFrame_ScrollText:SetFontObject(ChatFontNormal)
-		BankItems_ExportFrame_ScrollText:SetScript("OnTextChanged", function(self)
-			if GameVersion >= 30000 then
-				ScrollingEdit_OnTextChanged(self, BankItems_ExportFrame_Scroll)
-			else
-				ScrollingEdit_OnTextChanged(BankItems_ExportFrame_Scroll)
-			end
-		end)
-		BankItems_ExportFrame_ScrollText:SetScript("OnCursorChanged", function(self, arg1, arg2, arg3, arg4)
-			if GameVersion >= 30000 then
-				ScrollingEdit_OnCursorChanged(self, arg1, arg2, arg3, arg4)
-			else
-				ScrollingEdit_OnCursorChanged(arg1, arg2, arg3, arg4)
-			end
-		end)
-		BankItems_ExportFrame_ScrollText:SetScript("OnUpdate", function(self)
-			if GameVersion >= 30000 then
-				ScrollingEdit_OnUpdate(self, BankItems_ExportFrame_Scroll)
-			else
-				ScrollingEdit_OnUpdate(BankItems_ExportFrame_Scroll)
-			end
-		end)
+		BankItems_ExportFrame_ScrollText:SetScript("OnTextChanged", ScrollingEdit_OnTextChanged)
+		BankItems_ExportFrame_ScrollText:SetScript("OnCursorChanged", ScrollingEdit_OnCursorChanged)
+		BankItems_ExportFrame_ScrollText:SetScript("OnUpdate", ScrollingEdit_OnUpdate)
 		BankItems_ExportFrame_ScrollText:SetScript("OnEscapePressed", BankItems_ExportFrame_ScrollText.ClearFocus)
 		BankItems_ExportFrame_ScrollText:SetScript("OnTabPressed", function(self)
 			if BankItems_ExportFrame_SearchTextbox:IsVisible() then
