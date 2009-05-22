@@ -1,4 +1,4 @@
-﻿if GetLocale() == "zhTW" then
+if GetLocale() == "zhTW" then
 -- localization.tw.lua (Chinese)
 -- Date: 2007-10-6
 -- Translator: Isler
@@ -94,7 +94,7 @@ BANKITEMS_BAGPARENT_CAUTION12_TEXT	= "的時候，可能會出現不相容的情
 BANKITEMS_ALL_DELETED_TEXT			= "所有人物的資料已經清除."
 BANKITEMS_DATA_NOT_FOUND_TEXT		= "沒有發現裝備檔案. 請重新登陸該人物或重載一次介面來生成資料檔案."
 BANKITEMS_MAILDATA_NOT_FOUND_TEXT	= "沒有發現郵件物品檔案. 請用該人物流覽一次郵件來生成資料檔案."
-BANKITEMS_CURRENCYDATA_NOT_FOUND_TEXT	= "Currency data not found/recorded. Please log on this character once to record it."
+BANKITEMS_CURRENCYDATA_NOT_FOUND_TEXT	= "目前數據無法找到/紀錄. 請登入後是否再紀錄."
 BANKITEMS_BAG_NOT_INIT_TEXT			= "銀行包裹是空的，且沒有初始化."
 BANKITEMS_NO_DATA_TEXT				= "沒有資料： "
 
