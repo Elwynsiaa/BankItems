@@ -83,15 +83,16 @@ if GetLocale() == "deDE" then
 		"Gildenbank(en)",
 	}
 
-	BANKITEMS_BAGPARENT_CAUTION1_TEXT = "Achtung - Wenn Du diese Option benutzt kann es vorkommen, daß die Begleiterleiste"
-	BANKITEMS_BAGPARENT_CAUTION2_TEXT = "gestört wird und nicht im Kampf angezeigt wird. Falls Probleme auftauchen"
-	BANKITEMS_BAGPARENT_CAUTION3_TEXT = "solltest Du diese Option ausschalten und reloadui machen."
+	--BANKITEMS_BAGPARENT_CAUTION1_TEXT = "Achtung - Wenn Du diese Option benutzt kann es vorkommen, daß die Begleiterleiste"
+	--BANKITEMS_BAGPARENT_CAUTION2_TEXT = "gestört wird und nicht im Kampf angezeigt wird. Falls Probleme auftauchen"
+	--BANKITEMS_BAGPARENT_CAUTION3_TEXT = "solltest Du diese Option ausschalten und reloadui machen."
 	BANKITEMS_BAGPARENT_CAUTION11_TEXT = "Hinweis - Blizzard Frames mögen es nicht, wenn die Skalierung"
 	BANKITEMS_BAGPARENT_CAUTION12_TEXT = "nicht auf 100% ist wenn diese Option benutzt wird."
 
 	BANKITEMS_ALL_DELETED_TEXT = "Alle Spielerdaten wurden gelöscht."
 	BANKITEMS_DATA_NOT_FOUND_TEXT = "Angezogene Gegenstände nicht gefunden/aufgezeichnet. Bitte einmal mit diesem Charakter reloggen."
 	BANKITEMS_MAILDATA_NOT_FOUND_TEXT = "Briefkastendaten nicht gefunden/aufgezeichnet. Bitte einmal mit diesem Charakter den Briefkasten besuchen."
+	BANKITEMS_CURRENCYDATA_NOT_FOUND_TEXT	= "Currency data not found/recorded. Please log on this character once to record it."
 	BANKITEMS_BAG_NOT_INIT_TEXT = "Banktaschen sind leer und nicht initialisiert."
 	BANKITEMS_NO_DATA_TEXT = "Keine Daten vorhanden für: "
 

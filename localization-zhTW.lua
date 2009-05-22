@@ -85,15 +85,16 @@ BANKITEMS_BEHAVIORLIST2 = {
 	"搜索公會銀行包裹",
 }
 
-BANKITEMS_BAGPARENT_CAUTION1_TEXT	= "注意 - 使用這個選項可能會污染寵物動作條"
-BANKITEMS_BAGPARENT_CAUTION2_TEXT	= "並導致它在戰鬥中不顯示.當你遇到該問題時"
-BANKITEMS_BAGPARENT_CAUTION3_TEXT	= "可以關掉這個選項,並重載介面."
+--BANKITEMS_BAGPARENT_CAUTION1_TEXT	= "注意 - 使用這個選項可能會污染寵物動作條"
+--BANKITEMS_BAGPARENT_CAUTION2_TEXT	= "並導致它在戰鬥中不顯示.當你遇到該問題時"
+--BANKITEMS_BAGPARENT_CAUTION3_TEXT	= "可以關掉這個選項,並重載介面."
 BANKITEMS_BAGPARENT_CAUTION11_TEXT	= "建議 - 當你使用這個選項，且縮放不是100%"
 BANKITEMS_BAGPARENT_CAUTION12_TEXT	= "的時候，可能會出現不相容的情況."
 
 BANKITEMS_ALL_DELETED_TEXT			= "所有人物的資料已經清除."
 BANKITEMS_DATA_NOT_FOUND_TEXT		= "沒有發現裝備檔案. 請重新登陸該人物或重載一次介面來生成資料檔案."
 BANKITEMS_MAILDATA_NOT_FOUND_TEXT	= "沒有發現郵件物品檔案. 請用該人物流覽一次郵件來生成資料檔案."
+BANKITEMS_CURRENCYDATA_NOT_FOUND_TEXT	= "Currency data not found/recorded. Please log on this character once to record it."
 BANKITEMS_BAG_NOT_INIT_TEXT			= "銀行包裹是空的，且沒有初始化."
 BANKITEMS_NO_DATA_TEXT				= "沒有資料： "
 

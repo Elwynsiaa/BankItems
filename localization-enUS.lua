@@ -83,15 +83,16 @@ BANKITEMS_BEHAVIORLIST2 = {
 	"Search guild banks",
 }
 
-BANKITEMS_BAGPARENT_CAUTION1_TEXT	= "Caution - Using this option may taint the petbar and"
-BANKITEMS_BAGPARENT_CAUTION2_TEXT	= "prevent it from showing in combat. You are recommended to"
-BANKITEMS_BAGPARENT_CAUTION3_TEXT	= "turn it off and then reloadui if you encounter problems."
+--BANKITEMS_BAGPARENT_CAUTION1_TEXT	= "Caution - Using this option may taint the petbar and"
+--BANKITEMS_BAGPARENT_CAUTION2_TEXT	= "prevent it from showing in combat. You are recommended to"
+--BANKITEMS_BAGPARENT_CAUTION3_TEXT	= "turn it off and then reloadui if you encounter problems."
 BANKITEMS_BAGPARENT_CAUTION11_TEXT	= "Note - Blizzard frames doesn't like it if your"
 BANKITEMS_BAGPARENT_CAUTION12_TEXT	= "scale isn't 100% when using this option."
 
 BANKITEMS_ALL_DELETED_TEXT		= "All players' data have been cleared."
 BANKITEMS_DATA_NOT_FOUND_TEXT		= "Equipped items data not found/recorded. Please log on this character once to record it."
 BANKITEMS_MAILDATA_NOT_FOUND_TEXT	= "Mailbox items data not found/recorded. Please visit the mailbox on this character once to record it."
+BANKITEMS_CURRENCYDATA_NOT_FOUND_TEXT	= "Currency data not found/recorded. Please log on this character once to record it."
 BANKITEMS_BAG_NOT_INIT_TEXT		= "Bank bag is empty, and not initialized."
 BANKITEMS_NO_DATA_TEXT			= "No data exists for "
 

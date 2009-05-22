@@ -83,15 +83,16 @@ BANKITEMS_BEHAVIORLIST2 = {
 	"Поиск в гильд банках",
 }
 
-BANKITEMS_BAGPARENT_CAUTION1_TEXT	= "Осторожно - Используя данную опцию можно испортить панель питомца и"
-BANKITEMS_BAGPARENT_CAUTION2_TEXT	= "не допустить её отображение в бою. Столкнувшись с данной проблемой мы вам"
-BANKITEMS_BAGPARENT_CAUTION3_TEXT	= "рекомендуем отключить данную опцию и перезагрузить ПИ."
+--BANKITEMS_BAGPARENT_CAUTION1_TEXT	= "Осторожно - Используя данную опцию можно испортить панель питомца и"
+--BANKITEMS_BAGPARENT_CAUTION2_TEXT	= "не допустить её отображение в бою. Столкнувшись с данной проблемой мы вам"
+--BANKITEMS_BAGPARENT_CAUTION3_TEXT	= "рекомендуем отключить данную опцию и перезагрузить ПИ."
 BANKITEMS_BAGPARENT_CAUTION11_TEXT	= "Заметка - Открытие Blizzard окна банка не рекомендуется если ваш"
 BANKITEMS_BAGPARENT_CAUTION12_TEXT	= "масштаб не установлен 100%, при использовании данной опции."
 
 BANKITEMS_ALL_DELETED_TEXT		= "Данные о всех персонажах были очищены."
 BANKITEMS_DATA_NOT_FOUND_TEXT		= "Донные о предметах на персонаже не найдены/записаны. Пожалуйста зайдите за данного персонажа для записи данных."
 BANKITEMS_MAILDATA_NOT_FOUND_TEXT	= "Донные о предметах в почте не найдены/записаны. Пожалуйста посетите почту для записи данных."
+BANKITEMS_CURRENCYDATA_NOT_FOUND_TEXT	= "Currency data not found/recorded. Please log on this character once to record it."
 BANKITEMS_BAG_NOT_INIT_TEXT		= "Сумки банка пустые,и не инициализированы."
 BANKITEMS_NO_DATA_TEXT			= "Нету данных для "
 

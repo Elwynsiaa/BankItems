@@ -305,7 +305,7 @@ local BankItems_TooltipCache = {} -- table, contains a cache of tooltip lines th
 -- Some constants
 local BANKITEMS_BOTTOM_SCREEN_LIMIT	= 80 -- Pixels from bottom not to overlap BankItem bags
 local BANKITEMS_UCFA = updateContainerFrameAnchors	-- Remember Blizzard's UCFA for NON-SAFE replacement
-local BAGNUMBERS = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 100, 101} -- List of bag numbers used internally by BankItems
+local BAGNUMBERS = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 100, 101, 102} -- List of bag numbers used internally by BankItems
 local BANKITEMS_UIPANELWINDOWS_TABLE = {area = "left", pushable = 11, whileDead = 1} -- UI Panel layout to be used
 local BANKITEMS_INVSLOT = {
 	"HeadSlot",
@@ -411,6 +411,8 @@ function BankItems_Bag_OnEnter(self)
 		GameTooltip:SetText(BANKITEMS_EQUIPPED_ITEMS_TEXT)
 	elseif id == 101 then
 		GameTooltip:SetText(BANKITEMS_MAILBOX_ITEMS_TEXT)
+	elseif id == 102 then
+		GameTooltip:SetText(CURRENCY)
 	elseif bankPlayer["Bag"..id] then
 		GameTooltip:SetHyperlink(bankPlayer["Bag"..id].link)
 		BankItems_AddEnhTooltip(bankPlayer["Bag"..id].link, 1)
@@ -426,6 +428,8 @@ function BankItems_Bag_OnClick(self, button)
 			BankItems_Chat(BANKITEMS_DATA_NOT_FOUND_TEXT)
 		elseif bagID == 101 then
 			BankItems_Chat(BANKITEMS_MAILDATA_NOT_FOUND_TEXT)
+		elseif bagID == 102 then
+			BankItems_Chat(BANKITEMS_CURRENCYDATA_NOT_FOUND_TEXT)
 		end
 		return
 	end
@@ -547,6 +551,8 @@ function BankItems_Bag_OnClick(self, button)
 		getglobal(bagName.."Name"):SetText(BANKITEMS_EQUIPPED_ITEMS_TEXT)
 	elseif (bagID == 101) then
 		getglobal(bagName.."Name"):SetText(BANKITEMS_MAILBOX_ITEMS_TEXT)
+	elseif (bagID == 102) then
+		getglobal(bagName.."Name"):SetText(CURRENCY)
 	else
 		getglobal(bagName.."Name"):SetText(BankItems_ParseLink(theBag.link))
 	end
@@ -676,6 +682,8 @@ function BankItems_BagPortrait_OnEnter(self)
 		GameTooltip:SetText(BANKITEMS_EQUIPPED_ITEMS_TEXT)
 	elseif bagNum == 101 then
 		GameTooltip:SetText(BANKITEMS_MAILBOX_ITEMS_TEXT)
+	elseif bagNum == 102 then
+		GameTooltip:SetText(CURRENCY)
 	elseif bagNum == KEYRING_CONTAINER then
 		GameTooltip:SetText(KEYRING)
 	elseif bankPlayer["Bag"..bagNum].link then
@@ -780,6 +788,9 @@ function BankItems_Frame_OnEvent(self, event, ...)
 		BankItems_Frame_MailSendSuccess()
 		BankItems_Generate_ItemCache()
 		self:UnregisterEvent(event)
+
+	elseif event == "KNOWN_CURRENCY_TYPES_UPDATE" or event == "CURRENCY_DISPLAY_UPDATE" then
+		BankItems_SaveCurrency()
 
 	elseif event == "ADDON_LOADED" and arg1 == "BankItems" then
 		BankItems_UpgradeDataToTBC()
@@ -983,6 +994,8 @@ BankItems_Frame:RegisterEvent("BAG_UPDATE")
 BankItems_Frame:RegisterEvent("UNIT_INVENTORY_CHANGED")
 BankItems_Frame:RegisterEvent("MAIL_SHOW")
 BankItems_Frame:RegisterEvent("MAIL_CLOSED")
+BankItems_Frame:RegisterEvent("KNOWN_CURRENCY_TYPES_UPDATE")
+BankItems_Frame:RegisterEvent("CURRENCY_DISPLAY_UPDATE")
 
 BankItems_GBFrame = CreateFrame("Frame", "BankItems_GBFrame", UIParent)
 BankItems_GBFrame:Hide()
@@ -1110,6 +1123,7 @@ function BankItems_CreateFrames()
 	BagButtonAr[4]:SetPoint("TOPRIGHT", BagButtonAr[3], "TOPLEFT", -12, 0)
 	BagButtonAr[100]:SetPoint("TOPRIGHT", BagButtonAr[4], "TOPLEFT", -12, 0)
 	BagButtonAr[101]:SetPoint("TOPLEFT", BagButtonAr[0], "TOPRIGHT", 12, 0)
+	BagButtonAr[102]:SetPoint("TOPLEFT", BagButtonAr[101], "TOPRIGHT", 12, 0)
 
 	-- Create the Money frame
 	CreateFrame("Frame", "BankItems_MoneyFrame", BankItems_Frame, "SmallMoneyFrameTemplate")
@@ -2212,6 +2226,36 @@ function BankItems_SaveMailbox()
 	end
 end
 
+function BankItems_SaveCurrency()
+	local name, isHeader, isExpanded, isUnused, isWatched, count, extraCurrencyType, icon, itemID
+	local j = 0
+
+	-- Save currency items as bag 102
+	selfPlayer.Bag102 = selfPlayer.Bag102 or newTable()
+	selfPlayer.Bag102.icon = "Interface\\Icons\\Spell_Holy_ChampionsGrace"
+
+	for i = 1, GetCurrencyListSize() do
+		name, isHeader, isExpanded, isUnused, isWatched, count, extraCurrencyType, icon, itemID = GetCurrencyListInfo(i)
+		if name and name ~= "" and not isHeader then
+			j = j + 1
+			selfPlayer.Bag102[j] = selfPlayer.Bag102[j] or newTable()
+			itemPointer = selfPlayer.Bag102[j]
+			itemPointer.link = select(2, GetItemInfo(itemID))
+			itemPointer.count = count and count > 1 and count or nil
+		end
+	end
+
+	for i = #selfPlayer.Bag102, j+1, -1 do
+		delTable(tremove(selfPlayer.Bag102))
+	end
+
+	selfPlayer.Bag102.size = min(max(4, j + j % 2), 32) -- Limit to 32 for now
+	if bankPlayer == selfPlayer and BagContainerAr[102] and BagContainerAr[102]:IsVisible() then
+		BagContainerAr[102]:Hide()
+		BagButtonAr[102]:Click()
+	end
+end
+
 function BankItems_OpenBagsByBehavior(bank, inv, equip, mail)
 	if inv then
 		for i = 0, 4 do
@@ -2301,6 +2345,10 @@ function BankItems_PopulateFrame()
 	BagButtonAr[101].texture:SetTexture("Interface\\MailFrame\\Mail-Icon")
 	BagButtonAr[101].texture:SetVertexColor(1, 1, 1)
 	BagButtonAr[101]:Show()
+	-- Currency Items
+	BagButtonAr[102].texture:SetTexture("Interface\\Icons\\Spell_Holy_ChampionsGrace")
+	BagButtonAr[102].texture:SetVertexColor(1, 1, 1)
+	BagButtonAr[102]:Show()
 	-- Money
 	BankItems_UpdateMoney()
 	-- Location
@@ -2615,7 +2663,8 @@ function BankItems_GenerateExportText()
 		end
 		for _, bagNum in ipairs(BAGNUMBERS) do
 			local theBag = bankPlayer["Bag"..bagNum]
-			if bagNum ~= 100 and theBag then
+			--if bagNum ~= 100 and theBag then
+			if theBag then
 				local realSize = theBag.size
 				if bagNum == 101 then
 					realSize = #theBag
@@ -2623,7 +2672,15 @@ function BankItems_GenerateExportText()
 				for bagItem = 1, realSize do
 					if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
 						if BankItems_Save.ExportPrefix then
-							prefix = format(BANKITEMS_BAG_ITEM_PREFIX_TEXT, bagNum, bagItem)
+							if bagNum == 100 then
+								prefix = strtrim(BANKITEMS_SEARCH_RESULLT_EQUIPPED_TEXT).." "
+							elseif bagNum == 101 then
+								prefix = strtrim(BANKITEMS_SEARCH_RESULLT_MAILBOX_TEXT).." "
+							elseif bagNum == 102 then
+								prefix = CURRENCY..": "
+							else
+								prefix = format(BANKITEMS_BAG_ITEM_PREFIX_TEXT, bagNum, bagItem)
+							end
 						end
 						text = text..prefix..(theBag[bagItem].count or 1).." "..BankItems_ParseLink(theBag[bagItem].link).."\n"
 					end
@@ -2656,6 +2713,7 @@ function BankItems_Search(searchText)
 	end
 	searchFilter[100] = BankItems_Save.Behavior2[3]
 	searchFilter[101] = BankItems_Save.Behavior2[4]
+	searchFilter[102] = BankItems_Save.Behavior2[2]
 
 	if BankItems_Save.GroupExportData then
 		-- Group similar items together in the report
@@ -2690,7 +2748,7 @@ function BankItems_Search(searchText)
 									data[temp] = data[temp] or newTable()
 									data[temp][key] = data[temp][key] or newTable()
 									data[temp][key].count = (data[temp][key].count or 0) + (theBag[bagItem].count or 1)
-									if bagNum >= 0 and bagNum <= 4 then
+									if bagNum >= 0 and bagNum <= 4 or bagNum == 102 then
 										data[temp][key].inv = (data[temp][key].inv or 0) + (theBag[bagItem].count or 1)
 									elseif bagNum == 100 then
 										data[temp][key].equipped = (data[temp][key].equipped or 0) + (theBag[bagItem].count or 1)
@@ -2813,6 +2871,8 @@ function BankItems_Search(searchText)
 										prefix = BANKITEMS_SEARCH_RESULLT_EQUIPPED_TEXT
 									elseif bagNum == 101 then
 										prefix = BANKITEMS_SEARCH_RESULLT_MAILBOX_TEXT
+									elseif bagNum == 102 then
+										prefix = "     "..CURRENCY..": "
 									else
 										prefix = BANKITEMS_SEARCH_RESULLT_BAG_TEXT..bagNum..BANKITEMS_SEARCH_RESULLT_ITEM_TEXT..bagItem..": "
 									end
@@ -3013,7 +3073,7 @@ function BankItems_Generate_ItemCache()
 								data[temp] = data[temp] or newTable()
 								data[temp][key] = data[temp][key] or newTable()
 								data[temp][key].count = (data[temp][key].count or 0) + (theBag[bagItem].count or 1)
-								if bagNum >= 0 and bagNum <= 4 then
+								if bagNum >= 0 and bagNum <= 4 or bagNum == 102 then
 									data[temp][key].inv = (data[temp][key].inv or 0) + (theBag[bagItem].count or 1)
 								elseif bagNum == 100 then
 									data[temp][key].equipped = (data[temp][key].equipped or 0) + (theBag[bagItem].count or 1)
@@ -3066,7 +3126,7 @@ function BankItems_Generate_SelfItemCache()
 					if temp then
 						data[temp] = data[temp] or newTable()
 						data[temp].count = (data[temp].count or 0) + (theBag[bagItem].count or 1)
-						if bagNum >= 0 and bagNum <= 4 then
+						if bagNum >= 0 and bagNum <= 4 or bagNum == 102 then
 							data[temp].inv = (data[temp].inv or 0) + (theBag[bagItem].count or 1)
 						elseif bagNum == 100 then
 							data[temp].equipped = (data[temp].equipped or 0) + (theBag[bagItem].count or 1)
@@ -3852,8 +3912,8 @@ do
 			self:SetChecked(true)
 			BankItems_Frame:SetAttribute("UIPanelLayout-enabled", true)
 			BankItems_ScaleSlider:SetValue(100)
-			--BankItems_Chat(BANKITEMS_BAGPARENT_CAUTION11_TEXT)
-			--BankItems_Chat(BANKITEMS_BAGPARENT_CAUTION12_TEXT)
+			BankItems_Chat(BANKITEMS_BAGPARENT_CAUTION11_TEXT)
+			BankItems_Chat(BANKITEMS_BAGPARENT_CAUTION12_TEXT)
 		end
 	end)
 
@@ -3867,9 +3927,9 @@ do
 		if BankItems_Save.BagParent == 1 then
 			BankItems_Save.BagParent = 2
 			self:SetChecked(true)
-			BankItems_Chat(BANKITEMS_BAGPARENT_CAUTION1_TEXT)
-			BankItems_Chat(BANKITEMS_BAGPARENT_CAUTION2_TEXT)
-			BankItems_Chat(BANKITEMS_BAGPARENT_CAUTION3_TEXT)
+			--BankItems_Chat(BANKITEMS_BAGPARENT_CAUTION1_TEXT)
+			--BankItems_Chat(BANKITEMS_BAGPARENT_CAUTION2_TEXT)
+			--BankItems_Chat(BANKITEMS_BAGPARENT_CAUTION3_TEXT)
 			updateContainerFrameAnchors = BankItems_updateContainerFrameAnchors
 			updateContainerFrameAnchors()
 		elseif BankItems_Save.BagParent == 2 then

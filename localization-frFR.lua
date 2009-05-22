@@ -83,15 +83,16 @@ if GetLocale() == "frFR" then
 		"Rechercher dans la banque de guilde",
 	}
 
-	BANKITEMS_BAGPARENT_CAUTION1_TEXT = "Attention - Utiliser cette option peut corrompre la barre de fam."
-	BANKITEMS_BAGPARENT_CAUTION2_TEXT = "et empêcher son affichage en combat. Il est recommandé de la désactiver"
-	BANKITEMS_BAGPARENT_CAUTION3_TEXT = "et d'ensuite recharger l'IU si vous rencontrez des problèmes."
+	--BANKITEMS_BAGPARENT_CAUTION1_TEXT = "Attention - Utiliser cette option peut corrompre la barre de fam."
+	--BANKITEMS_BAGPARENT_CAUTION2_TEXT = "et empêcher son affichage en combat. Il est recommandé de la désactiver"
+	--BANKITEMS_BAGPARENT_CAUTION3_TEXT = "et d'ensuite recharger l'IU si vous rencontrez des problèmes."
 	BANKITEMS_BAGPARENT_CAUTION11_TEXT = "Note - Les fenêtres de Blizzard n'aiment pas si votre"
 	BANKITEMS_BAGPARENT_CAUTION12_TEXT = "échelle n'est pas de 100% quand vous utilisez cette option."
 
 	BANKITEMS_ALL_DELETED_TEXT = "Les données de tous les personnages ont été effacées."
 	BANKITEMS_DATA_NOT_FOUND_TEXT = "Données des objets équipés introuvables. Veuillez connecter au moins une fois ce personnage pour les enregistrer."
 	BANKITEMS_MAILDATA_NOT_FOUND_TEXT = "Données des objets du courrier introuvables. Veuillez vous rendre au moins une fois à la boîte aux lettres sur ce personnage pour les enregistrer."
+	BANKITEMS_CURRENCYDATA_NOT_FOUND_TEXT	= "Currency data not found/recorded. Please log on this character once to record it."
 	BANKITEMS_BAG_NOT_INIT_TEXT = "Le sac de banque est vide et non initialisé."
 	BANKITEMS_NO_DATA_TEXT = "Il n'existe aucune donnée pour "
 
