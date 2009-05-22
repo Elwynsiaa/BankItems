@@ -2620,7 +2620,8 @@ function BankItems_GenerateExportText()
 		end
 		for _, bagNum in ipairs(BAGNUMBERS) do
 			local theBag = bankPlayer["Bag"..bagNum]
-			if bagNum ~= 100 and theBag then
+			--if bagNum ~= 100 and theBag then
+			if theBag then
 				local realSize = theBag.size
 				if bagNum == 101 then
 					realSize = #theBag
