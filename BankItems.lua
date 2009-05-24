@@ -305,7 +305,7 @@ local BankItems_TooltipCache = {} -- table, contains a cache of tooltip lines th
 -- Some constants
 local BANKITEMS_BOTTOM_SCREEN_LIMIT	= 80 -- Pixels from bottom not to overlap BankItem bags
 local BANKITEMS_UCFA = updateContainerFrameAnchors	-- Remember Blizzard's UCFA for NON-SAFE replacement
-local BAGNUMBERS = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 100, 101, 102} -- List of bag numbers used internally by BankItems
+local BAGNUMBERS = {-2, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 100, 101, 102} -- List of bag numbers used internally by BankItems
 local BANKITEMS_UIPANELWINDOWS_TABLE = {area = "left", pushable = 11, whileDead = 1} -- UI Panel layout to be used
 local BANKITEMS_INVSLOT = {
 	"HeadSlot",
@@ -413,6 +413,8 @@ function BankItems_Bag_OnEnter(self)
 		GameTooltip:SetText(BANKITEMS_MAILBOX_ITEMS_TEXT)
 	elseif id == 102 then
 		GameTooltip:SetText(CURRENCY)
+	elseif id == -2 then
+		GameTooltip:SetText(KEYRING)
 	elseif bankPlayer["Bag"..id] then
 		GameTooltip:SetHyperlink(bankPlayer["Bag"..id].link)
 		BankItems_AddEnhTooltip(bankPlayer["Bag"..id].link, 1)
@@ -553,6 +555,8 @@ function BankItems_Bag_OnClick(self, button)
 		getglobal(bagName.."Name"):SetText(BANKITEMS_MAILBOX_ITEMS_TEXT)
 	elseif (bagID == 102) then
 		getglobal(bagName.."Name"):SetText(CURRENCY)
+	elseif (bagID == -2) then
+		getglobal(bagName.."Name"):SetText(KEYRING)
 	else
 		getglobal(bagName.."Name"):SetText(BankItems_ParseLink(theBag.link))
 	end
@@ -813,6 +817,10 @@ function BankItems_UpdateFrame_OnUpdate(self, elapsed)
 			BankItems_SaveInvItems(i)
 			bagsToUpdate[i] = nil
 		end
+	end
+	if bagsToUpdate[-2] then
+		BankItems_SaveInvItems(-2)
+		bagsToUpdate[-2] = nil
 	end
 	if bagsToUpdate.inv then
 		BankItems_SaveInvItems("inv")
@@ -1124,6 +1132,7 @@ function BankItems_CreateFrames()
 	BagButtonAr[100]:SetPoint("TOPRIGHT", BagButtonAr[4], "TOPLEFT", -12, 0)
 	BagButtonAr[101]:SetPoint("TOPLEFT", BagButtonAr[0], "TOPRIGHT", 12, 0)
 	BagButtonAr[102]:SetPoint("TOPLEFT", BagButtonAr[101], "TOPRIGHT", 12, 0)
+	BagButtonAr[-2]:SetPoint("TOPLEFT", BagButtonAr[11], "TOPRIGHT", 12, 0)
 
 	-- Create the Money frame
 	CreateFrame("Frame", "BankItems_MoneyFrame", BankItems_Frame, "SmallMoneyFrameTemplate")
@@ -2097,7 +2106,7 @@ function BankItems_SaveInvItems(bagID)
 		startBag = bagID
 		endBag = bagID
 	else
-		startBag = 0
+		startBag = -2
 		endBag = 4
 	end
 
@@ -2111,6 +2120,14 @@ function BankItems_SaveInvItems(bagID)
 			selfPlayer[bagString].link = nil
 			selfPlayer[bagString].icon = "Interface\\Buttons\\Button-Backpack-Up"
 			selfPlayer[bagString].size = GetContainerNumSlots(bagNum)
+		elseif bagNum == -2 then
+			-- Keyring (bag -2)
+			selfPlayer[bagString] = selfPlayer[bagString] or newTable()
+			selfPlayer[bagString].link = nil
+			selfPlayer[bagString].icon = "Interface\\ContainerFrame\\KeyRing-Bag-Icon"
+			selfPlayer[bagString].size = GetContainerNumSlots(bagNum)
+		elseif bagNum == -1 then
+			-- Main bank area (bag -1) (skip this)
 		else
 			bagNum_ID = ContainerIDToInventoryID(bagNum)
 			itemLink = GetInventoryItemLink("player", bagNum_ID)
@@ -2349,6 +2366,10 @@ function BankItems_PopulateFrame()
 	BagButtonAr[102].texture:SetTexture("Interface\\Icons\\Spell_Holy_ChampionsGrace")
 	BagButtonAr[102].texture:SetVertexColor(1, 1, 1)
 	BagButtonAr[102]:Show()
+	-- Key Ring
+	BagButtonAr[-2].texture:SetTexture("Interface\\ContainerFrame\\KeyRing-Bag-Icon")
+	BagButtonAr[-2].texture:SetVertexColor(1, 1, 1)
+	BagButtonAr[-2]:Show()
 	-- Money
 	BankItems_UpdateMoney()
 	-- Location
@@ -2679,6 +2700,8 @@ function BankItems_GenerateExportText()
 								prefix = strtrim(BANKITEMS_SEARCH_RESULLT_MAILBOX_TEXT).." "
 							elseif bagNum == 102 then
 								prefix = CURRENCY..": "
+							elseif bagNum == -2 then
+								prefix = KEYRING..": "
 							else
 								prefix = format(BANKITEMS_BAG_ITEM_PREFIX_TEXT, bagNum, bagItem)
 							end
@@ -2715,6 +2738,7 @@ function BankItems_Search(searchText)
 	searchFilter[100] = BankItems_Save.Behavior2[3]
 	searchFilter[101] = BankItems_Save.Behavior2[4]
 	searchFilter[102] = BankItems_Save.Behavior2[2]
+	searchFilter[-2] = BankItems_Save.Behavior2[2]
 
 	if BankItems_Save.GroupExportData then
 		-- Group similar items together in the report
@@ -2749,7 +2773,7 @@ function BankItems_Search(searchText)
 									data[temp] = data[temp] or newTable()
 									data[temp][key] = data[temp][key] or newTable()
 									data[temp][key].count = (data[temp][key].count or 0) + (theBag[bagItem].count or 1)
-									if bagNum >= 0 and bagNum <= 4 or bagNum == 102 then
+									if bagNum >= 0 and bagNum <= 4 or bagNum == 102 or bagNum == -2 then
 										data[temp][key].inv = (data[temp][key].inv or 0) + (theBag[bagItem].count or 1)
 									elseif bagNum == 100 then
 										data[temp][key].equipped = (data[temp][key].equipped or 0) + (theBag[bagItem].count or 1)
@@ -2874,6 +2898,8 @@ function BankItems_Search(searchText)
 										prefix = BANKITEMS_SEARCH_RESULLT_MAILBOX_TEXT
 									elseif bagNum == 102 then
 										prefix = "     "..CURRENCY..": "
+									elseif bagNum == -2 then
+										prefix = "     "..KEYRING..": "
 									else
 										prefix = BANKITEMS_SEARCH_RESULLT_BAG_TEXT..bagNum..BANKITEMS_SEARCH_RESULLT_ITEM_TEXT..bagItem..": "
 									end
@@ -3074,7 +3100,7 @@ function BankItems_Generate_ItemCache()
 								data[temp] = data[temp] or newTable()
 								data[temp][key] = data[temp][key] or newTable()
 								data[temp][key].count = (data[temp][key].count or 0) + (theBag[bagItem].count or 1)
-								if bagNum >= 0 and bagNum <= 4 or bagNum == 102 then
+								if bagNum >= 0 and bagNum <= 4 or bagNum == 102 or bagNum == -2 then
 									data[temp][key].inv = (data[temp][key].inv or 0) + (theBag[bagItem].count or 1)
 								elseif bagNum == 100 then
 									data[temp][key].equipped = (data[temp][key].equipped or 0) + (theBag[bagItem].count or 1)
@@ -3127,7 +3153,7 @@ function BankItems_Generate_SelfItemCache()
 					if temp then
 						data[temp] = data[temp] or newTable()
 						data[temp].count = (data[temp].count or 0) + (theBag[bagItem].count or 1)
-						if bagNum >= 0 and bagNum <= 4 or bagNum == 102 then
+						if bagNum >= 0 and bagNum <= 4 or bagNum == 102 or bagNum == -2 then
 							data[temp].inv = (data[temp].inv or 0) + (theBag[bagItem].count or 1)
 						elseif bagNum == 100 then
 							data[temp].equipped = (data[temp].equipped or 0) + (theBag[bagItem].count or 1)
