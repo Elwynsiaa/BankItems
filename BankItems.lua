@@ -2138,6 +2138,7 @@ function BankItems_SaveInvItems(bagID)
 			end
 		end
 
+		local lastKeyRingItem = 0
 		local theBag = selfPlayer[bagString]
 		if theBag then
 			for bagItem = 1, theBag.size do
@@ -2146,10 +2147,18 @@ function BankItems_SaveInvItems(bagID)
 					theBag[bagItem] = theBag[bagItem] or newTable()
 					theBag[bagItem].link = link
 					theBag[bagItem].count = count and count > 1 and count or nil
+					lastKeyRingItem = bagItem
 				else
 					theBag[bagItem] = delTable(theBag[bagItem])
 				end
 			end
+		end
+
+		if bagNum == -2 then
+			-- Size of keyring is min 4, max 32, multiple of 4
+			local remainder = lastKeyRingItem % 4
+			if remainder ~= 0 then remainder = 4 - remainder end
+			theBag.size = min(max(4, lastKeyRingItem + remainder), theBag.size)
 		end
 
 		if bankPlayer == selfPlayer and BagContainerAr[bagNum] and BagContainerAr[bagNum]:IsVisible() then
@@ -2247,12 +2256,12 @@ function BankItems_SaveCurrency()
 
 	for i = 1, GetCurrencyListSize() do
 		name, isHeader, isExpanded, isUnused, isWatched, count, extraCurrencyType, icon, itemID = GetCurrencyListInfo(i)
-		if name and name ~= "" and not isHeader then
+		if name and name ~= "" and not isHeader and count > 0 then
 			j = j + 1
 			selfPlayer.Bag102[j] = selfPlayer.Bag102[j] or newTable()
 			itemPointer = selfPlayer.Bag102[j]
 			itemPointer.link = select(2, GetItemInfo(itemID))
-			itemPointer.count = count and count > 1 and count or nil
+			itemPointer.count = count
 		end
 	end
 
