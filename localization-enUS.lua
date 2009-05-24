@@ -74,6 +74,8 @@ BANKITEMS_BEHAVIORLIST = {
 	"Open inventory bags",
 	"Open equipped bag",
 	"Open mail bag",
+	"Open currency bag",
+	"Open keyring",
 }
 BANKITEMS_BEHAVIORLIST2 = {
 	"Search bank and bank bags",
@@ -93,6 +95,7 @@ BANKITEMS_ALL_DELETED_TEXT		= "All players' data have been cleared."
 BANKITEMS_DATA_NOT_FOUND_TEXT		= "Equipped items data not found/recorded. Please log on this character once to record it."
 BANKITEMS_MAILDATA_NOT_FOUND_TEXT	= "Mailbox items data not found/recorded. Please visit the mailbox on this character once to record it."
 BANKITEMS_CURRENCYDATA_NOT_FOUND_TEXT	= "Currency data not found/recorded. Please log on this character once to record it."
+BANKITEMS_KEYRINGDATA_NOT_FOUND_TEXT	= "Keyring data not found/recorded. Please log on this character once to record it."
 BANKITEMS_BAG_NOT_INIT_TEXT		= "Bank bag is empty, and not initialized."
 BANKITEMS_NO_DATA_TEXT			= "No data exists for "
 

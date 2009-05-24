@@ -431,6 +431,8 @@ function BankItems_Bag_OnClick(self, button)
 			BankItems_Chat(BANKITEMS_MAILDATA_NOT_FOUND_TEXT)
 		elseif bagID == 102 then
 			BankItems_Chat(BANKITEMS_CURRENCYDATA_NOT_FOUND_TEXT)
+		elseif bagID == -2 then
+			BankItems_Chat(BANKITEMS_KEYRINGDATA_NOT_FOUND_TEXT)
 		end
 		return
 	end
@@ -1904,9 +1906,9 @@ function BankItems_SlashHandler(msg)
 	else
 		ShowUIPanel(BankItems_Frame)
 		if allBags == 3 then
-			BankItems_OpenBagsByBehavior(true, true, false, false)
+			BankItems_OpenBagsByBehavior(true, true, false, false, false, false)
 		elseif allBags == 2 then
-			BankItems_OpenBagsByBehavior(true, false, false, false)
+			BankItems_OpenBagsByBehavior(true, false, false, false, false, false)
 		else
 			BankItems_OpenBagsByBehavior(unpack(BankItems_Save.Behavior))
 		end
@@ -1936,7 +1938,7 @@ function BankItems_Initialize2()
 
 	-- Upgrade behavior
 	if type(BankItems_Save.Behavior) == "number" then
-		local temp = {false, false, false, false}
+		local temp = {false, false, false, false, false, false}
 		if BankItems_Save.Behavior == 2 then
 			temp[1] = true
 		elseif BankItems_Save.Behavior == 3 then
@@ -1945,7 +1947,7 @@ function BankItems_Initialize2()
 		end
 		BankItems_Save.Behavior = temp
 	elseif type(BankItems_Save.Behavior) ~= "table" then
-		BankItems_Save.Behavior = {false, false, false, false}
+		BankItems_Save.Behavior = {false, false, false, false, false, false}
 	end
 
 	--Adds a BankItems button to the Feature Frame in Cosmos   -- Isler
@@ -2276,7 +2278,7 @@ function BankItems_SaveCurrency()
 	end
 end
 
-function BankItems_OpenBagsByBehavior(bank, inv, equip, mail)
+function BankItems_OpenBagsByBehavior(bank, inv, equip, mail, currency, keyring)
 	if inv then
 		for i = 0, 4 do
 			BagContainerAr[i]:Hide()
@@ -2296,6 +2298,14 @@ function BankItems_OpenBagsByBehavior(bank, inv, equip, mail)
 	if mail then
 		BagContainerAr[101]:Hide()
 		BagButtonAr[101]:Click()
+	end
+	if currency then
+		BagContainerAr[102]:Hide()
+		BagButtonAr[102]:Click()
+	end
+	if keyring then
+		BagContainerAr[-2]:Hide()
+		BagButtonAr[-2]:Click()
 	end
 end
 
@@ -4131,6 +4141,8 @@ function BankItems_Options_Init()
 	BankItems_Save.BagParent = BankItems_Save.BagParent or 1
 	BankItems_Save.WindowStyle = BankItems_Save.WindowStyle or 1
 	BankItems_Save.Behavior = BankItems_Save.Behavior or {false, false, false, false}
+	BankItems_Save.Behavior[5] = BankItems_Save.Behavior[5] or false	-- currency bag
+	BankItems_Save.Behavior[6] = BankItems_Save.Behavior[6] or false	-- keyring
 	BankItems_Save.Behavior2 = BankItems_Save.Behavior2 or {true, true, false, true}
 	BankItems_Save.Behavior2[5] = BankItems_Save.Behavior2[5] or false	-- Update for guild banks
 	if BankItems_Save.ExportPrefix == nil then
