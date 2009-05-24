@@ -337,8 +337,7 @@ local pairs, ipairs = pairs, ipairs
 local tinsert, tremove = tinsert, tremove
 local gsub, strfind, strlower, strmatch, strsplit = gsub, strfind, strlower, strmatch, strsplit
 local format = format
-local GetContainerItemLink, GetContainerItemInfo = GetContainerItemLink, GetContainerItemInfo
-local GetContainerNumSlots = GetContainerNumSlots
+local GetContainerItemInfo, GetContainerNumSlots = GetContainerItemInfo, GetContainerNumSlots
 local GetInventoryItemLink, GetInventoryItemTexture, GetInventoryItemCount = GetInventoryItemLink, GetInventoryItemTexture, GetInventoryItemCount
 local GetMoney = GetMoney
 local GetGuildBankTabInfo, GetGuildBankItemInfo, GetGuildBankItemLink = GetGuildBankTabInfo, GetGuildBankItemInfo, GetGuildBankItemLink
@@ -1701,7 +1700,6 @@ local function delTable(t)
 end
 
 
-
 ------------------------------------------------------
 -- BankItems functions
 
@@ -2017,6 +2015,7 @@ function BankItems_DelPlayer(playerName)
 		BankItems_SaveInvItems()
 		BankItems_SaveMoney()
 		BankItems_SaveZone()
+		BankItems_SaveCurrency()
 	else
 		-- Deleting someone else
 		BankItems_Save[playerName] = delTable(BankItems_Save[playerName])
@@ -2039,33 +2038,30 @@ function BankItems_SaveZone()
 end
 
 function BankItems_SaveItems()
-	local itemLink, bagNum_ID
 	if isBankOpen then
 		for num = 1, 28 do
-			itemLink = GetContainerItemLink(BANK_CONTAINER, num)
-			if itemLink then
+			local texture, count, locked, quality, readable, lootable, link = GetContainerItemInfo(BANK_CONTAINER, num)
+			if link then
 				selfPlayer[num] = selfPlayer[num] or newTable()
-				local _, count = GetContainerItemInfo(BANK_CONTAINER, num)
 				selfPlayer[num].count = count and count > 1 and count or nil
-				selfPlayer[num].link = itemLink
+				selfPlayer[num].link = link
 			else
 				selfPlayer[num] = delTable(selfPlayer[num])
 			end
 		end
 		for bagNum = 5, 11 do
-			bagNum_ID = BankButtonIDToInvSlotID(bagNum, 1)
-			itemLink = GetInventoryItemLink("player", bagNum_ID)
+			local bagNum_ID = BankButtonIDToInvSlotID(bagNum, 1)
+			local itemLink = GetInventoryItemLink("player", bagNum_ID)
 			if itemLink then
 				selfPlayer["Bag"..bagNum] = selfPlayer["Bag"..bagNum] or newTable()
 				local theBag = selfPlayer["Bag"..bagNum]
 				theBag.link = itemLink
 				theBag.size = GetContainerNumSlots(bagNum)
 				for bagItem = 1, theBag.size do
-					itemLink = GetContainerItemLink(bagNum, bagItem)
-					if itemLink then
+					local texture, count, locked, quality, readable, lootable, link = GetContainerItemInfo(bagNum, bagItem)
+					if link then
 						theBag[bagItem] = theBag[bagItem] or newTable()
-						theBag[bagItem].link = itemLink
-						local _, count = GetContainerItemInfo(bagNum, bagItem)
+						theBag[bagItem].link = link
 						theBag[bagItem].count = count and count > 1 and count or nil
 					else
 						theBag[bagItem] = delTable(theBag[bagItem])
@@ -2093,7 +2089,6 @@ function BankItems_SaveInvItems(bagID)
 	-- valid inputs to function: integer indicating bagID to update, or string "inv" to update worn items
 	-- or nil to update all bags and worn items
 	local startBag, endBag
-	local itemLink, bagNum_ID
 
 	-- if bagID is present, only update that bag
 	if bagID == "inv" then
@@ -2129,8 +2124,8 @@ function BankItems_SaveInvItems(bagID)
 		elseif bagNum == -1 then
 			-- Main bank area (bag -1) (skip this)
 		else
-			bagNum_ID = ContainerIDToInventoryID(bagNum)
-			itemLink = GetInventoryItemLink("player", bagNum_ID)
+			local bagNum_ID = ContainerIDToInventoryID(bagNum)
+			local itemLink = GetInventoryItemLink("player", bagNum_ID)
 			if itemLink then
 				selfPlayer[bagString] = selfPlayer[bagString] or newTable()
 				selfPlayer[bagString].link = itemLink
@@ -2146,11 +2141,10 @@ function BankItems_SaveInvItems(bagID)
 		local theBag = selfPlayer[bagString]
 		if theBag then
 			for bagItem = 1, theBag.size do
-				itemLink = GetContainerItemLink(bagNum, bagItem)
-				if itemLink then
+				local texture, count, locked, quality, readable, lootable, link = GetContainerItemInfo(bagNum, bagItem)
+				if link then
 					theBag[bagItem] = theBag[bagItem] or newTable()
-					theBag[bagItem].link = itemLink
-					local _, count = GetContainerItemInfo(bagNum, bagItem)
+					theBag[bagItem].link = link
 					theBag[bagItem].count = count and count > 1 and count or nil
 				else
 					theBag[bagItem] = delTable(theBag[bagItem])
@@ -2171,7 +2165,7 @@ function BankItems_SaveInvItems(bagID)
 		theBag.icon = "Interface\\Icons\\INV_Shirt_White_01"
 		theBag.size = 20
 		for invNum = 0, 19 do
-			itemLink = GetInventoryItemLink("player", invNum)
+			local itemLink = GetInventoryItemLink("player", invNum)
 			if itemLink then
 				theBag[invNum] = theBag[invNum] or newTable()
 				theBag[invNum].link = itemLink
