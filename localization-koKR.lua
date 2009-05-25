@@ -76,7 +76,7 @@ BANKITEMS_BEHAVIORLIST = {
 	"소지품 가방 열기",
 	"착용 가방 열기",
 	"우편 가방 열기",
-	"현재 가방 열기",
+	"화폐 가방 열기",
 	"열쇠고리 열기",
 }
 BANKITEMS_BEHAVIORLIST2 = {
@@ -96,8 +96,8 @@ BANKITEMS_BAGPARENT_CAUTION12_TEXT	= "블리자드 프레임처럼 기능하지 
 BANKITEMS_ALL_DELETED_TEXT		= "모든 플레이어의 자료가 지워졌습니다."
 BANKITEMS_DATA_NOT_FOUND_TEXT		= "착용 아이템의 자료/기록된 것을 찾을 수 없음. 이 캐릭터를 기록하려면 다시 로그인 해주세요."
 BANKITEMS_MAILDATA_NOT_FOUND_TEXT	= "우편함 아이템의 자료/기록된 것을 찾을 수 없음. 이 캐릭터를 기록하려면 우편함을 열어 참조해 주세요."
-BANKITEMS_CURRENCYDATA_NOT_FOUND_TEXT	= "현재의 자료/기록된 것을 찾을 수 없음. 이 캐릭터를 기록하려면 다시 로그인 해주세요."
-BANKITEMS_KEYRINGDATA_NOT_FOUND_TEXT	= "열쇠고리의 자료/기록된 것을 찾을 수 없음/기록됨. 이 캐릭터를 기록하려면 다시 로그인 해주세요."
+BANKITEMS_CURRENCYDATA_NOT_FOUND_TEXT	= "화폐의 자료/기록된 것을 찾을 수 없음. 이 캐릭터를 기록하려면 다시 로그인 해주세요."
+BANKITEMS_KEYRINGDATA_NOT_FOUND_TEXT	= "열쇠고리의 자료/기록된 것을 찾을 수 없음. 이 캐릭터를 기록하려면 다시 로그인 해주세요."
 BANKITEMS_BAG_NOT_INIT_TEXT		= "은행 가방이 비워 있어 초기화하지 못했습니다."
 BANKITEMS_NO_DATA_TEXT			= "다음에 해당하는 자료가 없습니다: "
 
