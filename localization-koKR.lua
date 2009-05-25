@@ -76,6 +76,8 @@ BANKITEMS_BEHAVIORLIST = {
 	"소지품 가방 열기",
 	"착용 가방 열기",
 	"우편 가방 열기",
+	"현재 가방 열기",
+	"열쇠고리 열기",
 }
 BANKITEMS_BEHAVIORLIST2 = {
 	"은행 및 은행 가방 검색",
@@ -85,15 +87,17 @@ BANKITEMS_BEHAVIORLIST2 = {
 	"길드 금고 검색",
 }
 
-BANKITEMS_BAGPARENT_CAUTION1_TEXT	= "위험 - 소환수 바를 더럽히고 전투중에 보여지는 것을 "
-BANKITEMS_BAGPARENT_CAUTION2_TEXT	= "방지하려 한다면 이 옵션을 사용하세요. 만일 문제에 부닥치면 이 "
-BANKITEMS_BAGPARENT_CAUTION3_TEXT	= "옵션을 끄고 UI를 다시 불러들이기를 권합니다."
+--BANKITEMS_BAGPARENT_CAUTION1_TEXT	= "위험 - 소환수 바를 더럽히고 전투중에 보여지는 것을 "
+--BANKITEMS_BAGPARENT_CAUTION2_TEXT	= "방지하려 한다면 이 옵션을 사용하세요. 만일 문제에 부닥치면 이 "
+--BANKITEMS_BAGPARENT_CAUTION3_TEXT	= "옵션을 끄고 UI를 다시 불러들이기를 권합니다."
 BANKITEMS_BAGPARENT_CAUTION11_TEXT	= "주의 - 이 옵션을 사용하는 경우에 만일 그 크기가 100%가 아니라면 "
 BANKITEMS_BAGPARENT_CAUTION12_TEXT	= "블리자드 프레임처럼 기능하지 않습니다."
 
 BANKITEMS_ALL_DELETED_TEXT		= "모든 플레이어의 자료가 지워졌습니다."
-BANKITEMS_DATA_NOT_FOUND_TEXT		= "착용 아이템의 자료가 없거나/기록되어 있지 않습니다. 이 캐릭터로 접속해 다시 기록하기 바랍니다."
-BANKITEMS_MAILDATA_NOT_FOUND_TEXT	= "우편함 아이템의 자료가 없거나/기록되어 있지 않습니다. 이 캐릭터로 접속해 다시 기록하기 바랍니다."
+BANKITEMS_DATA_NOT_FOUND_TEXT		= "착용 아이템의 자료/기록된 것을 찾을 수 없음. 이 캐릭터를 기록하려면 다시 로그인 해주세요."
+BANKITEMS_MAILDATA_NOT_FOUND_TEXT	= "우편함 아이템의 자료/기록된 것을 찾을 수 없음. 이 캐릭터를 기록하려면 우편함을 열어 참조해 주세요."
+BANKITEMS_CURRENCYDATA_NOT_FOUND_TEXT	= "현재의 자료/기록된 것을 찾을 수 없음. 이 캐릭터를 기록하려면 다시 로그인 해주세요."
+BANKITEMS_KEYRINGDATA_NOT_FOUND_TEXT	= "열쇠고리의 자료/기록된 것을 찾을 수 없음/기록됨. 이 캐릭터를 기록하려면 다시 로그인 해주세요."
 BANKITEMS_BAG_NOT_INIT_TEXT		= "은행 가방이 비워 있어 초기화하지 못했습니다."
 BANKITEMS_NO_DATA_TEXT			= "다음에 해당하는 자료가 없습니다: "
 
