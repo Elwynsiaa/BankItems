@@ -291,21 +291,23 @@ local sortedKeys         = {}     -- table, for sorted player dropdown menu
 local sortedGuildKeys    = {}     -- table, for sorted guild dropdown menu
 local info               = {}     -- table, for dropdown menu generation
 local BankItemsCFrames   = {      -- table, own bag position tracking
-	bags		= {},
-	bagsShown	= 0,
+	bags      = {},
+	bagsShown = 0,
 }
 local BankItems_Cache        = {} -- table, contains a cache of items of every character on the same realm except the player
 local BankItems_SelfCache    = {} -- table, contains a cache of only the player's items
 local BankItems_GuildCache   = {} -- table, contains a cache of selected guild's items
 local BankItems_TooltipCache = {} -- table, contains a cache of tooltip lines that have been added
 
--- For fixing code differences in WotLK, remove after launch
--- local GameVersion = select(4, GetBuildInfo())
+-- Localization stuff, add a few more entries for convenience
+local L = BANKITEMS_LOCALIZATION  -- Localization table
+L[" of "] = " "..L["of"].." "
 
 -- Some constants
+local BANKITEMS_VERSIONTEXT	= "BankItems v"..GetAddOnMetadata("BankItems", "Version")
 local BANKITEMS_BOTTOM_SCREEN_LIMIT	= 80 -- Pixels from bottom not to overlap BankItem bags
 local BANKITEMS_UCFA = updateContainerFrameAnchors	-- Remember Blizzard's UCFA for NON-SAFE replacement
-local BAGNUMBERS = {-2, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 100, 101, 102} -- List of bag numbers used internally by BankItems
+local BAGNUMBERS = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 100, 101, 102, -2} -- List of bag numbers used internally by BankItems
 local BANKITEMS_UIPANELWINDOWS_TABLE = {area = "left", pushable = 11, whileDead = 1} -- UI Panel layout to be used
 local BANKITEMS_INVSLOT = {
 	"HeadSlot",
@@ -329,6 +331,21 @@ local BANKITEMS_INVSLOT = {
 	"TabardSlot",
 	"AmmoSlot",
 	[0] = "AmmoSlot"
+}
+local BANKITEMS_BEHAVIORLIST = {
+	L["Open bank bags"],
+	L["Open inventory bags"],
+	L["Open equipped bag"],
+	L["Open mail bag"],
+	L["Open currency bag"],
+	L["Open keyring"],
+}
+local BANKITEMS_BEHAVIORLIST2 = {
+	L["Search bank and bank bags"],
+	L["Search inventory bags"],
+	L["Search equipped gear"],
+	L["Search mailbox"],
+	L["Search guild banks"],
 }
 
 -- Localize some globals
@@ -378,6 +395,16 @@ local TooltipList = {
 
 
 -------------------------------------------------
+-- Constants for the keybindings menu
+
+BINDING_HEADER_BANKITEMS		= L["BankItems Bindings"]
+BINDING_NAME_TOGGLEBANKITEMS		= L["Toggle BankItems"]
+BINDING_NAME_TOGGLEBANKITEMSALL		= L["Toggle BankItems and all Bags"]
+BINDING_NAME_TOGGLEBANKITEMSBANK	= L["Toggle BankItems and all Bank Bags"]
+BINDING_NAME_TOGGLEBANKITEMSGUILDBANK	= L["Toggle BankItems Guild Bank"]
+
+
+-------------------------------------------------
 -- OnFoo scripts of the various widgets
 
 function BankItems_Button_OnEnter(self)
@@ -407,9 +434,9 @@ function BankItems_Bag_OnEnter(self)
 	if id == 0 then
 		GameTooltip:SetText(BACKPACK_TOOLTIP)
 	elseif id == 100 then
-		GameTooltip:SetText(BANKITEMS_EQUIPPED_ITEMS_TEXT)
+		GameTooltip:SetText(L["Equipped Items"])
 	elseif id == 101 then
-		GameTooltip:SetText(BANKITEMS_MAILBOX_ITEMS_TEXT)
+		GameTooltip:SetText(L["Items in Mailbox"])
 	elseif id == 102 then
 		GameTooltip:SetText(CURRENCY)
 	elseif id == -2 then
@@ -426,13 +453,13 @@ function BankItems_Bag_OnClick(self, button)
 
 	if not theBag then
 		if bagID == 100 then
-			BankItems_Chat(BANKITEMS_DATA_NOT_FOUND_TEXT)
+			BankItems_Chat(L["%s data not found. Please log on this character once to record it."]:format(L["Equipped"]))
 		elseif bagID == 101 then
-			BankItems_Chat(BANKITEMS_MAILDATA_NOT_FOUND_TEXT)
+			BankItems_Chat(L["Mailbox data not found. Please visit the mailbox on this character once to record it."])
 		elseif bagID == 102 then
-			BankItems_Chat(BANKITEMS_CURRENCYDATA_NOT_FOUND_TEXT)
+			BankItems_Chat(L["%s data not found. Please log on this character once to record it."]:format(CURRENCY))
 		elseif bagID == -2 then
-			BankItems_Chat(BANKITEMS_KEYRINGDATA_NOT_FOUND_TEXT)
+			BankItems_Chat(L["%s data not found. Please log on this character once to record it."]:format(KEYRING))
 		end
 		return
 	end
@@ -442,11 +469,13 @@ function BankItems_Bag_OnClick(self, button)
 		return
 	end
 
+	--[[
 	if theBag.size == 0 then
-		-- It should never be 0, so this code should never occur
+		--It should never be 0, so this code should never occur
 		BankItems_Chat(BANKITEMS_BAG_NOT_INIT_TEXT)
 		return
 	end
+	]]
 
 	-- Rest of this code is copied from ContainerFrame.lua, modified slightly for size/links
 	local bagFrame = BagContainerAr[bagID]
@@ -551,9 +580,9 @@ function BankItems_Bag_OnClick(self, button)
 	if (bagID == 0) then
 		getglobal(bagName.."Name"):SetText(BACKPACK_TOOLTIP)
 	elseif (bagID == 100) then
-		getglobal(bagName.."Name"):SetText(BANKITEMS_EQUIPPED_ITEMS_TEXT)
+		getglobal(bagName.."Name"):SetText(L["Equipped Items"])
 	elseif (bagID == 101) then
-		getglobal(bagName.."Name"):SetText(BANKITEMS_MAILBOX_ITEMS_TEXT)
+		getglobal(bagName.."Name"):SetText(L["Items in Mailbox"])
 	elseif (bagID == 102) then
 		getglobal(bagName.."Name"):SetText(CURRENCY)
 	elseif (bagID == -2) then
@@ -631,7 +660,7 @@ function BankItems_BagItem_OnEnter(self)
 		BankItems_Quantity = item.count or 1
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		if type(item.link) == "number" then
-			GameTooltip:SetText(BANKITEMS_MAILBOX_MONEY_TEXT)
+			GameTooltip:SetText(L["Money (cumulative)"])
 			SetTooltipMoney(GameTooltip, item.link)
 			SetMoneyFrameColor("GameTooltipMoneyFrame", HIGHLIGHT_FONT_COLOR.r, HIGHLIGHT_FONT_COLOR.g, HIGHLIGHT_FONT_COLOR.b)
 		else
@@ -684,9 +713,9 @@ function BankItems_BagPortrait_OnEnter(self)
 	if bagNum == 0 then
 		GameTooltip:SetText(BACKPACK_TOOLTIP)
 	elseif bagNum == 100 then
-		GameTooltip:SetText(BANKITEMS_EQUIPPED_ITEMS_TEXT)
+		GameTooltip:SetText(L["Equipped Items"])
 	elseif bagNum == 101 then
-		GameTooltip:SetText(BANKITEMS_MAILBOX_ITEMS_TEXT)
+		GameTooltip:SetText(L["Items in Mailbox"])
 	elseif bagNum == 102 then
 		GameTooltip:SetText(CURRENCY)
 	elseif bagNum == KEYRING_CONTAINER then
@@ -844,7 +873,7 @@ function BankItems_GBFrame_OnShow()
 			if BankItems_SaveGuild[selfGuildName] then
 				-- Data exists for this guild
 				BankItems_GuildDropdown.selectedValue = selfGuildName
-				BankItems_GuildDropdownText:SetText(gsub(selfGuildName, "(.*)|", "<%1>"..BANKITEMS_OF_TEXT))
+				BankItems_GuildDropdownText:SetText(gsub(selfGuildName, "(.*)|", "<%1>"..L[" of "]))
 			end
 		end
 		if not BankItems_GuildDropdown.selectedValue then
@@ -852,7 +881,7 @@ function BankItems_GBFrame_OnShow()
 			-- Select the first guild in sortedGuildKeys
 			if #sortedGuildKeys > 0 then
 				BankItems_GuildDropdown.selectedValue = sortedGuildKeys[1]
-				BankItems_GuildDropdownText:SetText(gsub(sortedGuildKeys[1], "(.*)|", "<%1>"..BANKITEMS_OF_TEXT))
+				BankItems_GuildDropdownText:SetText(gsub(sortedGuildKeys[1], "(.*)|", "<%1>"..L[" of "]))
 			end
 		end
 	end
@@ -866,7 +895,7 @@ function BankItems_GBFrame_OnShow()
 		BankItems_GBFrame_MoneyFrame:Show()
 	else
 		-- No guild bank data exists
-		BankItems_GBFrame.title:SetText(BANKITEMS_NO_GUILBANK_DATA_TEXT)
+		BankItems_GBFrame.title:SetText(L["No Guild Bank Data"])
 		BankItems_GBFrame.titlebg:SetWidth(BankItems_GBFrame.title:GetWidth()+20)
 		for i = 1, 7 do
 			BankItems_GBFrame.colbg[i]:Hide()
@@ -880,7 +909,7 @@ function BankItems_GBFrame_OnShow()
 		BankItems_GBFrame_MoneyFrame:Hide()
 		BankItems_GBEmblemFrame:Hide()
 		BankItems_GBFrame.currentTab = nil
-		BankItems_GBFrame.infotext:SetText(BANKITEMS_NO_GUILBANK_DATA_TEXT2)
+		BankItems_GBFrame.infotext:SetText(L["You do not have any guild bank data to display."])
 		BankItems_GBFrame.infotext:Show()
 		BankItems_GuildDropdownText:SetText("")
 	end
@@ -1085,7 +1114,7 @@ function BankItems_CreateFrames()
 	temp:SetWidth(85)
 	temp:SetHeight(25)
 	temp:SetPoint("TOPRIGHT", -20, -40)
-	temp:SetText(BANKITEMS_OPTION_TEXT)
+	temp:SetText(L["Options..."])
 	temp:SetScript("OnClick", function()
 		InterfaceOptionsFrame_OpenToCategory(BANKITEMS_VERSIONTEXT)
 	end)
@@ -1162,9 +1191,9 @@ function BankItems_CreateFrames()
 		showSmallerCoins = "Backpack"
 	}
 	BankItems_MoneyFrameTotal:CreateFontString("BankItems_TotalMoneyText", "BACKGROUND", "GameFontHighlightSmall")
-	BankItems_TotalMoneyText:SetText(BANKITEMS_TOTAL_TEXT)
+	BankItems_TotalMoneyText:SetText(L["(total)"])
 	BankItems_TotalMoneyText:SetJustifyH("LEFT")
-	BankItems_TotalMoneyText:SetPoint("LEFT", "BankItems_MoneyFrameTotalCopperButton", "RIGHT")
+	BankItems_TotalMoneyText:SetPoint("LEFT", "BankItems_MoneyFrameTotalCopperButton", "RIGHT", 3, 0)
 
 	-- Create the 14 bags
 	for _, i in ipairs(BAGNUMBERS) do
@@ -1217,7 +1246,7 @@ function BankItems_CreateFrames()
 	BankItems_ShowAllRealms_Check:SetPoint("BOTTOMLEFT", 30, 40)
 	BankItems_ShowAllRealms_Check:SetHitRectInsets(0, -100, 0, 0)
 	BankItems_ShowAllRealms_Check:SetChecked(allRealms)
-	BankItems_ShowAllRealms_CheckText:SetText(BANKITEMS_ALLREALMS_TEXT)
+	BankItems_ShowAllRealms_CheckText:SetText(L["Show All Realms"])
 	BankItems_ShowAllRealms_Check:SetScript("OnClick", function(self)
 		allRealms = self:GetChecked()
 		if allRealms then
@@ -1432,7 +1461,7 @@ function BankItems_CreateFrames()
 	BankItems_ShowAllRealms_GBCheck:SetPoint("BOTTOMLEFT", 22, 32)
 	BankItems_ShowAllRealms_GBCheck:SetHitRectInsets(0, -100, 0, 0)
 	BankItems_ShowAllRealms_GBCheck:SetChecked(allRealms)
-	BankItems_ShowAllRealms_GBCheckText:SetText(BANKITEMS_ALLREALMS_TEXT)
+	BankItems_ShowAllRealms_GBCheckText:SetText(L["Show All Realms"])
 	BankItems_ShowAllRealms_GBCheck:SetScript("OnClick", function(self)
 		allRealms = self:GetChecked()
 		if allRealms then
@@ -1458,7 +1487,7 @@ function BankItems_CreateFrames()
 	BankItems_GBExportButton:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight")
 	BankItems_GBExportButton:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(BANKITEMS_EXPORTBUTTON_TEXT, nil, nil, nil, nil, 1)
+		GameTooltip:SetText(L["Export BankItems..."], nil, nil, nil, nil, 1)
 	end)
 	BankItems_GBExportButton:SetScript("OnLeave", BankItems_Button_OnLeave)
 	BankItems_GBExportButton:SetScript("OnClick", function(self)
@@ -1567,21 +1596,14 @@ function BankItems_CreateFrames()
 	-- The Show All Realms checkbox
 	BankItems_ShowAllRealms_Check:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(BANKITEMS_ALLREALMS_TOOLTIP_TEXT, nil, nil, nil, nil, 1)
+		GameTooltip:SetText(L["Check to show all saved characters, regardless of realm."], nil, nil, nil, nil, 1)
 	end)
 	BankItems_ShowAllRealms_Check:SetScript("OnLeave", BankItems_Button_OnLeave)
-
-	-- The User Dropdown
-	BankItems_UserDropdown:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT")
-		GameTooltip:SetText(BANKITEMS_USERDROPDOWN_TOOLTIP_TEXT, nil, nil, nil, nil, 1)
-	end)
-	BankItems_UserDropdown:SetScript("OnLeave", BankItems_Button_OnLeave)
 
 	-- The Export Button
 	BankItems_ExportButton:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(BANKITEMS_EXPORTBUTTON_TEXT, nil, nil, nil, nil, 1)
+		GameTooltip:SetText(L["Export BankItems..."], nil, nil, nil, nil, 1)
 	end)
 	BankItems_ExportButton:SetScript("OnLeave", BankItems_Button_OnLeave)
 	BankItems_ExportButton:SetScript("OnClick", function(self)
@@ -1592,7 +1614,7 @@ function BankItems_CreateFrames()
 	-- The Search Button
 	BankItems_SearchButton:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(BANKITEMS_SEARCHBUTTON_TEXT, nil, nil, nil, nil, 1)
+		GameTooltip:SetText(L["Search BankItems..."], nil, nil, nil, nil, 1)
 	end)
 	BankItems_SearchButton:SetScript("OnLeave", BankItems_Button_OnLeave)
 	BankItems_SearchButton:SetScript("OnClick", BankItems_DisplaySearch)
@@ -1618,7 +1640,7 @@ function BankItems_CreateFrames()
 	BankItems_UserDropdownGenerateKeys()
 	BankItems_UserDropdown.initialize = BankItems_UserDropdown_Initialize
 	BankItems_UserDropdown.selectedValue = selfPlayerName
-	BankItems_UserDropdownText:SetText(gsub(selfPlayerName, "|", BANKITEMS_OF_TEXT))
+	BankItems_UserDropdownText:SetText(gsub(selfPlayerName, "|", L[" of "]))
 
 	BankItems_GuildDropdownGenerateKeys()
 	BankItems_GuildDropdown.initialize = BankItems_GuildDropdown_Initialize
@@ -1671,7 +1693,7 @@ function BankItem_ParseMoney(money)
 	s = floor(money / 100)
 	money = money % 100
 	c = money % 100
-	return format(BANKITEMS_MONEY_FORMAT_TEXT, g, s, c)
+	return format(L["%dg %ds %dc"], g, s, c)
 end
 
 -- Table Pool for recycling tables
@@ -1873,7 +1895,7 @@ function BankItems_SlashHandler(msg)
 		end
 		-- Now delete yourself
 		BankItems_DelPlayer(selfPlayerName)
-		BankItems_Chat(BANKITEMS_ALL_DELETED_TEXT)
+		BankItems_Chat(L["All players' data have been cleared."])
 		BankItems_UserDropdown_OnClick(nil, selfPlayerName)
 		BankItems_Generate_ItemCache()
 		BankItems_Generate_SelfItemCache()
@@ -1887,17 +1909,17 @@ function BankItems_SlashHandler(msg)
 	else
 		-- Invalid option, show help text
 		BankItems_Chat(BANKITEMS_VERSIONTEXT)
-		BankItems_Chat(BANKITEMS_HELPTEXT1)
-		BankItems_Chat(BANKITEMS_HELPTEXT2)
-		BankItems_Chat(BANKITEMS_HELPTEXT3)
-		BankItems_Chat(BANKITEMS_HELPTEXT4)
-		BankItems_Chat(BANKITEMS_HELPTEXT5)
-		BankItems_Chat(BANKITEMS_HELPTEXT6)
-		BankItems_Chat(BANKITEMS_HELPTEXT7)
-		BankItems_Chat(BANKITEMS_HELPTEXT8)
-		BankItems_Chat(BANKITEMS_HELPTEXT9)
-		BankItems_Chat(BANKITEMS_HELPTEXT10)
-		BankItems_Chat(BANKITEMS_HELPTEXT11)
+		BankItems_Chat(L["Type /bi or /bankitems to open BankItems"])
+		BankItems_Chat(L["-- /bi all : open BankItems and all bags"])
+		BankItems_Chat(L["-- /bi allbank : open BankItems and all bank bags only"])
+		BankItems_Chat(L["-- /bi clear : clear currently selected player's info"])
+		BankItems_Chat(L["-- /bi clearall : clear all players' info"])
+		BankItems_Chat(L["-- /bi showbutton : show the minimap button"])
+		BankItems_Chat(L["-- /bi hidebutton : hide the minimap button"])
+		BankItems_Chat(L["-- /bi search itemname : search for items"])
+		BankItems_Chat(L["-- /bis itemname : search for items"])
+		BankItems_Chat(L["-- /bigb : open BankItems guild bank"])
+		BankItems_Chat(L["-- /bigb clear : clear currently selected guild's info"])
 		return
 	end
 
@@ -1955,9 +1977,9 @@ function BankItems_Initialize2()
 		EarthFeature_AddButton(
 			{
 				id = "BankItems",
-				name = BANKITEMS_FeatureFrame_NAME_TEXT,
+				name = L["OfflineBank"],
 				subtext = "BankItems",
-				tooltip = BANKITEMS_FeatureFrame_TOOLTIP_TEXT,
+				tooltip = L["View bank/inventory/mail contents from anywhere!"],
 				icon = "Interface\\Buttons\\Button-Backpack-Up",
 				callback = BankItems_SlashHandler,
 			}
@@ -1965,9 +1987,9 @@ function BankItems_Initialize2()
 		EarthFeature_AddButton(
 			{
 				id = "GuildBank",
-				name = BANKITEMS_FeatureFrame_GuildBankNAME_TEXT,
+				name = L["GuildBank"],
 				subtext = "GuildBank",
-				tooltip = BANKITEMS_FeatureFrame_GuildBankTOOLTIP_TEXT,
+				tooltip = L["View Guild Bank contents from anywhere!"],
 				icon = "Interface\\Icons\\INV_Misc_Bag_08",
 				callback = BankItems_GBSlashHandler,
 			}
@@ -1988,10 +2010,7 @@ function BankItems_Initialize2()
 end
 
 function BankItems_SetPlayer(playerName)
-	if not BankItems_Save[playerName] then
-		BankItems_Chat(BANKITEMS_NO_DATA_TEXT..playerName)
-		return
-	end
+	if not BankItems_Save[playerName] then return end
 	bankPlayerName = playerName
 	bankPlayer = BankItems_Save[playerName]
 	mailPage = 1
@@ -2035,7 +2054,7 @@ end
 function BankItems_SaveZone()
 	selfPlayer.location = GetRealZoneText()
 	if BankItems_Frame:IsVisible() and bankPlayer == selfPlayer then
-		BankItems_TitleText:SetText(gsub(bankPlayerName, "|", BANKITEMS_OF_TEXT).." ("..bankPlayer.location..")")
+		BankItems_TitleText:SetText(gsub(bankPlayerName, "|", L[" of "]).." ("..bankPlayer.location..")")
 	end
 end
 
@@ -2387,9 +2406,9 @@ function BankItems_PopulateFrame()
 	BankItems_UpdateMoney()
 	-- Location
 	if bankPlayer.location then
-		BankItems_TitleText:SetText(gsub(bankPlayerName, "|", BANKITEMS_OF_TEXT).." ("..bankPlayer.location..")")
+		BankItems_TitleText:SetText(gsub(bankPlayerName, "|", L[" of "]).." ("..bankPlayer.location..")")
 	else
-		BankItems_TitleText:SetText(gsub(bankPlayerName, "|", BANKITEMS_OF_TEXT))
+		BankItems_TitleText:SetText(gsub(bankPlayerName, "|", L[" of "]))
 	end
 end
 
@@ -2600,7 +2619,7 @@ function BankItems_UserDropdownGenerateKeys()
 end
 
 function BankItems_UserDropdown_OnClick(button, playerName, text)
-	text = text or gsub(playerName, "|", BANKITEMS_OF_TEXT)
+	text = text or gsub(playerName, "|", L[" of "])
 	CloseDropDownMenus()
 	BankItems_UserDropdownText:SetText(text)
 	BankItems_UserDropdown.selectedValue = playerName
@@ -2613,7 +2632,7 @@ end
 
 function BankItems_UserDropdown_Initialize()
 	for _, key in ipairs(sortedKeys) do
-		info.text = gsub(key, "|", BANKITEMS_OF_TEXT)
+		info.text = gsub(key, "|", L[" of "])
 		info.arg1 = key
 		info.arg2 = info.text
 		info.func = BankItems_UserDropdown_OnClick
@@ -2624,11 +2643,11 @@ function BankItems_UserDropdown_Initialize()
 end
 
 function BankItems_GenerateExportText()
-	local text = BANKITEMS_CONTENTS_OF_TEXT..gsub(bankPlayerName, "|", BANKITEMS_OF_TEXT).."\n\n"
+	local text = L["Contents of:"].." "..gsub(bankPlayerName, "|", L[" of "]).."\n\n"
 	local prefix = ""
 	local errorflag = false
 	BankItems_ExportFrame.mode = "export"
-	BankItems_ExportFrame_ResetButton:SetText(BANKITEMS_RESET_TEXT)
+	BankItems_ExportFrame_ResetButton:SetText(RESET)
 	BankItems_ExportFrame_SearchTextbox:Hide()
 	BankItems_ExportFrame_SearchAllRealms:Hide()
 	BankItems_ExportFrame_ShowBagPrefix:SetChecked(BankItems_Save.ExportPrefix)
@@ -2683,7 +2702,7 @@ function BankItems_GenerateExportText()
 			text = text.."\n"
 		end
 		if errorflag then
-			text = text..BANKITEMS_CAUTION_TEXT
+			text = text..L["BANKITEMS_CAUTION_TEXT"]
 		end
 		delTable(data)
 	else
@@ -2691,7 +2710,7 @@ function BankItems_GenerateExportText()
 		for num = 1, 28 do
 			if bankPlayer[num] then
 				if BankItems_Save.ExportPrefix then
-					prefix = format(BANKITEMS_BANK_ITEM_PREFIX_TEXT, num)
+					prefix = format(L["Bank Item %d:"], num).." "
 				end
 				text = text..prefix..(bankPlayer[num].count or 1).." "..BankItems_ParseLink(bankPlayer[num].link).."\n"
 			end
@@ -2708,15 +2727,15 @@ function BankItems_GenerateExportText()
 					if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
 						if BankItems_Save.ExportPrefix then
 							if bagNum == 100 then
-								prefix = strtrim(BANKITEMS_SEARCH_RESULLT_EQUIPPED_TEXT).." "
+								prefix = L["Equipped"]..": "
 							elseif bagNum == 101 then
-								prefix = strtrim(BANKITEMS_SEARCH_RESULLT_MAILBOX_TEXT).." "
+								prefix = MINIMAP_TRACKING_MAILBOX..": "
 							elseif bagNum == 102 then
 								prefix = CURRENCY..": "
 							elseif bagNum == -2 then
 								prefix = KEYRING..": "
 							else
-								prefix = format(BANKITEMS_BAG_ITEM_PREFIX_TEXT, bagNum, bagItem)
+								prefix = format(L["Bag %d Item %d:"], bagNum, bagItem).." "
 							end
 						end
 						text = text..prefix..(theBag[bagItem].count or 1).." "..BankItems_ParseLink(theBag[bagItem].link).."\n"
@@ -2727,7 +2746,7 @@ function BankItems_GenerateExportText()
 	end
 
 	if bankPlayer.money then
-		text = text.."\n"..BANKITEMS_MONEY_PREFIX_TEXT..BankItem_ParseMoney(bankPlayer.money).."\n"
+		text = text.."\n"..L["Money:"].." "..BankItem_ParseMoney(bankPlayer.money).."\n"
 	end
 
 	BankItems_ExportFrame_ScrollText:SetText(text)
@@ -2837,35 +2856,35 @@ function BankItems_Search(searchText)
 			for who, counttable in pairs(whotable) do
 				local name
 				if counttable.gbank then
-					name = gsub(who, "(.*)|", "<%1>"..BANKITEMS_OF_TEXT)
+					name = gsub(who, "(.*)|", "<%1>"..L[" of "])
 				else
-					name = gsub(who, "|", BANKITEMS_OF_TEXT)
+					name = gsub(who, "|", L[" of "])
 				end
 				text2 = text2.."     "..counttable.count.." "..name.." ("
 				totalCount = totalCount + counttable.count
 				local flag = false
 				if counttable.bank then
-					text2 = text2..BANKITEMS_BANK_TEXT.." "..counttable.bank
+					text2 = text2..L["Bank"].." "..counttable.bank
 					flag = true
 				end
 				if counttable.inv then
 					if flag then text2 = text2..", " end
-					text2 = text2..BANKITEMS_BAGS_TEXT.." "..counttable.inv
+					text2 = text2..L["Bags"].." "..counttable.inv
 					flag = true
 				end
 				if counttable.equipped then
 					if flag then text2 = text2..", " end
-					text2 = text2..BANKITEMS_EQUIPPED_TEXT.." "..counttable.equipped
+					text2 = text2..L["Equipped"].." "..counttable.equipped
 					flag = true
 				end
 				if counttable.mail then
 					if flag then text2 = text2..", " end
-					text2 = text2..BANKITEMS_MAIL_TEXT.." "..counttable.mail
+					text2 = text2..MAIL_LABEL.." "..counttable.mail
 					flag = true
 				end
 				if counttable.gbank then
 					if flag then text2 = text2..", " end
-					text2 = text2..BANKITEMS_GBANK_TEXT.." "..counttable.gbank
+					text2 = text2..GUILD_BANK.." "..counttable.gbank
 				end
 				text2 = text2..")\n"
 			end
@@ -2882,13 +2901,13 @@ function BankItems_Search(searchText)
 					for num = 1, 28 do
 						if bankPlayer[num] then
 							if BankItems_Save.ExportPrefix then
-								prefix = BANKITEMS_SEARCH_RESULLT_BANKITEM_TEXT..num..": "
+								prefix = "     "..L["Bank Item %d:"]:format(num).." "
 							end
 							temp = strlower(strmatch(bankPlayer[num].link, "%[(.*)%]"))
 							if strfind(temp, searchText, 1, true) then
 								count = count + 1
 								if count == 1 then
-									text = text..BANKITEMS_CONTENTS_OF_TEXT..gsub(key, "|", BANKITEMS_OF_TEXT).."\n"
+									text = text..L["Contents of:"].." "..gsub(key, "|", L[" of "]).."\n"
 								end
 								text = text..prefix..(bankPlayer[num].count or 1).." "..BankItems_ParseLink(bankPlayer[num].link).."\n"
 							end
@@ -2906,22 +2925,22 @@ function BankItems_Search(searchText)
 							if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
 								if BankItems_Save.ExportPrefix then
 									if bagNum == 100 then
-										prefix = BANKITEMS_SEARCH_RESULLT_EQUIPPED_TEXT
+										prefix = "     "..L["Equipped"]..": "
 									elseif bagNum == 101 then
-										prefix = BANKITEMS_SEARCH_RESULLT_MAILBOX_TEXT
+										prefix = "     "..MINIMAP_TRACKING_MAILBOX..": "
 									elseif bagNum == 102 then
 										prefix = "     "..CURRENCY..": "
 									elseif bagNum == -2 then
 										prefix = "     "..KEYRING..": "
 									else
-										prefix = BANKITEMS_SEARCH_RESULLT_BAG_TEXT..bagNum..BANKITEMS_SEARCH_RESULLT_ITEM_TEXT..bagItem..": "
+										prefix = "     "..L["Bag %d Item %d:"]:format(bagNum, bagItem).." "
 									end
 								end
 								temp = strlower(strmatch(theBag[bagItem].link, "%[(.*)%]"))
 								if strfind(temp, searchText, 1, true) then
 									count = count + 1
 									if count == 1 then
-										text = text..BANKITEMS_CONTENTS_OF_TEXT..gsub(key, "|", BANKITEMS_OF_TEXT).."\n"
+										text = text..L["Contents of:"].." "..gsub(key, "|", L[" of "]).."\n"
 									end
 									text = text..prefix..(theBag[bagItem].count or 1).." "..BankItems_ParseLink(theBag[bagItem].link).."\n"
 								end
@@ -2947,13 +2966,13 @@ function BankItems_Search(searchText)
 							for bagItem = 1, 98 do
 								if theBag[bagItem] then
 									if BankItems_Save.ExportPrefix then
-										prefix = BANKITEMS_SEARCH_RESULLT_TAB_TEXT..tab..BANKITEMS_SEARCH_RESULLT_ITEM_TEXT..bagItem..": "
+										prefix = "     "..L["Tab %d Item %d:"]:format(tab, bagItem).." "
 									end
 									temp = strlower(strmatch(theBag[bagItem].link, "%[(.*)%]"))
 									if strfind(temp, searchText, 1, true) then
 										count = count + 1
 										if count == 1 then
-											text = text..BANKITEMS_CONTENTS_OF_TEXT..gsub(key, "(.*)|", "<%1>"..BANKITEMS_OF_TEXT).."\n"
+											text = text..L["Contents of:"].." "..gsub(key, "(.*)|", "<%1>"..L[" of "]).."\n"
 										end
 										text = text..prefix..(theBag[bagItem].count or 1).." "..BankItems_ParseLink(theBag[bagItem].link).."\n"
 									end
@@ -2966,7 +2985,7 @@ function BankItems_Search(searchText)
 		end
 	end
 
-	text = text.."\n"..format(BANKITEMS_SEARCH_COMPLETE_TEXT, searchText).."\n"
+	text = text.."\n"..format(L[ [[Search for "%s" complete.]] ], searchText).."\n"
 
 	BankItems_DisplaySearch()
 	BankItems_ExportFrame_ScrollText:SetText(text)
@@ -2974,7 +2993,7 @@ end
 
 function BankItems_DisplaySearch()
 	BankItems_ExportFrame.mode = "search"
-	BankItems_ExportFrame_ResetButton:SetText(BANKITEMS_SEARCH_TEXT)
+	BankItems_ExportFrame_ResetButton:SetText(SEARCH)
 	BankItems_ExportFrame_SearchTextbox:Show()
 	BankItems_ExportFrame_SearchAllRealms:Show()
 	BankItems_ExportFrame_ShowBagPrefix:SetChecked(BankItems_Save.ExportPrefix)
@@ -3253,26 +3272,26 @@ function BankItems_AddTooltipData(self)
 		if BankItems_SelfCache[item] then
 			local counttable = BankItems_SelfCache[item]
 			local text2 = ""
-			text2 = text2..strsplit("|", selfPlayerName)..BANKITEMS_HAS_TEXT..counttable.count.." ["
+			text2 = text2..strsplit("|", selfPlayerName).." "..L["has"].." "..counttable.count.." ["
 			totalCount = totalCount + counttable.count
 			local flag = false
 			if counttable.bank then
-				text2 = text2..BANKITEMS_BANK_TEXT.." "..counttable.bank
+				text2 = text2..L["Bank"].." "..counttable.bank
 				flag = true
 			end
 			if counttable.inv then
 				if flag then text2 = text2..", " end
-				text2 = text2..BANKITEMS_BAGS_TEXT.." "..counttable.inv
+				text2 = text2..L["Bags"].." "..counttable.inv
 				flag = true
 			end
 			if counttable.equipped then
 				if flag then text2 = text2..", " end
-				text2 = text2..BANKITEMS_EQUIPPED_TEXT.." "..counttable.equipped
+				text2 = text2..L["Equipped"].." "..counttable.equipped
 				flag = true
 			end
 			if counttable.mail then
 				if flag then text2 = text2..", " end
-				text2 = text2..BANKITEMS_MAIL_TEXT.." "..counttable.mail
+				text2 = text2..MAIL_LABEL.." "..counttable.mail
 			end
 			text2 = text2.."]"
 			tinsert(BankItems_TooltipCache[item], text2)
@@ -3281,26 +3300,26 @@ function BankItems_AddTooltipData(self)
 		if BankItems_Cache[item] then
 			for who, counttable in pairs(BankItems_Cache[item]) do
 				local text2 = ""
-				text2 = text2..strsplit("|", who)..BANKITEMS_HAS_TEXT..counttable.count.." ["
+				text2 = text2..strsplit("|", who).." "..L["has"].." "..counttable.count.." ["
 				totalCount = totalCount + counttable.count
 				local flag = false
 				if counttable.bank then
-					text2 = text2..BANKITEMS_BANK_TEXT.." "..counttable.bank
+					text2 = text2..L["Bank"].." "..counttable.bank
 					flag = true
 				end
 				if counttable.inv then
 					if flag then text2 = text2..", " end
-					text2 = text2..BANKITEMS_BAGS_TEXT.." "..counttable.inv
+					text2 = text2..L["Bags"].." "..counttable.inv
 					flag = true
 				end
 				if counttable.equipped then
 					if flag then text2 = text2..", " end
-					text2 = text2..BANKITEMS_EQUIPPED_TEXT.." "..counttable.equipped
+					text2 = text2..L["Equipped"].." "..counttable.equipped
 					flag = true
 				end
 				if counttable.mail then
 					if flag then text2 = text2..", " end
-					text2 = text2..BANKITEMS_MAIL_TEXT.." "..counttable.mail
+					text2 = text2..MAIL_LABEL.." "..counttable.mail
 				end
 				text2 = text2.."]"
 				tinsert(BankItems_TooltipCache[item], text2)
@@ -3309,14 +3328,14 @@ function BankItems_AddTooltipData(self)
 		end
 		if BankItems_GuildCache[item] then
 			for who, counttable in pairs(BankItems_GuildCache[item]) do
-				local text2 = "<"..strsplit("|", who)..">"..BANKITEMS_HAS_TEXT..counttable.count.." ["..BANKITEMS_GBANK_TEXT.." "..counttable.gbank.."]"
+				local text2 = ("<%s> %s %d [%s %d]"):format(strsplit("|", who), L["has"], counttable.count, GUILD_BANK, counttable.gbank)
 				totalCount = totalCount + counttable.count
 				tinsert(BankItems_TooltipCache[item], text2)
 				characters = characters + 1
 			end
 		end
 		if characters > 1 then
-			tinsert(BankItems_TooltipCache[item], BANKITEMS_TOTAL_PREFIX_TEXT..totalCount)
+			tinsert(BankItems_TooltipCache[item], L["Total: %d"]:format(totalCount))
 		end
 	end
 	local num = #BankItems_TooltipCache[item]
@@ -3551,7 +3570,7 @@ end
 
 function BankItems_GuildDropdown_Initialize()
 	for _, key in ipairs(sortedGuildKeys) do
-		info.text = gsub(key, "(.*)|", "<%1>"..BANKITEMS_OF_TEXT)
+		info.text = gsub(key, "(.*)|", "<%1>"..L[" of "])
 		info.arg1 = key
 		info.arg2 = info.text
 		info.func = BankItems_GuildDropdown_OnClick
@@ -3562,7 +3581,7 @@ function BankItems_GuildDropdown_Initialize()
 end
 
 function BankItems_GuildDropdown_OnClick(button, guildName, text)
-	text = text or gsub(guildName, "(.*)|", "<%1>"..BANKITEMS_OF_TEXT)
+	text = text or gsub(guildName, "(.*)|", "<%1>"..L[" of "])
 	CloseDropDownMenus()
 	BankItems_GuildDropdownText:SetText(text)
 	BankItems_GuildDropdown.selectedValue = guildName
@@ -3601,8 +3620,8 @@ function BankItems_PopulateGuildBank(guildName, tab)
 			end
 		else
 			-- Tab hasn't been seen before, but exists
-			BankItems_GBFrame.title:SetText(selfGuild[tab].name.." |cFFFFFFFF"..BANKITEMS_NOT_SEEN_BEFORE_TEXT)
-			BankItems_GBFrame.infotext:SetFormattedText(BANKITEMS_NOT_SEEN_BEFORE_TEXT2, selfGuild[tab].name)
+			BankItems_GBFrame.title:SetText(selfGuild[tab].name.." |cFFFFFFFF"..L["(Not seen before)"])
+			BankItems_GBFrame.infotext:SetFormattedText(L[ [[You have not seen the contents of "%s" before]] ], selfGuild[tab].name)
 			BankItems_GBFrame.infotext:Show()
 			for i = 1, 7 do
 				BankItems_GBFrame.colbg[i]:Hide()
@@ -3622,7 +3641,7 @@ function BankItems_PopulateGuildBank(guildName, tab)
 		end
 	else
 		-- This guild has no bank tabs
-		BankItems_GBFrame.title:SetText(BANKITEMS_NO_BANK_TABS_TEXT)
+		BankItems_GBFrame.title:SetText(L["No Guild Bank Tabs"])
 		BankItems_GBFrame.titlebg:SetWidth(BankItems_GBFrame.title:GetWidth()+20)
 		for i = 1, 7 do
 			BankItems_GBFrame.colbg[i]:Hide()
@@ -3631,7 +3650,7 @@ function BankItems_PopulateGuildBank(guildName, tab)
 			GBButtonAr[i]:Hide()
 		end
 		BankItems_GBFrame.currentTab = nil
-		BankItems_GBFrame.infotext:SetFormattedText(BANKITEMS_NO_BANK_TABS_TEXT2, strmatch(guildName, "(.*)|"))
+		BankItems_GBFrame.infotext:SetFormattedText(L["<%s>'s guild bank has not purchased any guild bank tabs."], strmatch(guildName, "(.*)|"))
 		BankItems_GBFrame.infotext:Show()
 	end
 end
@@ -3668,11 +3687,11 @@ end
 function BankItems_GenerateGuildExportText()
 	local guildName = BankItems_GuildDropdown.selectedValue
 	local selfGuild = BankItems_SaveGuild[guildName]
-	local text = BANKITEMS_CONTENTS_OF_TEXT..gsub(guildName, "(.*)|", "<%1>"..BANKITEMS_OF_TEXT).."\n\n"
+	local text = L["Contents of:"].." "..gsub(guildName, "(.*)|", "<%1>"..L[" of "]).."\n\n"
 	local prefix = ""
 	local errorflag = false
 	BankItems_ExportFrame.mode = "exportguild"
-	BankItems_ExportFrame_ResetButton:SetText(BANKITEMS_RESET_TEXT)
+	BankItems_ExportFrame_ResetButton:SetText(RESET)
 	BankItems_ExportFrame_SearchTextbox:Hide()
 	BankItems_ExportFrame_SearchAllRealms:Hide()
 	BankItems_ExportFrame_ShowBagPrefix:SetChecked(BankItems_Save.ExportPrefix)
@@ -3713,7 +3732,7 @@ function BankItems_GenerateGuildExportText()
 			text = text.."\n"
 		end
 		if errorflag then
-			text = text..BANKITEMS_CAUTION_TEXT
+			text = text..L["BANKITEMS_CAUTION_TEXT"]
 		end
 		delTable(data)
 	else
@@ -3725,7 +3744,7 @@ function BankItems_GenerateGuildExportText()
 				for bagItem = 1, 98 do
 					if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
 						if BankItems_Save.ExportPrefix then
-							prefix = format(BANKITEMS_BAG_ITEM_PREFIX_TEXT, tab, bagItem)
+							prefix = format(L["Tab %d Item %d:"], tab, bagItem).." "
 						end
 						text = text..prefix..(theBag[bagItem].count or 1).." "..BankItems_ParseLink(theBag[bagItem].link).."\n"
 					end
@@ -3735,7 +3754,7 @@ function BankItems_GenerateGuildExportText()
 	end
 
 	if selfGuild.money then
-		text = text.."\n"..BANKITEMS_MONEY_PREFIX_TEXT..BankItem_ParseMoney(selfGuild.money).."\n"
+		text = text.."\n"..L["Money:"].." "..BankItem_ParseMoney(selfGuild.money).."\n"
 	end
 
 	BankItems_ExportFrame_ScrollText:SetText(text)
@@ -3782,7 +3801,7 @@ do
 	temp:SetWidth(80)
 	temp:SetHeight(20)
 	temp:SetPoint("TOPLEFT", 80, -49)
-	temp:SetText(BANKITEMS_GBANKS_TEXT)
+	temp:SetText(GUILD_BANK)
 	temp:SetScript("OnClick", BankItems_DisplayGuildBank)
 	temp:SetNormalFontObject("GameFontHighlightSmall")
 	temp:SetHighlightFontObject("GameFontHighlightSmall")
@@ -3874,9 +3893,9 @@ BankItems_MinimapButton:SetScript("OnClick", function(self)
 end)
 BankItems_MinimapButton:SetScript("OnEnter", function(self)
 	GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-	GameTooltip:SetText(BANKITEMS_MINIMAPBUTTON_TOOLTIP)
-	GameTooltip:AddLine(BANKITEMS_MINIMAPBUTTON_TOOLTIP2)
-	GameTooltip:AddLine(BANKITEMS_MINIMAPBUTTON_TOOLTIP3)
+	GameTooltip:SetText(BANKITEMS_VERSIONTEXT)
+	GameTooltip:AddLine(L["Left-click to open BankItems."])
+	GameTooltip:AddLine(L["Right-click and drag to move this button."])
 	GameTooltip:Show()
 end)
 BankItems_MinimapButton:SetScript("OnLeave", BankItems_Button_OnLeave)
@@ -3900,13 +3919,13 @@ do
 	-- Title text
 	temp = BankItems_OptionsFrame:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
 	temp:SetPoint("TOPLEFT", 16, -16)
-	temp:SetText(BANKITEMS_OPTIONS_TEXT)
+	temp:SetText(L["BankItems Options"])
 
 	-- Lock Window checkbox
 	CreateFrame("CheckButton", "BankItems_OptionsFrame_LockWindow", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
 	BankItems_OptionsFrame_LockWindow:SetPoint("TOPLEFT", 16, -35)
 	BankItems_OptionsFrame_LockWindow:SetHitRectInsets(0, -300, 0, 0)
-	BankItems_OptionsFrame_LockWindowText:SetText(BANKITEMS_LOCK_MAIN_WINDOW_TEXT)
+	BankItems_OptionsFrame_LockWindowText:SetText(L["Lock main window from being moved"])
 	BankItems_OptionsFrame_LockWindow:SetScript("OnClick", function(self)
 		if BankItems_Save.LockWindow then
 			BankItems_Save.LockWindow = false
@@ -3924,7 +3943,7 @@ do
 	CreateFrame("CheckButton", "BankItems_OptionsFrame_MinimapButton", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
 	BankItems_OptionsFrame_MinimapButton:SetPoint("TOPLEFT", 16, -57)
 	BankItems_OptionsFrame_MinimapButton:SetHitRectInsets(0, -300, 0, 0)
-	BankItems_OptionsFrame_MinimapButtonText:SetText(BANKITEMS_MINIMAP_BUTTON_TEXT)
+	BankItems_OptionsFrame_MinimapButtonText:SetText(L["Show the minimap button"])
 	BankItems_OptionsFrame_MinimapButton:SetScript("OnClick", function(self)
 		if BankItems_Save.ButtonShown then
 			BankItems_Save.ButtonShown = false
@@ -3940,7 +3959,7 @@ do
 	CreateFrame("CheckButton", "BankItems_OptionsFrame_WindowStyle", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
 	BankItems_OptionsFrame_WindowStyle:SetPoint("TOPLEFT", 16, -79)
 	BankItems_OptionsFrame_WindowStyle:SetHitRectInsets(0, -300, 0, 0)
-	BankItems_OptionsFrame_WindowStyleText:SetText(BANKITEMS_WINDOW_STYLE_TEXT)
+	BankItems_OptionsFrame_WindowStyleText:SetText(L["Open BankItems with Blizzard windows"])
 	BankItems_OptionsFrame_WindowStyle:SetScript("OnClick", function(self)
 		HideUIPanel(BankItems_Frame)
 		if BankItems_Save.WindowStyle == 2 then
@@ -3952,8 +3971,7 @@ do
 			self:SetChecked(true)
 			BankItems_Frame:SetAttribute("UIPanelLayout-enabled", true)
 			BankItems_ScaleSlider:SetValue(100)
-			BankItems_Chat(BANKITEMS_BAGPARENT_CAUTION11_TEXT)
-			BankItems_Chat(BANKITEMS_BAGPARENT_CAUTION12_TEXT)
+			BankItems_Chat(L["Note - Blizzard frames doesn't like it if your scale isn't 100% when using this option."])
 		end
 	end)
 
@@ -3961,15 +3979,12 @@ do
 	CreateFrame("CheckButton", "BankItems_OptionsFrame_BagParent", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
 	BankItems_OptionsFrame_BagParent:SetPoint("TOPLEFT", 16, -101)
 	BankItems_OptionsFrame_BagParent:SetHitRectInsets(0, -300, 0, 0)
-	BankItems_OptionsFrame_BagParentText:SetText(BANKITEMS_BAGPARENT_TEXT)
+	BankItems_OptionsFrame_BagParentText:SetText(L["Open BankItems bags with Blizzard bags"])
 	BankItems_OptionsFrame_BagParent:SetScript("OnClick", function(self)
 		BankItems_Frame_OnHide()
 		if BankItems_Save.BagParent == 1 then
 			BankItems_Save.BagParent = 2
 			self:SetChecked(true)
-			--BankItems_Chat(BANKITEMS_BAGPARENT_CAUTION1_TEXT)
-			--BankItems_Chat(BANKITEMS_BAGPARENT_CAUTION2_TEXT)
-			--BankItems_Chat(BANKITEMS_BAGPARENT_CAUTION3_TEXT)
 			updateContainerFrameAnchors = BankItems_updateContainerFrameAnchors
 			updateContainerFrameAnchors()
 		elseif BankItems_Save.BagParent == 2 then
@@ -3989,7 +4004,7 @@ do
 	CreateFrame("CheckButton", "BankItems_OptionsFrame_TooltipInfo", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
 	BankItems_OptionsFrame_TooltipInfo:SetPoint("TOPLEFT", 16, -123)
 	BankItems_OptionsFrame_TooltipInfo:SetHitRectInsets(0, -300, 0, 0)
-	BankItems_OptionsFrame_TooltipInfoText:SetText(BANKITEMS_TOOLTIP_INFO_TEXT)
+	BankItems_OptionsFrame_TooltipInfoText:SetText(L["Show extra item tooltip information"])
 	BankItems_OptionsFrame_TooltipInfo:SetScript("OnClick", function(self)
 		if BankItems_Save.TooltipInfo then
 			BankItems_Save.TooltipInfo = false
@@ -4021,13 +4036,13 @@ do
 	UIDropDownMenu_EnableDropDown(BankItems_GTTDropDown)
 	BankItems_GTTDropDown:CreateFontString("BankItems_GTTDropDownLabel", "BACKGROUND", "GameFontNormalSmall")
 	BankItems_GTTDropDownLabel:SetPoint("BOTTOMLEFT", BankItems_GTTDropDown, "TOPLEFT", 21, 1)
-	BankItems_GTTDropDownLabel:SetText(BANKITEMS_GTOOLTIP_TEXT)
+	BankItems_GTTDropDownLabel:SetText(L["Include the following guild banks:"])
 
 	-- Ignore unstackable soulbound items
 	CreateFrame("CheckButton", "BankItems_OptionsFrame_TTSoulbound", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
 	BankItems_OptionsFrame_TTSoulbound:SetPoint("TOPLEFT", 41, -184)
 	BankItems_OptionsFrame_TTSoulbound:SetHitRectInsets(0, -300, 0, 0)
-	BankItems_OptionsFrame_TTSoulboundText:SetText(BANKITEMS_IGNORESOULBOUND_TEXT)
+	BankItems_OptionsFrame_TTSoulboundText:SetText(L["Ignore unstackable soulbound items"])
 	BankItems_OptionsFrame_TTSoulbound:SetScript("OnClick", function(self)
 		BankItems_Save.TTSoulbound = not BankItems_Save.TTSoulbound
 		delTable(BankItems_TooltipCache)
@@ -4042,20 +4057,19 @@ do
 	UIDropDownMenu_EnableDropDown(BankItems_BehaviorDropDown)
 	BankItems_BehaviorDropDown:CreateFontString("BankItems_BehaviorDropDownLabel", "BACKGROUND", "GameFontNormalSmall")
 	BankItems_BehaviorDropDownLabel:SetPoint("BOTTOMLEFT", BankItems_BehaviorDropDown, "TOPLEFT", 21, 1)
-	BankItems_BehaviorDropDownLabel:SetText(BANKITEMS_BEHAVIOR_TEXT)
+	BankItems_BehaviorDropDownLabel:SetText(L[ [[On the command "/bi":]] ])
 
 	-- Minimap Button Radius slider
 	CreateFrame("Slider", "BankItems_ButtonRadiusSlider", BankItems_OptionsFrame, "OptionsSliderTemplate")
 	BankItems_ButtonRadiusSlider:SetWidth(335)
 	BankItems_ButtonRadiusSlider:SetHeight(16)
 	BankItems_ButtonRadiusSlider:SetPoint("TOPLEFT", 25, -268)
-	BankItems_ButtonRadiusSliderText:SetText(BANKITEMS_BUTTONRADIUS_TEXT)
 	BankItems_ButtonRadiusSliderLow:SetText("0")
 	BankItems_ButtonRadiusSliderHigh:SetText("200")
 	BankItems_ButtonRadiusSlider:SetMinMaxValues(0,200)
 	BankItems_ButtonRadiusSlider:SetValueStep(1)
 	BankItems_ButtonRadiusSlider:SetScript("OnValueChanged", function(self, value)
-		BankItems_ButtonRadiusSliderText:SetText(BANKITEMS_BUTTONRADIUS_TEXT.." "..value)
+		BankItems_ButtonRadiusSliderText:SetFormattedText(L["Minimap Button Radius %d"], value)
 		BankItems_Save.ButtonRadius = value
 		BankItems_MinimapButton_UpdatePosition()
 	end)
@@ -4065,13 +4079,12 @@ do
 	BankItems_ButtonPosSlider:SetWidth(335)
 	BankItems_ButtonPosSlider:SetHeight(16)
 	BankItems_ButtonPosSlider:SetPoint("TOPLEFT", 25, -301)
-	BankItems_ButtonPosSliderText:SetText(BANKITEMS_BUTTONPOS_TEXT)
 	BankItems_ButtonPosSliderLow:SetText("0")
 	BankItems_ButtonPosSliderHigh:SetText("360")
 	BankItems_ButtonPosSlider:SetMinMaxValues(0, 360)
 	BankItems_ButtonPosSlider:SetValueStep(1)
 	BankItems_ButtonPosSlider:SetScript("OnValueChanged", function(self, value)
-		BankItems_ButtonPosSliderText:SetText(BANKITEMS_BUTTONPOS_TEXT.." "..value)
+		BankItems_ButtonPosSliderText:SetFormattedText(L["Minimap Button Position %d"], value)
 		BankItems_Save.ButtonPosition = value
 		BankItems_MinimapButton_UpdatePosition()
 	end)
@@ -4081,13 +4094,12 @@ do
 	BankItems_TransparencySlider:SetWidth(335)
 	BankItems_TransparencySlider:SetHeight(16)
 	BankItems_TransparencySlider:SetPoint("TOPLEFT", 25, -334)
-	BankItems_TransparencySliderText:SetText(BANKITEMS_TRANSPARENCY_TEXT)
 	BankItems_TransparencySliderLow:SetText("25%")
 	BankItems_TransparencySliderHigh:SetText("100%")
 	BankItems_TransparencySlider:SetMinMaxValues(25, 100)
 	BankItems_TransparencySlider:SetValueStep(1)
 	BankItems_TransparencySlider:SetScript("OnValueChanged", function(self, value)
-		BankItems_TransparencySliderText:SetText(BANKITEMS_TRANSPARENCY_TEXT.." "..value.."%")
+		BankItems_TransparencySliderText:SetFormattedText(L["Transparency %d%%"], value)
 		BankItems_Save.Transparency = value
 		BankItems_Frame:SetAlpha(value / 100)
 		BankItems_GBFrame:SetAlpha(value / 100)
@@ -4098,13 +4110,12 @@ do
 	BankItems_ScaleSlider:SetWidth(335)
 	BankItems_ScaleSlider:SetHeight(16)
 	BankItems_ScaleSlider:SetPoint("TOPLEFT", 25, -367)
-	BankItems_ScaleSliderText:SetText(BANKITEMS_SCALING_TEXT)
 	BankItems_ScaleSliderLow:SetText("50%")
 	BankItems_ScaleSliderHigh:SetText("100%")
 	BankItems_ScaleSlider:SetMinMaxValues(50, 100)
 	BankItems_ScaleSlider:SetValueStep(1)
 	BankItems_ScaleSlider:SetScript("OnValueChanged", function(self, value)
-		BankItems_ScaleSliderText:SetText(BANKITEMS_SCALING_TEXT.." "..value.."%")
+		BankItems_ScaleSliderText:SetFormattedText(L["Scaling %d%%"], value)
 		BankItems_Save.Scale = value
 		BankItems_Frame:SetScale(value / 100)
 		BankItems_GBFrame:SetScale(value / 100)
@@ -4192,7 +4203,7 @@ function BankItems_Options_Init()
 		BankItems_Frame:SetAttribute("UIPanelLayout-enabled", true)
 	end
 	BankItems_BehaviorDropDown.initialize = BankItems_BehaviorDropDown_Initialize
-	BankItems_BehaviorDropDownText:SetText(BANKITEMS_BEHAVIOR2_TEXT)
+	BankItems_BehaviorDropDownText:SetText(L["Open BankItems and..."])
 	BankItems_GTTDropDown.initialize = BankItems_GuildTTDropdown_Initialize
 	if BankItems_Save.TooltipInfo then
 		BankItems_HookTooltips()
@@ -4220,7 +4231,7 @@ end
 
 function BankItems_GuildTTDropdown_Initialize()
 	for _, key in ipairs(sortedGuildKeys) do
-		info.text = gsub(key, "(.*)|", "<%1>"..BANKITEMS_OF_TEXT)
+		info.text = gsub(key, "(.*)|", "<%1>"..L[" of "])
 		info.arg1 = key
 		info.arg2 = info.text
 		info.func = BankItems_GuildTTDropdown_OnClick
@@ -4237,7 +4248,7 @@ function BankItems_GuildTTDropdown_OnClick(button, guildName, text)
 	for _, key in ipairs(sortedGuildKeys) do
 		if BankItems_SaveGuild[key].track then n = n + 1 end
 	end
-	BankItems_GTTDropDownText:SetFormattedText(BANKITEMS_GTOOLTIP2_TEXT, n)
+	BankItems_GTTDropDownText:SetFormattedText(L["%d guild bank(s) selected"], n)
 end
 
 function BankItems_Options_OnShow()
@@ -4254,7 +4265,7 @@ function BankItems_Options_OnShow()
 	for _, key in ipairs(sortedGuildKeys) do
 		if BankItems_SaveGuild[key].track then n = n + 1 end
 	end
-	BankItems_GTTDropDownText:SetFormattedText(BANKITEMS_GTOOLTIP2_TEXT, n)
+	BankItems_GTTDropDownText:SetFormattedText(L["%d guild bank(s) selected"], n)
 	BankItems_OptionsFrame_TTSoulbound:SetChecked(BankItems_Save.TTSoulbound)
 end
 
@@ -4299,7 +4310,7 @@ do
 	CreateFrame("CheckButton", "BankItems_ExportFrame_GroupData", BankItems_ExportFrame, "OptionsCheckButtonTemplate")
 	BankItems_ExportFrame_GroupData:SetPoint("BOTTOMLEFT", 5, 5)
 	BankItems_ExportFrame_GroupData:SetHitRectInsets(0, -100, 3, 0)
-	BankItems_ExportFrame_GroupDataText:SetText(BANKITEMS_GROUP_DATA_TEXT)
+	BankItems_ExportFrame_GroupDataText:SetText(L["Group similar items"])
 	BankItems_ExportFrame_GroupData:SetScript("OnClick", function(self)
 		if BankItems_Save.GroupExportData then
 			BankItems_Save.GroupExportData = false
@@ -4316,7 +4327,7 @@ do
 	CreateFrame("CheckButton", "BankItems_ExportFrame_ShowBagPrefix", BankItems_ExportFrame, "OptionsCheckButtonTemplate")
 	BankItems_ExportFrame_ShowBagPrefix:SetPoint("BOTTOMLEFT", 5, 25)
 	BankItems_ExportFrame_ShowBagPrefix:SetHitRectInsets(0, -100, 0, 0)
-	BankItems_ExportFrame_ShowBagPrefixText:SetText(BANKITEMS_SHOW_BAG_PREFIX_TEXT)
+	BankItems_ExportFrame_ShowBagPrefixText:SetText(L["Show bag prefix"])
 	BankItems_ExportFrame_ShowBagPrefix:SetScript("OnClick", function(self)
 		if BankItems_Save.ExportPrefix then
 			BankItems_Save.ExportPrefix = false
@@ -4349,7 +4360,7 @@ do
 			UIDropDownMenu_AddButton(info)
 		end
 	end
-	BankItems_ExportFrame_SearchDropDownText:SetText(BANKITEMS_SEARCH_FILTER_TEXT)
+	BankItems_ExportFrame_SearchDropDownText:SetText(L["Search these bags..."])
 
 	-- Search editbox
 	CreateFrame("EditBox", "BankItems_ExportFrame_SearchTextbox", BankItems_ExportFrame, "InputBoxTemplate")
@@ -4371,7 +4382,7 @@ do
 	CreateFrame("CheckButton", "BankItems_ExportFrame_SearchAllRealms", BankItems_ExportFrame, "OptionsCheckButtonTemplate")
 	BankItems_ExportFrame_SearchAllRealms:SetPoint("TOPLEFT", BankItems_ExportFrame_SearchTextbox, "BOTTOMLEFT", -10, 3)
 	BankItems_ExportFrame_SearchAllRealms:SetHitRectInsets(0, -60, 0, 0)
-	BankItems_ExportFrame_SearchAllRealmsText:SetText(BANKITEMS_ALL_REALMS_TEXT)
+	BankItems_ExportFrame_SearchAllRealmsText:SetText(L["All Realms"])
 	BankItems_ExportFrame_SearchAllRealms:SetScript("OnClick", function(self)
 		if BankItems_Save.SearchAllRealms then
 			BankItems_Save.SearchAllRealms = false
@@ -4387,7 +4398,7 @@ do
 	BankItems_ExportFrame_ResetButton:SetWidth(80)
 	BankItems_ExportFrame_ResetButton:SetHeight(24)
 	BankItems_ExportFrame_ResetButton:SetPoint("BOTTOMRIGHT", -10, 10)
-	BankItems_ExportFrame_ResetButton:SetText(BANKITEMS_RESET_TEXT)
+	BankItems_ExportFrame_ResetButton:SetText(RESET)
 	BankItems_ExportFrame_ResetButton:SetScript("OnClick", function(self)
 		if BankItems_ExportFrame.mode == "search" then
 			BankItems_ExportFrame_SearchTextbox:SetText(strtrim(BankItems_ExportFrame_SearchTextbox:GetText()))
