@@ -279,6 +279,7 @@ Xinhuan's Note:
 -- UPDATED: Update BankItems tooltip information to work with LinkWrangler's dynamic frame creation.
 -- NEW: Currency tokens are now recorded.
 -- NEW: The contents of the Keyring are now recorded.
+-- NEW: Register a LDB launcher if LDB-1.1 is detected during VARIABLES_LOADED.
 
 
 BankItems_Save           = {}     -- table, SavedVariable, can't be local
@@ -2031,7 +2032,7 @@ function BankItems_Initialize2()
 	end	
 
 	-- LDB launcher
-	local LDB = LibStub("LibDataBroker-1.1", true)
+	local LDB = LibStub and LibStub("LibDataBroker-1.1", true)
 	if LDB then
 		local function TTSort(a, b)
 			return BankItems_Save[a].money < BankItems_Save[b].money
