@@ -1199,9 +1199,9 @@ function BankItems_CreateFrames()
 		showSmallerCoins = "Backpack"
 	}
 	BankItems_MoneyFrameTotal:CreateFontString("BankItems_TotalMoneyText", "BACKGROUND", "GameFontHighlightSmall")
-	BankItems_TotalMoneyText:SetText(L["(total)"])
+	BankItems_TotalMoneyText:SetText("("..L["Total"]..")")
 	BankItems_TotalMoneyText:SetJustifyH("LEFT")
-	BankItems_TotalMoneyText:SetPoint("LEFT", "BankItems_MoneyFrameTotalCopperButton", "RIGHT", 3, 0)
+	BankItems_TotalMoneyText:SetPoint("LEFT", "BankItems_MoneyFrameTotalCopperButton", "RIGHT", 2, 1)
 
 	-- Create the 14 bags
 	for _, i in ipairs(BAGNUMBERS) do
@@ -1699,9 +1699,23 @@ function BankItem_ParseMoney(money)
 	g = floor(money / 10000)
 	money = money % 10000
 	s = floor(money / 100)
-	money = money % 100
-	c = money % 100
+	c = money % 100 % 100
 	return format(L["%dg %ds %dc"], g, s, c)
+end
+
+function BankItems_GetCoinTextureString(money)
+	local g, s, c
+	g = floor(money / 10000)
+	money = money % 10000
+	s = floor(money / 100)
+	c = money % 100 % 100
+	if g > 0 then
+		return GetCoinTextureString(g*10000).." "..GetCoinTextureString(s*100).." "..GetCoinTextureString(c)
+	elseif s > 0 then
+		return GetCoinTextureString(s*100).." "..GetCoinTextureString(c)
+	else
+		return GetCoinTextureString(c)
+	end
 end
 
 -- Table Pool for recycling tables
@@ -1966,6 +1980,18 @@ function BankItems_Initialize2()
 	BankItems_Frame:SetPoint(BankItems_Save.pospoint, nil, BankItems_Save.posrelpoint, BankItems_Save.posoffsetx, BankItems_Save.posoffsety)
 	BankItems_Frame:SetUserPlaced(nil)
 
+	if not BankItems_Save.GBpospoint then
+		BankItems_Save.GBpospoint = "TOPLEFT"
+		BankItems_Save.GBposrelpoint = "TOPLEFT"
+		BankItems_Save.GBposoffsetx = 50
+		BankItems_Save.GBposoffsety = -104
+	end
+	BankItems_GBFrame:ClearAllPoints()
+	BankItems_GBFrame:SetWidth(769)
+	BankItems_GBFrame:SetHeight(444)
+	BankItems_GBFrame:SetPoint(BankItems_Save.GBpospoint, nil, BankItems_Save.GBposrelpoint, BankItems_Save.GBposoffsetx, BankItems_Save.GBposoffsety)
+	BankItems_GBFrame:SetUserPlaced(nil)
+
 	-- Upgrade behavior
 	if type(BankItems_Save.Behavior) == "number" then
 		local temp = {false, false, false, false, false, false}
@@ -2004,17 +2030,45 @@ function BankItems_Initialize2()
 		)
 	end	
 
-	if not BankItems_Save.GBpospoint then
-		BankItems_Save.GBpospoint = "TOPLEFT"
-		BankItems_Save.GBposrelpoint = "TOPLEFT"
-		BankItems_Save.GBposoffsetx = 50
-		BankItems_Save.GBposoffsety = -104
+	-- LDB launcher
+	local LDB = LibStub("LibDataBroker-1.1", true)
+	if LDB then
+		local function TTSort(a, b)
+			return BankItems_Save[a].money < BankItems_Save[b].money
+		end
+		BankItemsLauncher = LDB:NewDataObject("BankItems", {
+			type = "launcher",
+			icon = "Interface\\Icons\\INV_Misc_Bag_10_Blue",
+			OnClick = function(clickedframe, button)
+				if IsShiftKeyDown() then
+					BankItems_DisplayGuildBank()
+				else
+					BankItems_SlashHandler()
+				end
+			end,
+			OnTooltipShow = function(tt)
+				tt:AddLine(BANKITEMS_VERSIONTEXT)
+				local total = 0
+				local realm = "|"..BankItems_Trim(GetCVar("realmName"))
+				local t = newTable()
+				for key, value in pairs(BankItems_Save) do
+					if type(value) == "table" and strfind(key, realm, 1, true) and value.money then
+						tinsert(t, key)
+						total = total + value.money
+					end
+				end
+				table.sort(t, TTSort)
+				for i = 1, #t do
+					tt:AddDoubleLine("|cffffff00"..t[i]:gsub(realm, ""), "|cffffffff"..BankItems_GetCoinTextureString(BankItems_Save[t[i]].money))
+				end
+				delTable(t)
+				tt:AddLine(" ")
+				tt:AddDoubleLine("|cffffff00"..L["Total"], "|cffffffff"..BankItems_GetCoinTextureString(total))
+				tt:AddLine(L["|cffeda55fClick|r to toggle BankItems"])
+				tt:AddLine(L["|cffeda55fShift-Click|r to toggle BankItems Guild Bank"])
+			end,
+		})
 	end
-	BankItems_GBFrame:ClearAllPoints()
-	BankItems_GBFrame:SetWidth(769)
-	BankItems_GBFrame:SetHeight(444)
-	BankItems_GBFrame:SetPoint(BankItems_Save.GBpospoint, nil, BankItems_Save.GBposrelpoint, BankItems_Save.GBposoffsetx, BankItems_Save.GBposoffsety)
-	BankItems_GBFrame:SetUserPlaced(nil)
 end
 
 function BankItems_SetPlayer(playerName)
