@@ -58,8 +58,6 @@
 	Credits:
 		Original concept from Merphle.
 		Last maintained by JASlaughter, then Galmok@Stormrage-EU.
-		Chinese localization by Isler.
-		French localization by pettigrow.
 	*****************************************************************
 
 Xinhuan's Note:
@@ -273,6 +271,16 @@ Xinhuan's Note:
 -- REMOVED: Removed support for Saeris' Lootlink, which is discontinued and no longer works in patch 3.0.2.
 
 
+-- ?? May 2009, by Xinhuan @ Blackrock US Alliance: Version ???
+-- FIXED: Fix rare "selfPlayer (nil value)" error.
+-- UPDATED: Remove all pre-Wrath compatibility code.
+-- UPDATED: Export now exports equipped gear as well.
+-- UPDATED: BankItems now uses the WoWAce localization system at http://www.wowace.com/projects/bank-items/localization/
+-- UPDATED: Update BankItems tooltip information to work with LinkWrangler's dynamic frame creation.
+-- NEW: Currency tokens are now recorded.
+-- NEW: The contents of the Keyring are now recorded.
+
+
 BankItems_Save           = {}     -- table, SavedVariable, can't be local
 BankItems_SaveGuild      = {}     -- table, another SavedVariable
 local bankPlayer         = nil    -- table reference
@@ -374,6 +382,7 @@ local GBButtonAr = {}
 local GBTabFrameAr = {}
 
 -- For hooking tooltip support
+-- LinkWrangler is supported by LinkWrangler callback methods
 local TooltipList = {
 	"GameTooltip",
 	"ItemRefTooltip",
@@ -381,8 +390,7 @@ local TooltipList = {
 	"ComparisonTooltip",           -- EquipCompare support
 	"EQCompareTooltip",            -- EQCompare support
 	"tekKompareTooltip",           -- tekKompare support
-	"IRR_",                        -- LinkWrangler support
-	"LinkWrangler",
+	"IRR_",
 	"LinksTooltip",                -- Links support
 	"AtlasLootTooltip",            -- AtlasLoot support
 	"ItemMagicTooltip",            -- ItemMagic support
@@ -3247,7 +3255,7 @@ local ignoreTooltipsTypes = {
 	[ITEM_SOULBOUND] = true,
 	[ITEM_BIND_ON_PICKUP] = true,
 }
-function BankItems_AddTooltipData(self)
+function BankItems_AddTooltipData(self, ...)
 	if not BankItems_Save.TooltipInfo or self.BankItemsDone then return end
 
 	local item = self:GetItem()
@@ -3353,6 +3361,29 @@ function BankItems_ClearTooltipData(self)
 	self.BankItemsDone = nil
 end
 
+function BankItems_Hooktooltip(tooltip)
+	-- Use nonsecure hooks and upvalues for speed
+	local a = tooltip:GetScript("OnTooltipSetItem")
+	if a then
+		tooltip:SetScript("OnTooltipSetItem", function(self, ...)
+			BankItems_AddTooltipData(self, ...)
+			return a(self, ...)
+		end)
+	else
+		tooltip:SetScript("OnTooltipSetItem", BankItems_AddTooltipData)
+	end
+	local b = tooltip:GetScript("OnTooltipCleared") 
+	if b then
+		tooltip:SetScript("OnTooltipCleared", function(self, ...)
+			-- Credits to Siz on this code
+			self.BankItemsDone = nil
+			return b(self, ...)
+		end)
+	else
+		tooltip:SetScript("OnTooltipCleared", BankItems_ClearTooltipData)
+	end
+end
+
 function BankItems_HookTooltips()
 	-- Walk through all frames
 	local tooltip = EnumerateFrames()
@@ -3360,32 +3391,18 @@ function BankItems_HookTooltips()
 		if tooltip:GetObjectType() == "GameTooltip" then
 			local name = tooltip:GetName()
 			if name then
-				for _, v in ipairs(TooltipList) do
-					if strfind(name, v, 1, true) then
-						-- Use nonsecure hooks and upvalues for speed
-						local a = tooltip:GetScript("OnTooltipSetItem")
-						if a then
-							tooltip:SetScript("OnTooltipSetItem", function(self, ...)
-								BankItems_AddTooltipData(self)
-								return a(self, ...)
-							end)
-						else
-							tooltip:SetScript("OnTooltipSetItem", BankItems_AddTooltipData)
-						end
-						local b = tooltip:GetScript("OnTooltipCleared") 
-						if b then
-							tooltip:SetScript("OnTooltipCleared", function(self, ...)
-								BankItems_ClearTooltipData(self)
-								return b(self, ...)
-							end)
-						else
-							tooltip:SetScript("OnTooltipCleared", BankItems_ClearTooltipData)
-						end
+				for i = 1, #TooltipList do
+					if strfind(name, TooltipList[i], 1, true) then
+						BankItems_Hooktooltip(tooltip)
+						break
 					end
 				end
 			end
 		end
 		tooltip = EnumerateFrames(tooltip)
+	end
+	if LinkWrangler then
+		LinkWrangler.RegisterCallback("BankItems", BankItems_Hooktooltip, "allocate")
 	end
 	-- Kill function so that it won't get called twice (causing double hooking)
 	BankItems_HookTooltips = function() end
