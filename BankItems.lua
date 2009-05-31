@@ -431,8 +431,8 @@ function BankItems_Button_OnClick(self, button)
 	if bankPlayer[self:GetID()] then
 		if IsControlKeyDown() then
 			DressUpItemLink(bankPlayer[self:GetID()].link)
-		elseif button == "LeftButton" and IsShiftKeyDown() and ChatFrameEditBox:IsVisible() then
-			ChatFrameEditBox:Insert(bankPlayer[self:GetID()].link)
+		elseif button == "LeftButton" and IsShiftKeyDown() then
+			ChatEdit_InsertLink(bankPlayer[self:GetID()].link)
 		end
 	end
 end
@@ -460,6 +460,11 @@ function BankItems_Bag_OnClick(self, button)
 	local bagID = self:GetID()
 	local theBag = bankPlayer["Bag"..bagID]
 
+	if button == "LeftButton" and IsShiftKeyDown() and bagID > 0 and bagID <= 11 then
+		ChatEdit_InsertLink(theBag.link)
+		return
+	end
+
 	if not theBag then
 		if bagID == 100 then
 			BankItems_Chat(L["%s data not found. Please log on this character once to record it."]:format(L["Equipped"]))
@@ -472,19 +477,6 @@ function BankItems_Bag_OnClick(self, button)
 		end
 		return
 	end
-
-	if button == "LeftButton" and IsShiftKeyDown() and ChatFrameEditBox:IsVisible() and bagID > 0 and bagID <= 11 then
-		ChatFrameEditBox:Insert(theBag.link)
-		return
-	end
-
-	--[[
-	if theBag.size == 0 then
-		--It should never be 0, so this code should never occur
-		BankItems_Chat(BANKITEMS_BAG_NOT_INIT_TEXT)
-		return
-	end
-	]]
 
 	-- Rest of this code is copied from ContainerFrame.lua, modified slightly for size/links
 	local bagFrame = BagContainerAr[bagID]
@@ -706,11 +698,11 @@ function BankItems_BagItem_OnClick(self, button)
 			if type(item.link) ~= "number" then
 				DressUpItemLink(item.link)
 			end
-		elseif button == "LeftButton" and IsShiftKeyDown() and ChatFrameEditBox:IsVisible() then
+		elseif button == "LeftButton" and IsShiftKeyDown() then
 			if type(item.link) == "number" then
-				ChatFrameEditBox:Insert(BankItem_ParseMoney(item.link))
+				ChatEdit_InsertLink(BankItem_ParseMoney(item.link))
 			else
-				ChatFrameEditBox:Insert(item.link)
+				ChatEdit_InsertLink(item.link)
 			end
 		end
 	end
@@ -986,8 +978,8 @@ function BankItems_GuildBankItem_OnClick(self, button)
 	if item then
 		if IsControlKeyDown() then
 			DressUpItemLink(item.link)
-		elseif button == "LeftButton" and IsShiftKeyDown() and ChatFrameEditBox:IsVisible() then
-			ChatFrameEditBox:Insert(item.link)
+		elseif button == "LeftButton" and IsShiftKeyDown() then
+			ChatEdit_InsertLink(item.link)
 		end
 	end
 end
