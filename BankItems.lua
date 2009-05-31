@@ -279,6 +279,7 @@ Xinhuan's Note:
 -- UPDATED: Update BankItems tooltip information to work with LinkWrangler's dynamic frame creation.
 -- UPDATED: Linking items from BankItems should now behave like the default UI (including being able to link into the AH search box).
 -- UPDATED: Significantly reduce string garbage generation.
+-- UPDATED: When taking items from the mailbox, the tooltip information is now updated immediately.
 -- NEW: Currency tokens are now recorded.
 -- NEW: The contents of the Keyring are now recorded.
 -- NEW: Register a LDB launcher if LDB-1.1 is detected during VARIABLES_LOADED.
@@ -814,12 +815,18 @@ function BankItems_Frame_OnEvent(self, event, ...)
 		isBankOpen = false
 
 	elseif event == "MAIL_SHOW" then
-		BankItems_Frame:RegisterEvent("MAIL_CLOSED")
+		self:RegisterEvent("MAIL_CLOSED")
+		if BankItems_Save.TooltipInfo then self:RegisterEvent("MAIL_INBOX_UPDATE") end
+
+	elseif event == "MAIL_INBOX_UPDATE" then
+		BankItems_SaveMailbox()
+		BankItems_Generate_SelfItemCache()
 
 	elseif event == "MAIL_CLOSED" then
 		BankItems_SaveMailbox()
 		BankItems_Generate_SelfItemCache()
 		self:UnregisterEvent(event)	-- Because it can fire more than once if you walk away from mailbox
+		self:UnregisterEvent("MAIL_INBOX_UPDATE")
 
 	elseif event == "MAIL_SEND_SUCCESS" then
 		BankItems_Frame_MailSendSuccess()
@@ -3166,9 +3173,7 @@ end
 
 function BankItems_Generate_ItemCache()
 	-- This function generates an item cache that contains everything all players except the current player on the current realm
-	if not BankItems_Save.TooltipInfo then
-		return
-	end
+	if not BankItems_Save.TooltipInfo then return end
 	local temp
 	local data = newTable()
 	for key, bankPlayer in pairs(BankItems_Save) do
@@ -3223,9 +3228,7 @@ end
 
 function BankItems_Generate_SelfItemCache()
 	-- This function generates an item cache that only the player's items
-	if not BankItems_Save.TooltipInfo then
-		return
-	end
+	if not BankItems_Save.TooltipInfo then return end
 	local temp
 	local data = newTable()
 	local bankPlayer = selfPlayer
@@ -3274,9 +3277,7 @@ end
 
 function BankItems_Generate_GuildItemCache()
 	-- This function generates an item cache that contains all guilds on the current realm
-	if not BankItems_Save.TooltipInfo then
-		return
-	end
+	if not BankItems_Save.TooltipInfo then return end
 	local temp
 	local data = newTable()
 
