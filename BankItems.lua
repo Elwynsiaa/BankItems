@@ -277,6 +277,8 @@ Xinhuan's Note:
 -- UPDATED: Export now exports equipped gear as well.
 -- UPDATED: BankItems now uses the WoWAce localization system at http://www.wowace.com/projects/bank-items/localization/
 -- UPDATED: Update BankItems tooltip information to work with LinkWrangler's dynamic frame creation.
+-- UPDATED: Linking items from BankItems should now behave like the default UI (including being able to link into the AH search box).
+-- UPDATED: Significantly reduce string garbage generation.
 -- NEW: Currency tokens are now recorded.
 -- NEW: The contents of the Keyring are now recorded.
 -- NEW: Register a LDB launcher if LDB-1.1 is detected during VARIABLES_LOADED.
@@ -2915,33 +2917,43 @@ function BankItems_Search(searchText)
 				else
 					name = gsub(who, "|", L[" of "])
 				end
-				text2 = text2.."     "..counttable.count.." "..name.." ("
 				totalCount = totalCount + counttable.count
-				local flag = false
-				if counttable.bank then
-					text2 = text2..L["Bank"].." "..counttable.bank
-					flag = true
+				local text3
+				local a, b, c, d = L["Bank"], counttable.bank, L["Bags"], counttable.inv
+				local e, f, g, h = L["Equipped"], counttable.equipped, MAIL_LABEL, counttable.mail
+				local i, j = GUILD_BANK, counttable.gbank
+				local flag = 5
+				if not j then
+					flag = flag - 1
 				end
-				if counttable.inv then
-					if flag then text2 = text2..", " end
-					text2 = text2..L["Bags"].." "..counttable.inv
-					flag = true
+				if not h then
+					flag = flag - 1
+					g, h = i, j
 				end
-				if counttable.equipped then
-					if flag then text2 = text2..", " end
-					text2 = text2..L["Equipped"].." "..counttable.equipped
-					flag = true
+				if not f then
+					flag = flag - 1
+					e, f, g, h = g, h, i, j
 				end
-				if counttable.mail then
-					if flag then text2 = text2..", " end
-					text2 = text2..MAIL_LABEL.." "..counttable.mail
-					flag = true
+				if not d then
+					flag = flag - 1
+					c, d, e, f, g, h = e, f, g, h, i, j
 				end
-				if counttable.gbank then
-					if flag then text2 = text2..", " end
-					text2 = text2..GUILD_BANK.." "..counttable.gbank
+				if not b then
+					flag = flag - 1
+					a, b, c, d, e, f, g, h = c, d, e, f, g, h, i, j
 				end
-				text2 = text2..")\n"
+				if flag == 5 then
+					text3 = format("     %d %s (%s %d, %s %d, %s %d, %s %d, %s %d)", counttable.count, name, a, b, c, d, e, f, g, h, i, j)
+				elseif flag == 4 then
+					text3 = format("     %d %s (%s %d, %s %d, %s %d, %s %d)", counttable.count, name, a, b, c, d, e, f, g, h)
+				elseif flag == 3 then
+					text3 = format("     %d %s (%s %d, %s %d, %s %d)", counttable.count, name, a, b, c, d, e, f)
+				elseif flag == 2 then
+					text3 = format("     %d %s (%s %d, %s %d)", counttable.count, name, a, b, c, d)
+				else
+					text3 = format("     %d %s (%s %d)", counttable.count, name, a, b)
+				end
+				text2 = text2..text3.."\n"
 			end
 			text = text..itemName.." ("..totalCount..")\n"..text2.."\n"
 		end
@@ -3325,67 +3337,79 @@ function BankItems_AddTooltipData(self, ...)
 		local totalCount = 0
 		local characters = 0
 		if BankItems_SelfCache[item] then
+			local text
 			local counttable = BankItems_SelfCache[item]
-			local text2 = ""
-			text2 = text2..strsplit("|", selfPlayerName).." "..L["has"].." "..counttable.count.." ["
 			totalCount = totalCount + counttable.count
-			local flag = false
-			if counttable.bank then
-				text2 = text2..L["Bank"].." "..counttable.bank
-				flag = true
+			local a, b, c, d = L["Bank"], counttable.bank, L["Bags"], counttable.inv
+			local e, f, g, h = L["Equipped"], counttable.equipped, MAIL_LABEL, counttable.mail
+			local flag = 4
+			if not h then
+				flag = flag - 1
 			end
-			if counttable.inv then
-				if flag then text2 = text2..", " end
-				text2 = text2..L["Bags"].." "..counttable.inv
-				flag = true
+			if not f then
+				flag = flag - 1
+				e, f = g, h
 			end
-			if counttable.equipped then
-				if flag then text2 = text2..", " end
-				text2 = text2..L["Equipped"].." "..counttable.equipped
-				flag = true
+			if not d then
+				flag = flag - 1
+				c, d, e, f = e, f, g, h
 			end
-			if counttable.mail then
-				if flag then text2 = text2..", " end
-				text2 = text2..MAIL_LABEL.." "..counttable.mail
+			if not b then
+				flag = flag - 1
+				a, b, c, d, e, f = c, d, e, f, g, h
 			end
-			text2 = text2.."]"
-			tinsert(BankItems_TooltipCache[item], text2)
+			if flag == 4 then
+				text = format("%s %s %d [%s %d, %s %d, %s %d, %s %d]", strsplit("|", selfPlayerName), L["has"], counttable.count, a, b, c, d, e, f, g, h)
+			elseif flag == 3 then
+				text = format("%s %s %d [%s %d, %s %d, %s %d]", strsplit("|", selfPlayerName), L["has"], counttable.count, a, b, c, d, e, f)
+			elseif flag == 2 then
+				text = format("%s %s %d [%s %d, %s %d]", strsplit("|", selfPlayerName), L["has"], counttable.count, a, b, c, d)
+			else
+				text = format("%s %s %d [%s %d]", strsplit("|", selfPlayerName), L["has"], counttable.count, a, b)
+			end
+			tinsert(BankItems_TooltipCache[item], text)
 			characters = characters + 1
 		end
 		if BankItems_Cache[item] then
 			for who, counttable in pairs(BankItems_Cache[item]) do
-				local text2 = ""
-				text2 = text2..strsplit("|", who).." "..L["has"].." "..counttable.count.." ["
+				local text
 				totalCount = totalCount + counttable.count
-				local flag = false
-				if counttable.bank then
-					text2 = text2..L["Bank"].." "..counttable.bank
-					flag = true
+				local a, b, c, d = L["Bank"], counttable.bank, L["Bags"], counttable.inv
+				local e, f, g, h = L["Equipped"], counttable.equipped, MAIL_LABEL, counttable.mail
+				local flag = 4
+				if not h then
+					flag = flag - 1
 				end
-				if counttable.inv then
-					if flag then text2 = text2..", " end
-					text2 = text2..L["Bags"].." "..counttable.inv
-					flag = true
+				if not f then
+					flag = flag - 1
+					e, f = g, h
 				end
-				if counttable.equipped then
-					if flag then text2 = text2..", " end
-					text2 = text2..L["Equipped"].." "..counttable.equipped
-					flag = true
+				if not d then
+					flag = flag - 1
+					c, d, e, f = e, f, g, h
 				end
-				if counttable.mail then
-					if flag then text2 = text2..", " end
-					text2 = text2..MAIL_LABEL.." "..counttable.mail
+				if not b then
+					flag = flag - 1
+					a, b, c, d, e, f = c, d, e, f, g, h
 				end
-				text2 = text2.."]"
-				tinsert(BankItems_TooltipCache[item], text2)
+				if flag == 4 then
+					text = format("%s %s %d [%s %d, %s %d, %s %d, %s %d]", strsplit("|", who), L["has"], counttable.count, a, b, c, d, e, f, g, h)
+				elseif flag == 3 then
+					text = format("%s %s %d [%s %d, %s %d, %s %d]", strsplit("|", who), L["has"], counttable.count, a, b, c, d, e, f)
+				elseif flag == 2 then
+					text = format("%s %s %d [%s %d, %s %d]", strsplit("|", who), L["has"], counttable.count, a, b, c, d)
+				else
+					text = format("%s %s %d [%s %d]", strsplit("|", who), L["has"], counttable.count, a, b)
+				end
+				tinsert(BankItems_TooltipCache[item], text)
 				characters = characters + 1
 			end
 		end
 		if BankItems_GuildCache[item] then
 			for who, counttable in pairs(BankItems_GuildCache[item]) do
-				local text2 = ("<%s> %s %d [%s %d]"):format(strsplit("|", who), L["has"], counttable.count, GUILD_BANK, counttable.gbank)
+				local text = ("<%s> %s %d [%s %d]"):format(strsplit("|", who), L["has"], counttable.count, GUILD_BANK, counttable.gbank)
 				totalCount = totalCount + counttable.count
-				tinsert(BankItems_TooltipCache[item], text2)
+				tinsert(BankItems_TooltipCache[item], text)
 				characters = characters + 1
 			end
 		end
