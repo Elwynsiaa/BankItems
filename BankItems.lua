@@ -280,6 +280,7 @@ Xinhuan's Note:
 -- UPDATED: Linking items from BankItems should now behave like the default UI (including being able to link into the AH search box).
 -- UPDATED: Significantly reduce string garbage generation.
 -- UPDATED: When taking items from the mailbox, the tooltip information is now updated immediately.
+-- UPDATED: Add esES localization.
 -- NEW: Currency tokens are now recorded.
 -- NEW: The contents of the Keyring are now recorded.
 -- NEW: Register a LDB launcher if LDB-1.1 is detected during VARIABLES_LOADED.

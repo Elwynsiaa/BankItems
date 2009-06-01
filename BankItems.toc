@@ -10,6 +10,7 @@
 ## Notes-frFR: Permet de voir le contenu de l'inventaire, du courrier, l'equipement et la banque de guilde de n'importe quel personnage et de n'importe ou !
 ## Notes-zhCN: ??可以????本ID所有服?器所有人物的??以及背包、?件、?行和公??行中的物品|N?件命令/bi|N本地化: Isler
 ## Notes-zhTW: 讓?可以隨時流覽本ID所有伺服器所有人物的裝備以及背包、郵件、銀行和公會銀行中的物品|N?件命令/bi|N本地化: Isler
+## Notes-esES: View bank, inventory, mail, equipped and guild bank contents from any character anywhere!
 ## Author: Xinhuan
 ## X-Category: Inventory
 ## X-RelSite-UI.WoW: 1699
@@ -25,5 +26,6 @@ localization-deDE.lua
 localization-frFR.lua
 localization-zhCN.lua
 localization-zhTW.lua
+localization-esES.lua
 
 BankItems.lua
