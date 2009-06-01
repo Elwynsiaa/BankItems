@@ -2707,7 +2707,9 @@ function BankItems_UserDropdown_Initialize()
 end
 
 function BankItems_GenerateExportText()
-	local text = L["Contents of:"].." "..gsub(bankPlayerName, "|", L[" of "]).."\n\n"
+	local t = newTable()
+	local line = 1
+	t[1] = L["Contents of:"].." "..gsub(bankPlayerName, "|", L[" of "]).."\n"
 	local prefix = ""
 	local errorflag = false
 	BankItems_ExportFrame.mode = "export"
@@ -2759,14 +2761,18 @@ function BankItems_GenerateExportText()
 
 		-- Generate the report
 		for itemType, items in pairs(data) do
-			text = text..itemType.."\n"
+			line = line + 1
+			t[line] = itemType
 			for itemName, count in pairs(items) do
-				text = text..count.." "..itemName.."\n"
+				line = line + 1
+				t[line] = format("%d %s", count, itemName)
 			end
-			text = text.."\n"
+			line = line + 1
+			t[line] = ""
 		end
 		if errorflag then
-			text = text..L["BANKITEMS_CAUTION_TEXT"]
+			line = line + 1
+			t[line] = L["BANKITEMS_CAUTION_TEXT"]
 		end
 		delTable(data)
 	else
@@ -2776,7 +2782,8 @@ function BankItems_GenerateExportText()
 				if BankItems_Save.ExportPrefix then
 					prefix = format(L["Bank Item %d:"], num).." "
 				end
-				text = text..prefix..(bankPlayer[num].count or 1).." "..BankItems_ParseLink(bankPlayer[num].link).."\n"
+				line = line + 1
+				t[line] = format("%s%d %s", prefix, bankPlayer[num].count or 1, BankItems_ParseLink(bankPlayer[num].link))
 			end
 		end
 		for _, bagNum in ipairs(BAGNUMBERS) do
@@ -2802,7 +2809,8 @@ function BankItems_GenerateExportText()
 								prefix = format(L["Bag %d Item %d:"], bagNum, bagItem).." "
 							end
 						end
-						text = text..prefix..(theBag[bagItem].count or 1).." "..BankItems_ParseLink(theBag[bagItem].link).."\n"
+						line = line + 1
+						t[line] = format("%s%d %s", prefix, theBag[bagItem].count or 1, BankItems_ParseLink(theBag[bagItem].link))
 					end
 				end
 			end
@@ -2810,14 +2818,17 @@ function BankItems_GenerateExportText()
 	end
 
 	if bankPlayer.money then
-		text = text.."\n"..L["Money:"].." "..BankItem_ParseMoney(bankPlayer.money).."\n"
+		line = line + 1
+		t[line] = "\n"..L["Money:"].." "..BankItem_ParseMoney(bankPlayer.money).."\n"
 	end
 
-	BankItems_ExportFrame_ScrollText:SetText(text)
+	BankItems_ExportFrame_ScrollText:SetText(table.concat(t, "\n"))
+	delTable(t)
 end
 
 function BankItems_Search(searchText)
-	local text = ""
+	local t = newTable()
+	local line = 0
 	local prefix = "     "
 	local temp
 	local count
@@ -2912,11 +2923,10 @@ function BankItems_Search(searchText)
 		end
 
 		-- Generate the report
-		local text2
-		local totalCount
 		for itemName, whotable in pairs(data) do
-			text2 = ""
-			totalCount = 0
+			line = line + 1
+			local line2 = line
+			local totalCount = 0
 			for who, counttable in pairs(whotable) do
 				local name
 				if counttable.gbank then
@@ -2925,7 +2935,6 @@ function BankItems_Search(searchText)
 					name = gsub(who, "|", L[" of "])
 				end
 				totalCount = totalCount + counttable.count
-				local text3
 				local a, b, c, d = L["Bank"], counttable.bank, L["Bags"], counttable.inv
 				local e, f, g, h = L["Equipped"], counttable.equipped, MAIL_LABEL, counttable.mail
 				local i, j = GUILD_BANK, counttable.gbank
@@ -2949,20 +2958,23 @@ function BankItems_Search(searchText)
 					flag = flag - 1
 					a, b, c, d, e, f, g, h = c, d, e, f, g, h, i, j
 				end
+				line2 = line2 + 1
 				if flag == 5 then
-					text3 = format("     %d %s (%s %d, %s %d, %s %d, %s %d, %s %d)", counttable.count, name, a, b, c, d, e, f, g, h, i, j)
+					t[line2] = format("     %d %s (%s %d, %s %d, %s %d, %s %d, %s %d)", counttable.count, name, a, b, c, d, e, f, g, h, i, j)
 				elseif flag == 4 then
-					text3 = format("     %d %s (%s %d, %s %d, %s %d, %s %d)", counttable.count, name, a, b, c, d, e, f, g, h)
+					t[line2] = format("     %d %s (%s %d, %s %d, %s %d, %s %d)", counttable.count, name, a, b, c, d, e, f, g, h)
 				elseif flag == 3 then
-					text3 = format("     %d %s (%s %d, %s %d, %s %d)", counttable.count, name, a, b, c, d, e, f)
+					t[line2] = format("     %d %s (%s %d, %s %d, %s %d)", counttable.count, name, a, b, c, d, e, f)
 				elseif flag == 2 then
-					text3 = format("     %d %s (%s %d, %s %d)", counttable.count, name, a, b, c, d)
+					t[line2] = format("     %d %s (%s %d, %s %d)", counttable.count, name, a, b, c, d)
 				else
-					text3 = format("     %d %s (%s %d)", counttable.count, name, a, b)
+					t[line2] = format("     %d %s (%s %d)", counttable.count, name, a, b)
 				end
-				text2 = text2..text3.."\n"
 			end
-			text = text..itemName.." ("..totalCount..")\n"..text2.."\n"
+			t[line] = format("%s (%d)", itemName, totalCount)
+			line2 = line2 + 1
+			t[line2] = ""
+			line = line2
 		end
 		delTable(data)
 	else
@@ -2981,9 +2993,11 @@ function BankItems_Search(searchText)
 							if strfind(temp, searchText, 1, true) then
 								count = count + 1
 								if count == 1 then
-									text = text..L["Contents of:"].." "..gsub(key, "|", L[" of "]).."\n"
+									line = line + 1
+									t[line] = L["Contents of:"].." "..gsub(key, "|", L[" of "])
 								end
-								text = text..prefix..(bankPlayer[num].count or 1).." "..BankItems_ParseLink(bankPlayer[num].link).."\n"
+								line = line + 1
+								t[line] = format("%s%d %s", prefix, bankPlayer[num].count or 1, BankItems_ParseLink(bankPlayer[num].link))
 							end
 						end
 					end
@@ -3014,16 +3028,19 @@ function BankItems_Search(searchText)
 								if strfind(temp, searchText, 1, true) then
 									count = count + 1
 									if count == 1 then
-										text = text..L["Contents of:"].." "..gsub(key, "|", L[" of "]).."\n"
+										line = line + 1
+										t[line] = L["Contents of:"].." "..gsub(key, "|", L[" of "])
 									end
-									text = text..prefix..(theBag[bagItem].count or 1).." "..BankItems_ParseLink(theBag[bagItem].link).."\n"
+									line = line + 1
+									t[line] = format("%s%d %s", prefix, theBag[bagItem].count or 1, BankItems_ParseLink(theBag[bagItem].link))
 								end
 							end
 						end
 					end
 				end
 				if count > 0 then
-					text = text.."\n"
+					line = line + 1
+					t[line] = ""
 				end
 			end
 		end
@@ -3046,9 +3063,11 @@ function BankItems_Search(searchText)
 									if strfind(temp, searchText, 1, true) then
 										count = count + 1
 										if count == 1 then
-											text = text..L["Contents of:"].." "..gsub(key, "(.*)|", "<%1>"..L[" of "]).."\n"
+											line = line + 1
+											t[line] = L["Contents of:"].." "..gsub(key, "(.*)|", "<%1>"..L[" of "])
 										end
-										text = text..prefix..(theBag[bagItem].count or 1).." "..BankItems_ParseLink(theBag[bagItem].link).."\n"
+										line = line + 1
+										t[line] = format("%s%d %s", prefix, theBag[bagItem].count or 1, BankItems_ParseLink(theBag[bagItem].link))
 									end
 								end
 							end
@@ -3059,10 +3078,12 @@ function BankItems_Search(searchText)
 		end
 	end
 
-	text = text.."\n"..format(L[ [[Search for "%s" complete.]] ], searchText).."\n"
+	line = line + 1
+	t[line] = "\n"..format(L[ [[Search for "%s" complete.]] ], searchText).."\n"
 
 	BankItems_DisplaySearch()
-	BankItems_ExportFrame_ScrollText:SetText(text)
+	BankItems_ExportFrame_ScrollText:SetText(table.concat(t, "\n"))
+	delTable(t)
 end
 
 function BankItems_DisplaySearch()
@@ -3776,7 +3797,9 @@ end
 function BankItems_GenerateGuildExportText()
 	local guildName = BankItems_GuildDropdown.selectedValue
 	local selfGuild = BankItems_SaveGuild[guildName]
-	local text = L["Contents of:"].." "..gsub(guildName, "(.*)|", "<%1>"..L[" of "]).."\n\n"
+	local t = newTable()
+	local line = 1
+	t[1] = L["Contents of:"].." "..gsub(guildName, "(.*)|", "<%1>"..L[" of "]).."\n"
 	local prefix = ""
 	local errorflag = false
 	BankItems_ExportFrame.mode = "exportguild"
@@ -3814,14 +3837,18 @@ function BankItems_GenerateGuildExportText()
 
 		-- Generate the report
 		for itemType, items in pairs(data) do
-			text = text..itemType.."\n"
+			line = line + 1
+			t[line] = itemType
 			for itemName, count in pairs(items) do
-				text = text..count.." "..itemName.."\n"
+				line = line + 1
+				t[line] = format("%d %s", count, itemName)
 			end
-			text = text.."\n"
+			line = line + 1
+			t[line] = ""
 		end
 		if errorflag then
-			text = text..L["BANKITEMS_CAUTION_TEXT"]
+			line = line + 1
+			t[line] = L["BANKITEMS_CAUTION_TEXT"]
 		end
 		delTable(data)
 	else
@@ -3835,7 +3862,8 @@ function BankItems_GenerateGuildExportText()
 						if BankItems_Save.ExportPrefix then
 							prefix = format(L["Tab %d Item %d:"], tab, bagItem).." "
 						end
-						text = text..prefix..(theBag[bagItem].count or 1).." "..BankItems_ParseLink(theBag[bagItem].link).."\n"
+						line = line + 1
+						t[line] = format("%s%d %s", prefix, theBag[bagItem].count or 1, BankItems_ParseLink(theBag[bagItem].link))
 					end
 				end
 			end
@@ -3843,10 +3871,12 @@ function BankItems_GenerateGuildExportText()
 	end
 
 	if selfGuild.money then
-		text = text.."\n"..L["Money:"].." "..BankItem_ParseMoney(selfGuild.money).."\n"
+		line = line + 1
+		t[line] = "\n"..L["Money:"].." "..BankItem_ParseMoney(selfGuild.money).."\n"
 	end
 
-	BankItems_ExportFrame_ScrollText:SetText(text)
+	BankItems_ExportFrame_ScrollText:SetText(table.concat(t, "\n"))
+	delTable(t)
 end
 
 function BankItems_GBSlashHandler(msg)
