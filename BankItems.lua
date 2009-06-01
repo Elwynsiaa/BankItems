@@ -283,6 +283,7 @@ Xinhuan's Note:
 -- NEW: Currency tokens are now recorded.
 -- NEW: The contents of the Keyring are now recorded.
 -- NEW: Register a LDB launcher if LDB-1.1 is detected during VARIABLES_LOADED.
+-- NEW: BankItems will now only show/search characters and guilds from the same faction and realm. You will need to login at least once per character/guild for BankItems to save faction information otherwise these characters will no longer show up unless the "Show/Search All Realms" checkbox is checked.
 
 
 BankItems_Save           = {}     -- table, SavedVariable, can't be local
@@ -800,6 +801,7 @@ function BankItems_Frame_OnEvent(self, event, ...)
 		BankItems_SaveInvItems()
 		BankItems_SaveMoney()
 		BankItems_SaveZone()
+		BankItems_SaveFaction()
 		BankItems_Generate_SelfItemCache()
 
 	elseif event == "PLAYERBANKSLOTS_CHANGED" or event == "PLAYERBANKBAGSLOTS_CHANGED" then
@@ -1606,7 +1608,7 @@ function BankItems_CreateFrames()
 	-- The Show All Realms checkbox
 	BankItems_ShowAllRealms_Check:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(L["Check to show all saved characters, regardless of realm."], nil, nil, nil, nil, 1)
+		GameTooltip:SetText(L["Check to show all saved characters, regardless of realm or faction."], nil, nil, nil, nil, 1)
 	end)
 	BankItems_ShowAllRealms_Check:SetScript("OnLeave", BankItems_Button_OnLeave)
 
@@ -2054,7 +2056,7 @@ function BankItems_Initialize2()
 				local realm = "|"..BankItems_Trim(GetCVar("realmName"))
 				local t = newTable()
 				for key, value in pairs(BankItems_Save) do
-					if type(value) == "table" and strfind(key, realm, 1, true) and value.money then
+					if type(value) == "table" and strfind(key, realm, 1, true) and value.faction == selfPlayer.faction and value.money then
 						tinsert(t, key)
 						total = total + value.money
 					end
@@ -2100,6 +2102,7 @@ function BankItems_DelPlayer(playerName)
 		BankItems_SaveInvItems()
 		BankItems_SaveMoney()
 		BankItems_SaveZone()
+		BankItems_SaveFaction()
 		BankItems_SaveCurrency()
 	else
 		-- Deleting someone else
@@ -2119,6 +2122,17 @@ function BankItems_SaveZone()
 	selfPlayer.location = GetRealZoneText()
 	if BankItems_Frame:IsVisible() and bankPlayer == selfPlayer then
 		BankItems_TitleText:SetText(gsub(bankPlayerName, "|", L[" of "]).." ("..bankPlayer.location..")")
+	end
+end
+
+function BankItems_SaveFaction()
+	selfPlayer.faction = UnitFactionGroup("player")
+	if IsInGuild() then
+		local selfGuildRealm = BankItems_Trim(GetCVar("realmName"))
+		local selfGuildName = GetGuildInfo("player").."|"..selfGuildRealm
+		if BankItems_SaveGuild[selfGuildName] then
+			BankItems_SaveGuild[selfGuildName].faction = UnitFactionGroup("player")
+		end
 	end
 end
 
@@ -2397,7 +2411,7 @@ function BankItems_UpdateMoney()
 	for key, value in pairs(BankItems_Save) do
 		if type(value) == "table" and key ~= "Behavior" and key ~= "Behavior2" then
 			local _, realm = strsplit("|", key)
-			if allRealms or realm == selfPlayerRealm then
+			if allRealms or (realm == selfPlayerRealm and value.faction == selfPlayer.faction) then
 				total = total + (value.money or 0)
 			end
 		end
@@ -2674,7 +2688,7 @@ function BankItems_UserDropdownGenerateKeys()
 	for key, value in pairs(BankItems_Save) do
 		if type(value) == "table" and key ~= "Behavior" and key ~= "Behavior2" then
 			local _, realm = strsplit("|", key)
-			if allRealms or realm == selfPlayerRealm then
+			if allRealms or (realm == selfPlayerRealm and value.faction == selfPlayer.faction) then
 				tinsert(sortedKeys, key)
 			end
 		end
@@ -2696,9 +2710,14 @@ end
 
 function BankItems_UserDropdown_Initialize()
 	for _, key in ipairs(sortedKeys) do
-		info.text = gsub(key, "|", L[" of "])
+		local f = BankItems_Save[key].faction
+		if f == "Alliance" then f = FACTION_ALLIANCE
+		elseif f == "Horde" then f = FACTION_HORDE
+		else f = UNKNOWN
+		end
+		info.text = gsub(key, "|", L[" of "]).." ("..f..")"
 		info.arg1 = key
-		info.arg2 = info.text
+		info.arg2 = gsub(key, "|", L[" of "])
 		info.func = BankItems_UserDropdown_OnClick
 		info.checked = (bankPlayerName == info.arg1)
 		info.keepShownOnClick = nil
@@ -2852,7 +2871,7 @@ function BankItems_Search(searchText)
 		local data = newTable()
 		for key, bankPlayer in pairs(BankItems_Save) do
 			local _, realm = strsplit("|", key)
-			if type(bankPlayer) == "table" and (BankItems_Save.SearchAllRealms or realm == selfPlayerRealm) and key ~= "Behavior" and key ~= "Behavior2" then
+			if type(bankPlayer) == "table" and (BankItems_Save.SearchAllRealms or (realm == selfPlayerRealm and bankPlayer.faction == selfPlayer.faction)) and key ~= "Behavior" and key ~= "Behavior2" then
 				if BankItems_Save.Behavior2[1] then
 					for num = 1, 28 do
 						if bankPlayer[num] then
@@ -2900,7 +2919,7 @@ function BankItems_Search(searchText)
 		if BankItems_Save.Behavior2[5] then	-- Search guild banks too
 			for key, bankPlayer in pairs(BankItems_SaveGuild) do
 				local _, realm = strsplit("|", key)
-				if type(bankPlayer) == "table" and (BankItems_Save.SearchAllRealms or realm == selfPlayerRealm) then
+				if type(bankPlayer) == "table" and (BankItems_Save.SearchAllRealms or (realm == selfPlayerRealm and bankPlayer.faction == selfPlayer.faction)) then
 					for tab = 1, 6 do
 						if bankPlayer[tab] and bankPlayer[tab].seen then
 							-- Tab exists and seen before
@@ -2981,7 +3000,7 @@ function BankItems_Search(searchText)
 		-- Don't group similar items together in the report
 		for key, bankPlayer in pairs(BankItems_Save) do
 			local _, realm = strsplit("|", key)
-			if type(bankPlayer) == "table" and (BankItems_Save.SearchAllRealms or realm == selfPlayerRealm) and key ~= "Behavior" and key ~= "Behavior2" then
+			if type(bankPlayer) == "table" and (BankItems_Save.SearchAllRealms or (realm == selfPlayerRealm and bankPlayer.faction == selfPlayer.faction)) and key ~= "Behavior" and key ~= "Behavior2" then
 				count = 0
 				if BankItems_Save.Behavior2[1] then
 					for num = 1, 28 do
@@ -3048,7 +3067,7 @@ function BankItems_Search(searchText)
 		if BankItems_Save.Behavior2[5] then	-- Search guild banks too
 			for key, bankPlayer in pairs(BankItems_SaveGuild) do
 				local _, realm = strsplit("|", key)
-				if type(bankPlayer) == "table" and (BankItems_Save.SearchAllRealms or realm == selfPlayerRealm) then
+				if type(bankPlayer) == "table" and (BankItems_Save.SearchAllRealms or (realm == selfPlayerRealm and bankPlayer.faction == selfPlayer.faction)) then
 					count = 0
 					for tab = 1, 6 do
 						if bankPlayer[tab] and bankPlayer[tab].seen then
@@ -3547,6 +3566,7 @@ function BankItems_SaveGuildBankItems()
 		end
 		local selfGuild = BankItems_SaveGuild[selfGuildName]
 		selfGuild.numTabs = numTabs
+		selfGuild.faction = UnitFactionGroup("player")
 
 		local i = GetCurrentGuildBankTab()
 		if i <= numTabs then
@@ -3669,7 +3689,7 @@ function BankItems_GuildDropdownGenerateKeys()
 	for key, value in pairs(BankItems_SaveGuild) do
 		if type(value) == "table" then
 			local _, realm = strsplit("|", key)
-			if allRealms or realm == selfPlayerRealm then
+			if allRealms or (realm == selfPlayerRealm and value.faction == selfPlayer.faction) then
 				tinsert(sortedGuildKeys, key)
 			end
 		end
@@ -3680,9 +3700,14 @@ end
 
 function BankItems_GuildDropdown_Initialize()
 	for _, key in ipairs(sortedGuildKeys) do
-		info.text = gsub(key, "(.*)|", "<%1>"..L[" of "])
+		local f = BankItems_SaveGuild[key].faction
+		if f == "Alliance" then f = FACTION_ALLIANCE
+		elseif f == "Horde" then f = FACTION_HORDE
+		else f = UNKNOWN
+		end
+		info.text = gsub(key, "(.*)|", "<%1>"..L[" of "]).." ("..f..")"
 		info.arg1 = key
-		info.arg2 = info.text
+		info.arg2 = gsub(key, "(.*)|", "<%1>"..L[" of "])
 		info.func = BankItems_GuildDropdown_OnClick
 		info.checked = (BankItems_GuildDropdown.selectedValue == info.arg1)
 		info.keepShownOnClick = nil
