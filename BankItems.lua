@@ -283,6 +283,7 @@ Xinhuan's Note:
 -- UPDATED: Add esES localization.
 -- NEW: Currency tokens are now recorded.
 -- NEW: The contents of the Keyring are now recorded.
+-- NEW: Items you have put up for auction are now recorded when you visit the Auction House.
 -- NEW: Register a LDB launcher if LDB-1.1 is detected during VARIABLES_LOADED.
 -- NEW: BankItems will now only show/search characters and guilds from the same faction and realm. You will need to login at least once per character/guild for BankItems to save faction information otherwise these characters will no longer show up unless the "Show/Search All Realms" checkbox is checked.
 
@@ -298,6 +299,7 @@ local allRealms          = false  -- boolean, show all realms or not
 local isBankOpen         = false  -- boolean, whether the real bank is open
 local isGuildBankOpen    = false  -- boolean, whether the real guild bank is open
 local mailPage           = 1      -- integer, current page of bag 101
+local AHPage             = 1      -- integer, current page of bag 103
 local BankItems_Quantity = 1      -- integer, used for hooking EnhTooltip data
 local bagsToUpdate       = {}     -- table, stores data about bags to update on next OnUpdate
 local mailItem           = {}     -- table, stores data about the item to be mailed
@@ -321,7 +323,7 @@ L[" of "] = " "..L["of"].." "
 local BANKITEMS_VERSIONTEXT	= "BankItems v"..GetAddOnMetadata("BankItems", "Version")
 local BANKITEMS_BOTTOM_SCREEN_LIMIT	= 80 -- Pixels from bottom not to overlap BankItem bags
 local BANKITEMS_UCFA = updateContainerFrameAnchors	-- Remember Blizzard's UCFA for NON-SAFE replacement
-local BAGNUMBERS = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 100, 101, 102, -2} -- List of bag numbers used internally by BankItems
+local BAGNUMBERS = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 100, 101, 102, 103, -2} -- List of bag numbers used internally by BankItems
 local BANKITEMS_UIPANELWINDOWS_TABLE = {area = "left", pushable = 11, whileDead = 1} -- UI Panel layout to be used
 local BANKITEMS_INVSLOT = {
 	"HeadSlot",
@@ -453,6 +455,8 @@ function BankItems_Bag_OnEnter(self)
 		GameTooltip:SetText(L["Items in Mailbox"])
 	elseif id == 102 then
 		GameTooltip:SetText(CURRENCY)
+	elseif id == 103 then
+		GameTooltip:SetText(AUCTIONS)
 	elseif id == -2 then
 		GameTooltip:SetText(KEYRING)
 	elseif bankPlayer["Bag"..id] then
@@ -477,6 +481,8 @@ function BankItems_Bag_OnClick(self, button)
 			BankItems_Chat(L["Mailbox data not found. Please visit the mailbox on this character once to record it."])
 		elseif bagID == 102 then
 			BankItems_Chat(L["%s data not found. Please log on this character once to record it."]:format(CURRENCY))
+		elseif bagID == 103 then
+			BankItems_Chat(L["%s data not found. Please log on this character once to record it."]:format(AUCTIONS))
 		elseif bagID == -2 then
 			BankItems_Chat(L["%s data not found. Please log on this character once to record it."]:format(KEYRING))
 		end
@@ -591,6 +597,8 @@ function BankItems_Bag_OnClick(self, button)
 		getglobal(bagName.."Name"):SetText(L["Items in Mailbox"])
 	elseif (bagID == 102) then
 		getglobal(bagName.."Name"):SetText(CURRENCY)
+	elseif (bagID == 103) then
+		getglobal(bagName.."Name"):SetText(AUCTIONS)
 	elseif (bagID == -2) then
 		getglobal(bagName.."Name"):SetText(KEYRING)
 	else
@@ -660,6 +668,8 @@ function BankItems_BagItem_OnEnter(self)
 		itemID = 0
 	elseif bagID == 101 then
 		itemID = itemID + (mailPage - 1) * 18
+	elseif bagID == 103 then
+		itemID = itemID + (AHPage - 1) * 18
 	end
 	local item = bankPlayer["Bag"..bagID][itemID]
 	if item then
@@ -677,6 +687,16 @@ function BankItems_BagItem_OnEnter(self)
 				if t == "" then GameTooltip:AddLine(ERR_MAIL_ATTACHMENT_EXPIRED, 0.2890625, 0.6953125, 0.8359375)
 				elseif item.deleted then GameTooltip:AddLine(TIME_UNTIL_DELETED..": "..t, 0.2890625, 0.6953125, 0.8359375)
 				elseif item.returned then GameTooltip:AddLine(TIME_UNTIL_RETURNED..": "..t, 0.2890625, 0.6953125, 0.8359375)
+				end
+			end
+			if item.AHexpiry then
+				local e = item.AHexpiry
+				local snaptime = bankPlayer.Bag103.time
+				local elapsed = time() - snaptime
+				if (e == 1 and elapsed > 30*60) or (e == 2 and elapsed > 2*60*60) or (e == 3 and elapsed > 12*60*60) or (e == 4 and elapsed > 48*60*60) then
+					GameTooltip:AddLine(ERR_MAIL_ATTACHMENT_EXPIRED, 0.2890625, 0.6953125, 0.8359375)
+				else
+					GameTooltip:AddLine(CLOSES_IN..": "..AuctionFrame_GetTimeLeftTooltipText(e).." "..GUILD_BANK_LOG_TIME:format(SecondsToTime(elapsed)), 0.2890625, 0.6953125, 0.8359375)
 				end
 			end
 		end
@@ -698,6 +718,8 @@ function BankItems_BagItem_OnClick(self, button)
 		itemID = 0
 	elseif bagID == 101 then
 		itemID = itemID + (mailPage - 1) * 18
+	elseif bagID == 103 then
+		itemID = itemID + (AHPage - 1) * 18
 	end
 	local item = bankPlayer["Bag"..bagID][itemID]
 	if item then
@@ -726,6 +748,8 @@ function BankItems_BagPortrait_OnEnter(self)
 		GameTooltip:SetText(L["Items in Mailbox"])
 	elseif bagNum == 102 then
 		GameTooltip:SetText(CURRENCY)
+	elseif bagNum == 103 then
+		GameTooltip:SetText(AUCTIONS)
 	elseif bagNum == KEYRING_CONTAINER then
 		GameTooltip:SetText(KEYRING)
 	elseif bankPlayer["Bag"..bagNum].link then
@@ -840,6 +864,9 @@ function BankItems_Frame_OnEvent(self, event, ...)
 
 	elseif event == "KNOWN_CURRENCY_TYPES_UPDATE" or event == "CURRENCY_DISPLAY_UPDATE" then
 		BankItems_SaveCurrency()
+
+	elseif event == "AUCTION_OWNED_LIST_UPDATE" or event == "AUCTION_HOUSE_SHOW" then
+		BankItems_SaveAuctions()
 
 	elseif event == "PLAYER_GUILD_UPDATE" then
 		BankItems_SaveGuildFaction()
@@ -1058,6 +1085,8 @@ BankItems_Frame:RegisterEvent("MAIL_CLOSED")
 BankItems_Frame:RegisterEvent("KNOWN_CURRENCY_TYPES_UPDATE")
 BankItems_Frame:RegisterEvent("CURRENCY_DISPLAY_UPDATE")
 BankItems_Frame:RegisterEvent("PLAYER_GUILD_UPDATE")
+BankItems_Frame:RegisterEvent("AUCTION_HOUSE_SHOW")
+BankItems_Frame:RegisterEvent("AUCTION_OWNED_LIST_UPDATE")
 
 BankItems_GBFrame = CreateFrame("Frame", "BankItems_GBFrame", UIParent)
 BankItems_GBFrame:Hide()
@@ -1184,8 +1213,10 @@ function BankItems_CreateFrames()
 	BagButtonAr[101]:SetPoint("TOPLEFT", BagButtonAr[0], "TOPRIGHT", 12, 0)
 	BagButtonAr[100]:SetScale(0.5)
 	BagButtonAr[102]:SetScale(0.5)
+	BagButtonAr[103]:SetScale(0.5)
 	BagButtonAr[-2]:SetScale(0.5)
 	BagButtonAr[102]:SetPoint("TOPRIGHT", BagButtonAr[100], "TOPLEFT", 0, 0)
+	BagButtonAr[103]:SetPoint("TOPLEFT", BagButtonAr[100], "BOTTOMLEFT", 0, 0)
 	BagButtonAr[-2]:SetPoint("TOPLEFT", BagButtonAr[102], "BOTTOMLEFT", 0, 0)
 
 	-- Create the Money frame
@@ -1338,6 +1369,31 @@ function BankItems_CreateFrames()
 	BagContainerAr[101].mailtext:SetText("1 - 18 / 18")
 	BagContainerAr[101].mailtext:SetJustifyH("RIGHT")
 
+	-- Create the Next AH page button in bag 103
+	CreateFrame("Button", "BankItems_NextAHButton", BagContainerAr[103])
+	BankItems_NextAHButton:SetWidth(32)
+	BankItems_NextAHButton:SetHeight(32)
+	BankItems_NextAHButton:SetPoint("TOPLEFT", 70, -22)
+	BankItems_NextAHButton:SetNormalTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up")
+	BankItems_NextAHButton:SetPushedTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Down")
+	BankItems_NextAHButton:SetDisabledTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Disabled")
+	BankItems_NextAHButton:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight")
+
+	-- Create the Prev AH page button in bag 103
+	CreateFrame("Button", "BankItems_PrevAHButton", BagContainerAr[103])
+	BankItems_PrevAHButton:SetWidth(32)
+	BankItems_PrevAHButton:SetHeight(32)
+	BankItems_PrevAHButton:SetPoint("TOPLEFT", 45, -22)
+	BankItems_PrevAHButton:SetNormalTexture("Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Up")
+	BankItems_PrevAHButton:SetPushedTexture("Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Down")
+	BankItems_PrevAHButton:SetDisabledTexture("Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Disabled")
+	BankItems_PrevAHButton:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight")
+
+	-- Create the mail text in bag 103
+	BagContainerAr[103].mailtext = BagContainerAr[103]:CreateFontString("BankItems_ContainerFrame103_MailText", "ARTWORK", "GameFontHighlight")
+	BagContainerAr[103].mailtext:SetPoint("BOTTOMRIGHT", BagContainerAr[103], "TOPLEFT", 95, -64)
+	BagContainerAr[103].mailtext:SetText("1 - 18 / 18")
+	BagContainerAr[103].mailtext:SetJustifyH("RIGHT")
 
 	-- Title Background
 	BankItems_GBFrame.titlebg = BankItems_GBFrame:CreateTexture(nil, "OVERLAY")
@@ -1655,6 +1711,21 @@ function BankItems_CreateFrames()
 		if mailPage > 1 then
 			mailPage = mailPage - 1
 			BankItems_PopulateBag(101)
+		end
+	end)
+
+	-- The AH Bag next button
+	BankItems_NextAHButton:SetScript("OnClick", function(self)
+		if AHPage * 18 < #bankPlayer.Bag103 then
+			AHPage = AHPage + 1
+			BankItems_PopulateBag(103)
+		end
+	end)
+	-- The AH Bag prev button
+	BankItems_PrevAHButton:SetScript("OnClick", function(self)
+		if AHPage > 1 then
+			AHPage = AHPage - 1
+			BankItems_PopulateBag(103)
 		end
 	end)
 
@@ -2095,6 +2166,7 @@ function BankItems_SetPlayer(playerName)
 	bankPlayerName = playerName
 	bankPlayer = BankItems_Save[playerName]
 	mailPage = 1
+	AHPage = 1
 end
 
 function BankItems_DelPlayer(playerName)
@@ -2393,6 +2465,40 @@ function BankItems_SaveCurrency()
 	end
 end
 
+function BankItems_SaveAuctions()
+	local name, texture, count, quality, canUse, level, minBid, minIncrement, buyoutPrice, bidAmount, highBidder, owner, saleStatus
+	local itemPointer
+	local numBatchAuctions, totalAuctions = GetNumAuctionItems("owner")
+	local j = 0
+
+	-- Save Auctions as bag 103
+	selfPlayer.Bag103 = selfPlayer.Bag103 or newTable()
+	selfPlayer.Bag103.icon = "Interface\\Icons\\INV_Hammer_15"
+	selfPlayer.Bag103.time = time()
+
+	for i = 1, totalAuctions do
+		name, texture, count, quality, canUse, level, minBid, minIncrement, buyoutPrice, bidAmount, highBidder, owner, saleStatus = GetAuctionItemInfo("owner", i)
+		if name and saleStatus ~= 1 then
+			j = j + 1
+			selfPlayer.Bag103[j] = selfPlayer.Bag103[j] or newTable()
+			itemPointer = selfPlayer.Bag103[j]
+			itemPointer.link = GetAuctionItemLink("owner", i)
+			itemPointer.count = count and count > 1 and count or nil
+			itemPointer.AHexpiry = GetAuctionItemTimeLeft("owner", i)
+		end
+	end
+
+	for i = #selfPlayer.Bag103, j+1, -1 do
+		delTable(tremove(selfPlayer.Bag103))
+	end
+
+	selfPlayer.Bag103.size = min(max(4, j + j % 2), 18)	-- Size of AH Bag is min 4, max 18, multiple of 2
+	if bankPlayer == selfPlayer and BagContainerAr[103] and BagContainerAr[103]:IsVisible() then
+		BagContainerAr[103]:Hide()
+		BagButtonAr[103]:Click()
+	end
+end
+
 function BankItems_OpenBagsByBehavior(bank, inv, equip, mail, currency, keyring)
 	if inv then
 		for i = 0, 4 do
@@ -2498,6 +2604,10 @@ function BankItems_PopulateFrame()
 	BagButtonAr[-2].texture:SetTexture("Interface\\ContainerFrame\\KeyRing-Bag-Icon")
 	BagButtonAr[-2].texture:SetVertexColor(1, 1, 1)
 	BagButtonAr[-2]:Show()
+	-- AH Bag
+	BagButtonAr[103].texture:SetTexture("Interface\\Icons\\INV_Hammer_15")
+	BagButtonAr[103].texture:SetVertexColor(1, 1, 1)
+	BagButtonAr[103]:Show()
 	-- Money
 	BankItems_UpdateMoney()
 	-- Location
@@ -2528,6 +2638,18 @@ function BankItems_PopulateBag(bagID)
 					BagContainerAr[101].mailtext:Hide()
 					BankItems_NextMailButton:Hide()
 					BankItems_PrevMailButton:Hide()
+				end
+			elseif (bagID == 103) then  -- Adjust for page number
+				idx = idx + (AHPage - 1) * 18
+				BagContainerAr[103].mailtext:SetText(((AHPage - 1) * 18 + 1).." - "..min(AHPage * 18, #bankPlayer.Bag103).." / "..#bankPlayer.Bag103)
+				if theBag.size >= 18 then
+					BagContainerAr[103].mailtext:Show()
+					BankItems_NextAHButton:Show()
+					BankItems_PrevAHButton:Show()
+				else
+					BagContainerAr[103].mailtext:Hide()
+					BankItems_NextAHButton:Hide()
+					BankItems_PrevAHButton:Hide()
 				end
 			end
 			if theBag[idx] then
@@ -2776,8 +2898,8 @@ function BankItems_GenerateExportText()
 		end
 		for _, bagNum in ipairs(BAGNUMBERS) do
 			local theBag = bankPlayer["Bag"..bagNum]
-			--if bagNum ~= 100 and theBag then
-			if theBag then
+			if bagNum ~= 103 and theBag then
+			--if theBag then
 				local realSize = theBag.size
 				if bagNum == 101 then
 					realSize = #theBag
@@ -2825,8 +2947,8 @@ function BankItems_GenerateExportText()
 		end
 		for _, bagNum in ipairs(BAGNUMBERS) do
 			local theBag = bankPlayer["Bag"..bagNum]
-			--if bagNum ~= 100 and theBag then
-			if theBag then
+			if bagNum ~= 103 and theBag then
+			--if theBag then
 				local realSize = theBag.size
 				if bagNum == 101 then
 					realSize = #theBag
