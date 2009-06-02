@@ -673,8 +673,10 @@ function BankItems_BagItem_OnEnter(self)
 			GameTooltip:SetHyperlink(item.link)
 			BankItems_AddEnhTooltip(item.link, BankItems_Quantity)
 			if item.expiry then
-				if item.deleted then GameTooltip:AddLine(TIME_UNTIL_DELETED..": "..SecondsToTime(item.expiry - time()), 0.2890625, 0.6953125, 0.8359375)
-				elseif item.returned then GameTooltip:AddLine(TIME_UNTIL_RETURNED..": "..SecondsToTime(item.expiry - time()), 0.2890625, 0.6953125, 0.8359375)
+				local t = SecondsToTime(item.expiry - time())
+				if t == "" then GameTooltip:AddLine(ERR_MAIL_ATTACHMENT_EXPIRED, 0.2890625, 0.6953125, 0.8359375)
+				elseif item.deleted then GameTooltip:AddLine(TIME_UNTIL_DELETED..": "..t, 0.2890625, 0.6953125, 0.8359375)
+				elseif item.returned then GameTooltip:AddLine(TIME_UNTIL_RETURNED..": "..t, 0.2890625, 0.6953125, 0.8359375)
 				end
 			end
 		end
@@ -1178,10 +1180,13 @@ function BankItems_CreateFrames()
 	BagButtonAr[2]:SetPoint("TOPRIGHT", BagButtonAr[1], "TOPLEFT", -12, 0)
 	BagButtonAr[3]:SetPoint("TOPRIGHT", BagButtonAr[2], "TOPLEFT", -12, 0)
 	BagButtonAr[4]:SetPoint("TOPRIGHT", BagButtonAr[3], "TOPLEFT", -12, 0)
-	BagButtonAr[100]:SetPoint("TOPRIGHT", BagButtonAr[4], "TOPLEFT", -12, 0)
+	BagButtonAr[100]:SetPoint("TOPRIGHT", BagButtonAr[4], "TOPLEFT", -24, -4)
 	BagButtonAr[101]:SetPoint("TOPLEFT", BagButtonAr[0], "TOPRIGHT", 12, 0)
-	BagButtonAr[102]:SetPoint("TOPLEFT", BagButtonAr[101], "TOPRIGHT", 12, 0)
-	BagButtonAr[-2]:SetPoint("TOPLEFT", BagButtonAr[11], "TOPRIGHT", 12, 0)
+	BagButtonAr[100]:SetScale(0.5)
+	BagButtonAr[102]:SetScale(0.5)
+	BagButtonAr[-2]:SetScale(0.5)
+	BagButtonAr[102]:SetPoint("TOPRIGHT", BagButtonAr[100], "TOPLEFT", 0, 0)
+	BagButtonAr[-2]:SetPoint("TOPLEFT", BagButtonAr[102], "BOTTOMLEFT", 0, 0)
 
 	-- Create the Money frame
 	CreateFrame("Frame", "BankItems_MoneyFrame", BankItems_Frame, "SmallMoneyFrameTemplate")
