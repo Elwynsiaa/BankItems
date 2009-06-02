@@ -839,6 +839,9 @@ function BankItems_Frame_OnEvent(self, event, ...)
 	elseif event == "KNOWN_CURRENCY_TYPES_UPDATE" or event == "CURRENCY_DISPLAY_UPDATE" then
 		BankItems_SaveCurrency()
 
+	elseif event == "PLAYER_GUILD_UPDATE" then
+		BankItems_SaveGuildFaction()
+
 	elseif event == "ADDON_LOADED" and arg1 == "BankItems" then
 		BankItems_UpgradeDataToTBC()
 		BankItems_UpgradeDataTo24001()
@@ -846,10 +849,15 @@ function BankItems_Frame_OnEvent(self, event, ...)
 		BankItems_Initialize()
 		BankItems_Generate_ItemCache()
 		self:UnregisterEvent(event)
+		BankItems_UpgradeDataToTBC = nil
+		BankItems_UpgradeDataTo24001 = nil
+		BankItems_UpgradeDataToWrath = nil
+		BankItems_Initialize = nil
 
 	elseif event == "VARIABLES_LOADED" then
 		-- This overrides layout-cache.txt and also ensures all non-LoD addons have already loaded
 		BankItems_Initialize2()
+		BankItems_Initialize2 = nil
 
 	end
 end
@@ -1047,6 +1055,7 @@ BankItems_Frame:RegisterEvent("MAIL_SHOW")
 BankItems_Frame:RegisterEvent("MAIL_CLOSED")
 BankItems_Frame:RegisterEvent("KNOWN_CURRENCY_TYPES_UPDATE")
 BankItems_Frame:RegisterEvent("CURRENCY_DISPLAY_UPDATE")
+BankItems_Frame:RegisterEvent("PLAYER_GUILD_UPDATE")
 
 BankItems_GBFrame = CreateFrame("Frame", "BankItems_GBFrame", UIParent)
 BankItems_GBFrame:Hide()
@@ -1069,10 +1078,7 @@ BankItems_GBFrame:RegisterEvent("GUILDBANK_UPDATE_MONEY")
 BankItems_GBFrame:RegisterEvent("GUILDTABARD_UPDATE")
 
 
-local isInit
 function BankItems_CreateFrames()
-	if isInit then return end
-	isInit = true
 	local temp
 
 	-- Portrait
@@ -1675,6 +1681,9 @@ function BankItems_CreateFrames()
 			BagContainerAr[i]:SetAlpha(BankItems_Save.Transparency / 100)
 		end
 	end
+
+	-- Overwrite self to GC
+	BankItems_CreateFrames = function() end
 end
 
 
@@ -2128,7 +2137,10 @@ end
 
 function BankItems_SaveFaction()
 	selfPlayer.faction = UnitFactionGroup("player")
-	if IsInGuild() then
+end
+
+function BankItems_SaveGuildFaction()
+	if IsInGuild() and GetGuildInfo("player") then
 		local selfGuildRealm = BankItems_Trim(GetCVar("realmName"))
 		local selfGuildName = GetGuildInfo("player").."|"..selfGuildRealm
 		if BankItems_SaveGuild[selfGuildName] then
@@ -3563,11 +3575,11 @@ function BankItems_SaveGuildBankItems()
 		local selfGuildName = GetGuildInfo("player").."|"..selfGuildRealm
 		if not BankItems_SaveGuild[selfGuildName] then
 			BankItems_SaveGuild[selfGuildName] = newTable()
-			BankItems_GuildDropdownGenerateKeys()
 		end
 		local selfGuild = BankItems_SaveGuild[selfGuildName]
 		selfGuild.numTabs = numTabs
 		selfGuild.faction = UnitFactionGroup("player")
+		BankItems_GuildDropdownGenerateKeys()
 
 		local i = GetCurrentGuildBankTab()
 		if i <= numTabs then
@@ -4287,7 +4299,7 @@ do
 	InterfaceOptions_AddCategory(BankItems_OptionsFrame)
 end
 
-function BankItems_Options_Init()
+function BankItems_Options_Init(self, event)
 	-- Initialise defaults if not present
 	if BankItems_Save.LockWindow == nil then
 		BankItems_Save.LockWindow = true
@@ -4356,6 +4368,10 @@ function BankItems_Options_Init()
 		UIDropDownMenu_DisableDropDown(BankItems_GTTDropDown)
 		BlizzardOptionsPanel_CheckButton_Disable(BankItems_OptionsFrame_TTSoulbound)
 	end
+
+	self:UnregisterEvent("VARIABLES_LOADED")
+	self:SetScript("OnEvent", nil)
+	BankItems_Options_Init = nil
 end
 
 function BankItems_BehaviorDropDown_Initialize()
