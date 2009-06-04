@@ -368,7 +368,7 @@ local BANKITEMS_BEHAVIORLIST2 = {
 local _G = getfenv(0)
 local pairs, ipairs = pairs, ipairs
 local tinsert, tremove = tinsert, tremove
-local gsub, strfind, strlower, strmatch, strsplit = gsub, strfind, strlower, strmatch, strsplit
+local gsub, strfind, strlower, strmatch, strsplit, strtrim = gsub, strfind, strlower, strmatch, strsplit, strtrim
 local format = format
 local GetContainerItemInfo, GetContainerNumSlots = GetContainerItemInfo, GetContainerNumSlots
 local GetInventoryItemLink, GetInventoryItemTexture, GetInventoryItemCount = GetInventoryItemLink, GetInventoryItemTexture, GetInventoryItemCount
@@ -915,7 +915,7 @@ function BankItems_GBFrame_OnShow()
 	BankItems_GBFrame:SetUserPlaced(nil)	-- Temporary
 	if not BankItems_GuildDropdown.selectedValue then
 		-- First time showing, initialize display
-		local selfGuildRealm = BankItems_Trim(GetCVar("realmName"))
+		local selfGuildRealm = strtrim(GetCVar("realmName"))
 		local guild = GetGuildInfo("player")
 		if guild then
 			-- Player is in a guild
@@ -1766,11 +1766,6 @@ end
 ------------------------------------------------------
 -- Utility functions
 
--- Trims leading and trailing whitespace from a string
-function BankItems_Trim(s)
-	return gsub(s, "^%s*(.-)%s*$", "%1")
-end
-
 -- Prints a chat message
 function BankItems_Chat(msg)
 	if DEFAULT_CHAT_FRAME then
@@ -2051,7 +2046,7 @@ end
 
 function BankItems_Initialize()
 	-- Set variables about self
-	selfPlayerRealm = BankItems_Trim(GetCVar("realmName"))
+	selfPlayerRealm = strtrim(GetCVar("realmName"))
 	selfPlayerName = UnitName("player").."|"..selfPlayerRealm
 	BankItems_Save[selfPlayerName] = BankItems_Save[selfPlayerName] or newTable()
 	selfPlayer = BankItems_Save[selfPlayerName]
@@ -2139,7 +2134,7 @@ function BankItems_Initialize2()
 			OnTooltipShow = function(tt)
 				tt:AddLine(BANKITEMS_VERSIONTEXT)
 				local total = 0
-				local realm = "|"..BankItems_Trim(GetCVar("realmName"))
+				local realm = "|"..strtrim(GetCVar("realmName"))
 				local t = newTable()
 				for key, value in pairs(BankItems_Save) do
 					if type(value) == "table" and strfind(key, realm, 1, true) and value.faction == selfPlayer.faction and value.money then
@@ -2218,7 +2213,7 @@ end
 
 function BankItems_SaveGuildFaction()
 	if IsInGuild() and GetGuildInfo("player") then
-		local selfGuildRealm = BankItems_Trim(GetCVar("realmName"))
+		local selfGuildRealm = strtrim(GetCVar("realmName"))
 		local selfGuildName = GetGuildInfo("player").."|"..selfGuildRealm
 		if BankItems_SaveGuild[selfGuildName] then
 			BankItems_SaveGuild[selfGuildName].faction = UnitFactionGroup("player")
@@ -3700,7 +3695,7 @@ function BankItems_SaveGuildBankItems()
 		local name, icon, isViewable, canDeposit, numWithdrawals, remainingWithdrawals
 		local numTabs = GetNumGuildBankTabs()
 
-		local selfGuildRealm = BankItems_Trim(GetCVar("realmName"))
+		local selfGuildRealm = strtrim(GetCVar("realmName"))
 		local selfGuildName = GetGuildInfo("player").."|"..selfGuildRealm
 		if not BankItems_SaveGuild[selfGuildName] then
 			BankItems_SaveGuild[selfGuildName] = newTable()
@@ -3747,7 +3742,7 @@ function BankItems_SaveGuildBankTabs()
 		local name, icon, isViewable, canDeposit, numWithdrawals, remainingWithdrawals
 		local numTabs = GetNumGuildBankTabs()
 
-		local selfGuildRealm = BankItems_Trim(GetCVar("realmName"))
+		local selfGuildRealm = strtrim(GetCVar("realmName"))
 		local selfGuildName = GetGuildInfo("player").."|"..selfGuildRealm
 		if not BankItems_SaveGuild[selfGuildName] then
 			BankItems_SaveGuild[selfGuildName] = newTable()
@@ -3780,7 +3775,7 @@ end
 
 function BankItems_SaveGuildBankMoney()
 	if isGuildBankOpen then
-		local selfGuildRealm = BankItems_Trim(GetCVar("realmName"))
+		local selfGuildRealm = strtrim(GetCVar("realmName"))
 		local selfGuildName = GetGuildInfo("player").."|"..selfGuildRealm
 		if not BankItems_SaveGuild[selfGuildName] then
 			BankItems_SaveGuild[selfGuildName] = newTable()
@@ -3797,7 +3792,7 @@ end
 
 function BankItems_SaveGuildBankTabard()
 	if isGuildBankOpen then
-		local selfGuildRealm = BankItems_Trim(GetCVar("realmName"))
+		local selfGuildRealm = strtrim(GetCVar("realmName"))
 		local selfGuildName = GetGuildInfo("player").."|"..selfGuildRealm
 		if not BankItems_SaveGuild[selfGuildName] then
 			BankItems_SaveGuild[selfGuildName] = newTable()
