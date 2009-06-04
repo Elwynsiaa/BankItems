@@ -3372,9 +3372,10 @@ function BankItems_Generate_ItemCache()
 			end
 			for _, bagNum in ipairs(BAGNUMBERS) do
 				local theBag = bankPlayer["Bag"..bagNum]
-				if theBag then
+				if bagNum ~= 103 and theBag then
+				--if theBag then
 					local realSize = theBag.size
-					if bagNum == 101 then
+					if bagNum == 101 or bagNum == 103 then
 						realSize = #theBag
 					end
 					for bagItem = 1, realSize do
@@ -3424,9 +3425,10 @@ function BankItems_Generate_SelfItemCache()
 	end
 	for _, bagNum in ipairs(BAGNUMBERS) do
 		local theBag = bankPlayer["Bag"..bagNum]
-		if theBag then
+		if bagNum ~= 103 and theBag then
+		--if theBag then
 			local realSize = theBag.size
-			if bagNum == 101 then
+			if bagNum == 101 or bagNum == 103 then
 				realSize = #theBag
 			end
 			for bagItem = 1, realSize do
