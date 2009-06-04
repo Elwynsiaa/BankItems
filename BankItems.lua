@@ -4063,8 +4063,8 @@ function BankItems_GBSlashHandler(msg)
 	else
 		-- Invalid option, show relevant help text
 		BankItems_Chat(BANKITEMS_VERSIONTEXT)
-		BankItems_Chat(BANKITEMS_HELPTEXT10)
-		BankItems_Chat(BANKITEMS_HELPTEXT11)
+		BankItems_Chat(L["-- /bigb : open BankItems guild bank"])
+		BankItems_Chat(L["-- /bigb clear : clear currently selected guild's info"])
 		return
 	end
 end
