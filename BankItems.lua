@@ -1,6 +1,6 @@
 ﻿--[[*****************************************************************
-	BankItems v30002
-	24th October 2008
+	BankItems v30100
+	5th June 2009
 
 	Author: Xinhuan @ US Blackrock Alliance
 	*****************************************************************
@@ -20,16 +20,16 @@
 		occur to it by other members of your guild.
 
 	Download:
-		BankItems	- http://wowui.incgamers.com/?p=mod&m=1699
+		BankItems   - http://www.wowace.com/projects/bank-items
 
 	Plugins:
 		These plugins allow clicking on the panel/plugin icon to
-		open BankItems, giving a summarised view of inventory
-		slots and money of each character on the same realm, and
-		deleting data with the menu quickly.
+		open BankItems, giving a summarised view money of each
+		character on the same realm.
 
-		Titan Panel	- http://wowui.incgamers.com/?p=mod&m=3848
-		FuBar		- http://wowui.incgamers.com/?p=mod&m=3849
+		Titan Panel - http://wowui.incgamers.com/?p=mod&m=3848
+		FuBar       - http://www.wowace.com/projects/bank-items-fu
+		LDB         - Supplied by BankItems if LDB is detected
 
 		Note: I no longer support the Titan Panel plugin.
 
@@ -271,7 +271,7 @@ Xinhuan's Note:
 -- REMOVED: Removed support for Saeris' Lootlink, which is discontinued and no longer works in patch 3.0.2.
 
 
--- ?? May 2009, by Xinhuan @ Blackrock US Alliance: Version ???
+-- 5th June 2009, by Xinhuan @ Blackrock US Alliance: Version 30100
 -- FIXED: Fix rare "selfPlayer (nil value)" error.
 -- UPDATED: Remove all pre-Wrath compatibility code.
 -- UPDATED: Export now exports equipped gear as well.
@@ -283,7 +283,7 @@ Xinhuan's Note:
 -- UPDATED: Add esES localization.
 -- NEW: Currency tokens are now recorded.
 -- NEW: The contents of the Keyring are now recorded.
--- NEW: Items you have put up for auction are now recorded when you visit the Auction House.
+-- NEW: Items you have put up for auction are now recorded when you visit the Auction House. These items are not included in searches or tooltips.
 -- NEW: Register a LDB launcher if LDB-1.1 is detected during VARIABLES_LOADED.
 -- NEW: BankItems will now only show/search characters and guilds from the same faction and realm. You will need to login at least once per character/guild for BankItems to save faction information otherwise these characters will no longer show up unless the "Show/Search All Realms" checkbox is checked.
 
