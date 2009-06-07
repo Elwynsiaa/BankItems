@@ -664,14 +664,16 @@ end
 function BankItems_BagItem_OnEnter(self)
 	local bagID = self:GetParent():GetID()
 	local itemID = bankPlayer["Bag"..bagID].size - ( self:GetID() - 1 )
-	if bagID == 100 and itemID == 20 then  -- Treat slot 20 as slot 0 (ammo slot)
-		itemID = 0
-	elseif bagID == 101 then
+	if bagID == 101 then
 		itemID = itemID + (mailPage - 1) * 18
 	elseif bagID == 103 then
 		itemID = itemID + (AHPage - 1) * 18
 	end
 	local item = bankPlayer["Bag"..bagID][itemID]
+	if not item and bagID == 100 and itemID == 20 then
+		-- Legacy location where ammo was saved at
+		item = bankPlayer["Bag100"][0]
+	end
 	if item then
 		BankItems_Quantity = item.count or 1
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -714,14 +716,16 @@ end
 function BankItems_BagItem_OnClick(self, button)
 	local bagID = self:GetParent():GetID()
 	local itemID = bankPlayer["Bag"..bagID].size - ( self:GetID() - 1 )
-	if bagID == 100 and itemID == 20 then  -- Treat slot 20 as slot 0 (ammo slot)
-		itemID = 0
-	elseif bagID == 101 then
+	if bagID == 101 then
 		itemID = itemID + (mailPage - 1) * 18
 	elseif bagID == 103 then
 		itemID = itemID + (AHPage - 1) * 18
 	end
 	local item = bankPlayer["Bag"..bagID][itemID]
+	if not item and bagID == 100 and itemID == 20 then
+		-- Legacy location where ammo was saved at
+		item = bankPlayer["Bag100"][0]
+	end
 	if item then
 		if IsControlKeyDown() then
 			if type(item.link) ~= "number" then
@@ -2368,6 +2372,8 @@ function BankItems_SaveInvItems(bagID)
 				theBag[invNum] = delTable(theBag[invNum])
 			end
 		end
+		theBag[20] = theBag[0]
+		theBag[0] = nil
 
 		if bankPlayer == selfPlayer and BagContainerAr[100] and BagContainerAr[100]:IsVisible() then
 			BankItems_PopulateBag(100)
@@ -2620,9 +2626,7 @@ function BankItems_PopulateBag(bagID)
 		for bagItem = 1, theBag.size do
 			button = BagContainerAr[bagID][bagItem]
 			idx = theBag.size - (bagItem - 1)
-			if bagID == 100 and idx == 20 then  -- Treat slot 20 as slot 0 (ammo slot)
-				idx = 0
-			elseif (bagID == 101) then  -- Adjust for page number
+			if (bagID == 101) then  -- Adjust for page number
 				idx = idx + (mailPage - 1) * 18
 				BagContainerAr[101].mailtext:SetText(((mailPage - 1) * 18 + 1).." - "..min(mailPage * 18, #bankPlayer.Bag101).." / "..#bankPlayer.Bag101)
 				if theBag.size >= 18 then
@@ -2646,6 +2650,10 @@ function BankItems_PopulateBag(bagID)
 					BankItems_NextAHButton:Hide()
 					BankItems_PrevAHButton:Hide()
 				end
+			end
+			if not theBag[idx] and bagID == 100 and idx == 20 then
+				-- Legacy location where ammo was saved at
+				idx = 0
 			end
 			if theBag[idx] then
 				button.texture:SetTexture(GetItemIcon(theBag[idx].link))
