@@ -326,27 +326,27 @@ local BANKITEMS_UCFA = updateContainerFrameAnchors	-- Remember Blizzard's UCFA f
 local BAGNUMBERS = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 100, 101, 102, 103, -2} -- List of bag numbers used internally by BankItems
 local BANKITEMS_UIPANELWINDOWS_TABLE = {area = "left", pushable = 11, whileDead = 1} -- UI Panel layout to be used
 local BANKITEMS_INVSLOT = {
-	"HeadSlot",
-	"NeckSlot",
-	"ShoulderSlot",
-	"ShirtSlot",
-	"ChestSlot",
-	"WaistSlot",
-	"LegsSlot",
-	"FeetSlot",
-	"WristSlot",
-	"HandsSlot",
-	"Finger0Slot",
-	"Finger1Slot",
-	"Trinket0Slot",
-	"Trinket1Slot",
-	"BackSlot",
-	"MainHandSlot",
-	"SecondaryHandSlot",
-	"RangedSlot",
-	"TabardSlot",
-	"AmmoSlot",
-	[0] = "AmmoSlot"
+	"HEADSLOT",
+	"NECKSLOT",
+	"SHOULDERSLOT",
+	"SHIRTSLOT",
+	"CHESTSLOT",
+	"WAISTSLOT",
+	"LEGSSLOT",
+	"FEETSLOT",
+	"WRISTSLOT",
+	"HANDSSLOT",
+	"FINGER0SLOT",
+	"FINGER1SLOT",
+	"TRINKET0SLOT",
+	"TRINKET1SLOT",
+	"BACKSLOT",
+	"MAINHANDSLOT",
+	"SECONDARYHANDSLOT",
+	"RANGEDSLOT",
+	"TABARDSLOT",
+	"AMMOSLOT",
+	[0] = "AMMOSLOT"
 }
 local BANKITEMS_BEHAVIORLIST = {
 	L["Open bank bags"],
@@ -708,7 +708,7 @@ function BankItems_BagItem_OnEnter(self)
 		GameTooltip:Show()
 	elseif bagID == 100 then
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText((gsub(BANKITEMS_INVSLOT[itemID], "Slot", " Slot")))
+		GameTooltip:SetText(_G[ BANKITEMS_INVSLOT[itemID] ])
 		GameTooltip:Show()
 	end
 end
