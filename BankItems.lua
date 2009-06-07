@@ -459,15 +459,15 @@ function BankItems_Bag_OnEnter(self)
 		GameTooltip:SetText(AUCTIONS)
 	elseif id == -2 then
 		GameTooltip:SetText(KEYRING)
-	elseif bankPlayer["Bag"..id] then
-		GameTooltip:SetHyperlink(bankPlayer["Bag"..id].link)
-		BankItems_AddEnhTooltip(bankPlayer["Bag"..id].link, 1)
+	elseif bankPlayer[format("Bag%d", id)] then
+		GameTooltip:SetHyperlink(bankPlayer[format("Bag%d", id)].link)
+		BankItems_AddEnhTooltip(bankPlayer[format("Bag%d", id)].link, 1)
 	end
 end
 
 function BankItems_Bag_OnClick(self, button)
 	local bagID = self:GetID()
-	local theBag = bankPlayer["Bag"..bagID]
+	local theBag = bankPlayer[format("Bag%d", bagID)]
 
 	if button == "LeftButton" and IsShiftKeyDown() and bagID > 0 and bagID <= 11 then
 		ChatEdit_InsertLink(theBag.link)
@@ -663,13 +663,13 @@ end
 
 function BankItems_BagItem_OnEnter(self)
 	local bagID = self:GetParent():GetID()
-	local itemID = bankPlayer["Bag"..bagID].size - ( self:GetID() - 1 )
+	local itemID = bankPlayer[format("Bag%d", bagID)].size - ( self:GetID() - 1 )
 	if bagID == 101 then
 		itemID = itemID + (mailPage - 1) * 18
 	elseif bagID == 103 then
 		itemID = itemID + (AHPage - 1) * 18
 	end
-	local item = bankPlayer["Bag"..bagID][itemID]
+	local item = bankPlayer[format("Bag%d", bagID)][itemID]
 	if not item and bagID == 100 and itemID == 20 then
 		-- Legacy location where ammo was saved at
 		item = bankPlayer["Bag100"][0]
@@ -715,13 +715,13 @@ end
 
 function BankItems_BagItem_OnClick(self, button)
 	local bagID = self:GetParent():GetID()
-	local itemID = bankPlayer["Bag"..bagID].size - ( self:GetID() - 1 )
+	local itemID = bankPlayer[format("Bag%d", bagID)].size - ( self:GetID() - 1 )
 	if bagID == 101 then
 		itemID = itemID + (mailPage - 1) * 18
 	elseif bagID == 103 then
 		itemID = itemID + (AHPage - 1) * 18
 	end
-	local item = bankPlayer["Bag"..bagID][itemID]
+	local item = bankPlayer[format("Bag%d", bagID)][itemID]
 	if not item and bagID == 100 and itemID == 20 then
 		-- Legacy location where ammo was saved at
 		item = bankPlayer["Bag100"][0]
@@ -756,9 +756,9 @@ function BankItems_BagPortrait_OnEnter(self)
 		GameTooltip:SetText(AUCTIONS)
 	elseif bagNum == KEYRING_CONTAINER then
 		GameTooltip:SetText(KEYRING)
-	elseif bankPlayer["Bag"..bagNum].link then
-		GameTooltip:SetHyperlink(bankPlayer["Bag"..bagNum].link)
-		BankItems_AddEnhTooltip(bankPlayer["Bag"..bagNum].link, 1)
+	elseif bankPlayer[format("Bag%d", bagNum)].link then
+		GameTooltip:SetHyperlink(bankPlayer[format("Bag%d", bagNum)].link)
+		BankItems_AddEnhTooltip(bankPlayer[format("Bag%d", bagNum)].link, 1)
 	end
 end
 
@@ -1852,7 +1852,7 @@ function BankItems_UpgradeDataToTBC()
 				end
 			end
 			for bagNum = 0, 11 do
-				bagString = "Bag"..bagNum
+				bagString = format("Bag%d", bagNum)
 				if value[bagString] then
 					if bagNum > 0 then
 						value[bagString].link = gsub(value[bagString].link, "item:(%d+):(%d+):(%d+):(%d+)|h", "item:%1:0:0:0:0:0:%3:%4|h")
@@ -1883,7 +1883,7 @@ function BankItems_UpgradeDataTo24001()
 				end
 			end
 			for _, bagNum in ipairs(BAGNUMBERS) do
-				bagString = "Bag"..bagNum
+				bagString = format("Bag%d", bagNum)
 				if value[bagString] then
 					if value[bagString].link then value[bagString].icon = nil end
 					for bagItem = 0, max(value[bagString].size, #value[bagString]) do
@@ -1930,7 +1930,7 @@ function BankItems_UpgradeDataToWrath()
 				end
 			end
 			for _, bagNum in ipairs(BAGNUMBERS) do
-				bagString = "Bag"..bagNum
+				bagString = format("Bag%d", bagNum)
 				if value[bagString] then
 					if value[bagString].link then
 						value[bagString].link = gsub(value[bagString].link, "item:(.-):(.-):(.-):(.-):(.-):(.-):(.-):(.-)|h", "item:%1:%2:%3:%4:%5:%6:%7:%8:70|h")
@@ -2241,8 +2241,8 @@ function BankItems_SaveItems()
 			local bagNum_ID = BankButtonIDToInvSlotID(bagNum, 1)
 			local itemLink = GetInventoryItemLink("player", bagNum_ID)
 			if itemLink then
-				selfPlayer["Bag"..bagNum] = selfPlayer["Bag"..bagNum] or newTable()
-				local theBag = selfPlayer["Bag"..bagNum]
+				selfPlayer[format("Bag%d", bagNum)] = selfPlayer[format("Bag%d", bagNum)] or newTable()
+				local theBag = selfPlayer[format("Bag%d", bagNum)]
 				theBag.link = itemLink
 				theBag.size = GetContainerNumSlots(bagNum)
 				for bagItem = 1, theBag.size do
@@ -2256,7 +2256,7 @@ function BankItems_SaveItems()
 					end
 				end
 			else
-				selfPlayer["Bag"..bagNum] = delTable(selfPlayer["Bag"..bagNum])
+				selfPlayer[format("Bag%d", bagNum)] = delTable(selfPlayer[format("Bag%d", bagNum)])
 				if bankPlayer == selfPlayer then
 					BagContainerAr[bagNum]:Hide()
 				end
@@ -2295,7 +2295,7 @@ function BankItems_SaveInvItems(bagID)
 
 	selfPlayer["NumBankSlots"] = GetNumBankSlots()
 	for bagNum = startBag, endBag do
-		local bagString = "Bag"..bagNum
+		local bagString = format("Bag%d", bagNum)
 
 		if bagNum == 0 then
 			-- Backpack (bag 0)
@@ -2572,8 +2572,8 @@ function BankItems_PopulateFrame()
 		if i == 0 then
 			BagButtonAr[0].texture:SetTexture("Interface\\Buttons\\Button-Backpack-Up")
 			BagButtonAr[0].texture:SetVertexColor(1, 1, 1)
-		elseif bankPlayer["Bag"..i] and bankPlayer["Bag"..i].link then
-			BagButtonAr[i].texture:SetTexture(GetItemIcon(bankPlayer["Bag"..i].link))
+		elseif bankPlayer[format("Bag%d", i)] and bankPlayer[format("Bag%d", i)].link then
+			BagButtonAr[i].texture:SetTexture(GetItemIcon(bankPlayer[format("Bag%d", i)].link))
 			BagButtonAr[i].texture:SetVertexColor(1, 1, 1)
 		else
 			BagButtonAr[i].texture:SetTexture("Interface\\PaperDoll\\UI-PaperDoll-Slot-Bag")
@@ -2621,7 +2621,7 @@ end
 
 function BankItems_PopulateBag(bagID)
 	local _, button, theBag, idx, textureName
-	theBag = bankPlayer["Bag"..bagID]
+	theBag = bankPlayer[format("Bag%d", bagID)]
 	if theBag and theBag.size then
 		for bagItem = 1, theBag.size do
 			button = BagContainerAr[bagID][bagItem]
@@ -2900,7 +2900,7 @@ function BankItems_GenerateExportText()
 			end
 		end
 		for _, bagNum in ipairs(BAGNUMBERS) do
-			local theBag = bankPlayer["Bag"..bagNum]
+			local theBag = bankPlayer[format("Bag%d", bagNum)]
 			if bagNum ~= 103 and theBag then
 			--if theBag then
 				local realSize = theBag.size
@@ -2949,7 +2949,7 @@ function BankItems_GenerateExportText()
 			end
 		end
 		for _, bagNum in ipairs(BAGNUMBERS) do
-			local theBag = bankPlayer["Bag"..bagNum]
+			local theBag = bankPlayer[format("Bag%d", bagNum)]
 			if bagNum ~= 103 and theBag then
 			--if theBag then
 				local realSize = theBag.size
@@ -3029,7 +3029,7 @@ function BankItems_Search(searchText)
 					end
 				end
 				for _, bagNum in ipairs(BAGNUMBERS) do
-					local theBag = bankPlayer["Bag"..bagNum]
+					local theBag = bankPlayer[format("Bag%d", bagNum)]
 					if searchFilter[bagNum] and theBag then
 						local realSize = theBag.size
 						if bagNum == 101 then
@@ -3165,7 +3165,7 @@ function BankItems_Search(searchText)
 					end
 				end
 				for _, bagNum in ipairs(BAGNUMBERS) do
-					local theBag = bankPlayer["Bag"..bagNum]
+					local theBag = bankPlayer[format("Bag%d", bagNum)]
 					if searchFilter[bagNum] and theBag then
 						local realSize = theBag.size
 						if bagNum == 101 then
@@ -3374,7 +3374,7 @@ function BankItems_Generate_ItemCache()
 				end
 			end
 			for _, bagNum in ipairs(BAGNUMBERS) do
-				local theBag = bankPlayer["Bag"..bagNum]
+				local theBag = bankPlayer[format("Bag%d", bagNum)]
 				if bagNum ~= 103 and theBag then
 				--if theBag then
 					local realSize = theBag.size
@@ -3427,7 +3427,7 @@ function BankItems_Generate_SelfItemCache()
 		end
 	end
 	for _, bagNum in ipairs(BAGNUMBERS) do
-		local theBag = bankPlayer["Bag"..bagNum]
+		local theBag = bankPlayer[format("Bag%d", bagNum)]
 		if bagNum ~= 103 and theBag then
 		--if theBag then
 			local realSize = theBag.size
