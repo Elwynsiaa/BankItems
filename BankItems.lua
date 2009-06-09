@@ -1,6 +1,6 @@
 ﻿--[[*****************************************************************
 	BankItems v30100
-	5th June 2009
+	9th June 2009
 
 	Author: Xinhuan @ US Blackrock Alliance
 	*****************************************************************
@@ -271,14 +271,14 @@ Xinhuan's Note:
 -- REMOVED: Removed support for Saeris' Lootlink, which is discontinued and no longer works in patch 3.0.2.
 
 
--- 5th June 2009, by Xinhuan @ Blackrock US Alliance: Version 30100
+-- 9th June 2009, by Xinhuan @ Blackrock US Alliance: Version 30100
 -- FIXED: Fix rare "selfPlayer (nil value)" error.
 -- UPDATED: Remove all pre-Wrath compatibility code.
 -- UPDATED: Export now exports equipped gear as well.
 -- UPDATED: BankItems now uses the WoWAce localization system at http://www.wowace.com/projects/bank-items/localization/
 -- UPDATED: Update BankItems tooltip information to work with LinkWrangler's dynamic frame creation.
 -- UPDATED: Linking items from BankItems should now behave like the default UI (including being able to link into the AH search box).
--- UPDATED: Significantly reduce string garbage generation.
+-- UPDATED: Significantly reduce string garbage generation. Also some code optimizations.
 -- UPDATED: When taking items from the mailbox, the tooltip information is now updated immediately.
 -- UPDATED: Add esES localization.
 -- NEW: Currency tokens are now recorded.
