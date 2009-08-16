@@ -288,6 +288,10 @@ Xinhuan's Note:
 -- NEW: BankItems will now only show/search characters and guilds from the same faction and realm. You will need to login at least once per character/guild for BankItems to save faction information otherwise these characters will no longer show up unless the "Show/Search All Realms" checkbox is checked.
 
 
+-- ?? August 2009, by Xinhuan @ Blackrock US Alliance: Version 30200
+-- NEW: Added a checkbox to toggle displaying data from the opposite faction (affects both dropdowns and tooltips).
+
+
 BankItems_Save           = {}     -- table, SavedVariable, can't be local
 BankItems_SaveGuild      = {}     -- table, another SavedVariable
 local bankPlayer         = nil    -- table reference
@@ -422,6 +426,11 @@ BINDING_NAME_TOGGLEBANKITEMSGUILDBANK	= L["Toggle BankItems Guild Bank"]
 
 -------------------------------------------------
 -- OnFoo scripts of the various widgets
+
+function BankItems_Generic_OnEnter(self)
+	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	GameTooltip:SetText(self.tooltiptext, nil, nil, nil, nil, 1)
+end
 
 function BankItems_Button_OnEnter(self)
 	local t = bankPlayer[self:GetID()]
@@ -1303,12 +1312,40 @@ function BankItems_CreateFrames()
 	-- Create the Show All Realms checkbox
 	CreateFrame("CheckButton", "BankItems_ShowAllRealms_Check", BankItems_Frame, "UICheckButtonTemplate")
 	BankItems_ShowAllRealms_Check:SetPoint("BOTTOMLEFT", 30, 40)
+	BankItems_ShowAllRealms_Check:SetWidth(16)
+	BankItems_ShowAllRealms_Check:SetHeight(16)
 	BankItems_ShowAllRealms_Check:SetHitRectInsets(0, -100, 0, 0)
 	BankItems_ShowAllRealms_Check:SetChecked(allRealms)
 	BankItems_ShowAllRealms_CheckText:SetText(L["Show All Realms"])
 	BankItems_ShowAllRealms_Check:SetScript("OnClick", function(self)
 		allRealms = self:GetChecked()
 		if allRealms then
+			PlaySound("igMainMenuOptionCheckBoxOff")
+			BlizzardOptionsPanel_CheckButton_Disable(BankItems_ShowOppositeFaction_Check)
+			BlizzardOptionsPanel_CheckButton_Disable(BankItems_ShowOppositeFaction_GBCheck)
+		else
+			PlaySound("igMainMenuOptionCheckBoxOn")
+			BlizzardOptionsPanel_CheckButton_Enable(BankItems_ShowOppositeFaction_Check)
+			BlizzardOptionsPanel_CheckButton_Enable(BankItems_ShowOppositeFaction_GBCheck)
+		end
+		BankItems_UserDropdownGenerateKeys()
+		BankItems_UpdateMoney()
+		BankItems_GuildDropdownGenerateKeys()
+		CloseDropDownMenus()
+		BankItems_ShowAllRealms_GBCheck:SetChecked(allRealms)
+	end)
+
+	-- Create the Show Opposite Faction checkbox
+	CreateFrame("CheckButton", "BankItems_ShowOppositeFaction_Check", BankItems_Frame, "UICheckButtonTemplate")
+	BankItems_ShowOppositeFaction_Check:SetPoint("BOTTOMLEFT", 30, 54)
+	BankItems_ShowOppositeFaction_Check:SetWidth(16)
+	BankItems_ShowOppositeFaction_Check:SetHeight(16)
+	BankItems_ShowOppositeFaction_Check:SetHitRectInsets(0, -100, 0, 0)
+	BankItems_ShowOppositeFaction_Check:SetChecked(BankItems_Save.ShowOppositeFaction)
+	BankItems_ShowOppositeFaction_CheckText:SetText(L["Show Opposite Faction"])
+	BankItems_ShowOppositeFaction_Check:SetScript("OnClick", function(self)
+		BankItems_Save.ShowOppositeFaction = self:GetChecked()
+		if BankItems_Save.ShowOppositeFaction then
 			PlaySound("igMainMenuOptionCheckBoxOff")
 		else
 			PlaySound("igMainMenuOptionCheckBoxOn")
@@ -1317,7 +1354,9 @@ function BankItems_CreateFrames()
 		BankItems_UpdateMoney()
 		BankItems_GuildDropdownGenerateKeys()
 		CloseDropDownMenus()
-		BankItems_ShowAllRealms_GBCheck:SetChecked(allRealms)
+		BankItems_ShowOppositeFaction_GBCheck:SetChecked(BankItems_Save.ShowOppositeFaction)
+		BankItems_Generate_ItemCache()
+		BankItems_Generate_GuildItemCache()
 	end)
 
 	-- Create the User Dropdown
@@ -1542,13 +1581,41 @@ function BankItems_CreateFrames()
 
 	-- Create the Show All Realms checkbox
 	CreateFrame("CheckButton", "BankItems_ShowAllRealms_GBCheck", BankItems_GBFrame, "UICheckButtonTemplate")
-	BankItems_ShowAllRealms_GBCheck:SetPoint("BOTTOMLEFT", 22, 32)
+	BankItems_ShowAllRealms_GBCheck:SetPoint("BOTTOMLEFT", 24, 34)
+	BankItems_ShowAllRealms_GBCheck:SetWidth(16)
+	BankItems_ShowAllRealms_GBCheck:SetHeight(16)
 	BankItems_ShowAllRealms_GBCheck:SetHitRectInsets(0, -100, 0, 0)
 	BankItems_ShowAllRealms_GBCheck:SetChecked(allRealms)
 	BankItems_ShowAllRealms_GBCheckText:SetText(L["Show All Realms"])
 	BankItems_ShowAllRealms_GBCheck:SetScript("OnClick", function(self)
 		allRealms = self:GetChecked()
 		if allRealms then
+			PlaySound("igMainMenuOptionCheckBoxOff")
+			BlizzardOptionsPanel_CheckButton_Disable(BankItems_ShowOppositeFaction_Check)
+			BlizzardOptionsPanel_CheckButton_Disable(BankItems_ShowOppositeFaction_GBCheck)
+		else
+			PlaySound("igMainMenuOptionCheckBoxOn")
+			BlizzardOptionsPanel_CheckButton_Enable(BankItems_ShowOppositeFaction_Check)
+			BlizzardOptionsPanel_CheckButton_Enable(BankItems_ShowOppositeFaction_GBCheck)
+		end
+		BankItems_UserDropdownGenerateKeys()
+		BankItems_UpdateMoney()
+		BankItems_GuildDropdownGenerateKeys()
+		CloseDropDownMenus()
+		BankItems_ShowAllRealms_Check:SetChecked(allRealms)
+	end)
+
+	-- Create the Show Opposite Faction checkbox
+	CreateFrame("CheckButton", "BankItems_ShowOppositeFaction_GBCheck", BankItems_GBFrame, "UICheckButtonTemplate")
+	BankItems_ShowOppositeFaction_GBCheck:SetPoint("BOTTOMLEFT", 24, 45)
+	BankItems_ShowOppositeFaction_GBCheck:SetWidth(16)
+	BankItems_ShowOppositeFaction_GBCheck:SetHeight(16)
+	BankItems_ShowOppositeFaction_GBCheck:SetHitRectInsets(0, -100, 0, 0)
+	BankItems_ShowOppositeFaction_GBCheck:SetChecked(BankItems_Save.ShowOppositeFaction)
+	BankItems_ShowOppositeFaction_GBCheckText:SetText(L["Show Opposite Faction"])
+	BankItems_ShowOppositeFaction_GBCheck:SetScript("OnClick", function(self)
+		BankItems_Save.ShowOppositeFaction = self:GetChecked()
+		if BankItems_Save.ShowOppositeFaction then
 			PlaySound("igMainMenuOptionCheckBoxOff")
 		else
 			PlaySound("igMainMenuOptionCheckBoxOn")
@@ -1557,7 +1624,9 @@ function BankItems_CreateFrames()
 		BankItems_UpdateMoney()
 		BankItems_GuildDropdownGenerateKeys()
 		CloseDropDownMenus()
-		BankItems_ShowAllRealms_Check:SetChecked(allRealms)
+		BankItems_ShowOppositeFaction_Check:SetChecked(BankItems_Save.ShowOppositeFaction)
+		BankItems_Generate_ItemCache()
+		BankItems_Generate_GuildItemCache()
 	end)
 
 	-- Create the Export Button
@@ -1569,10 +1638,8 @@ function BankItems_CreateFrames()
 	BankItems_GBExportButton:SetPushedTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Down")
 	BankItems_GBExportButton:SetDisabledTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Disabled")
 	BankItems_GBExportButton:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight")
-	BankItems_GBExportButton:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(L["Export BankItems..."], nil, nil, nil, nil, 1)
-	end)
+	BankItems_GBExportButton.tooltiptext = L["Export BankItems..."]
+	BankItems_GBExportButton:SetScript("OnEnter", BankItems_Generic_OnEnter)
 	BankItems_GBExportButton:SetScript("OnLeave", BankItems_Button_OnLeave)
 	BankItems_GBExportButton:SetScript("OnClick", function(self)
 		BankItems_GenerateGuildExportText()
@@ -1678,17 +1745,24 @@ function BankItems_CreateFrames()
 	end
 
 	-- The Show All Realms checkbox
-	BankItems_ShowAllRealms_Check:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(L["Check to show all saved characters, regardless of realm or faction."], nil, nil, nil, nil, 1)
-	end)
+	BankItems_ShowAllRealms_Check.tooltiptext = L["Check to show all saved characters, regardless of realm or faction."]
+	BankItems_ShowAllRealms_Check:SetScript("OnEnter", BankItems_Generic_OnEnter)
 	BankItems_ShowAllRealms_Check:SetScript("OnLeave", BankItems_Button_OnLeave)
+	BankItems_ShowAllRealms_GBCheck.tooltiptext = L["Check to show all saved characters, regardless of realm or faction."]
+	BankItems_ShowAllRealms_GBCheck:SetScript("OnEnter", BankItems_Generic_OnEnter)
+	BankItems_ShowAllRealms_GBCheck:SetScript("OnLeave", BankItems_Button_OnLeave)
+
+	-- The Show Opposite Faction checkbox
+	BankItems_ShowOppositeFaction_Check.tooltiptext = L["Check to show characters from the opposite faction (includes BankItems tooltips)."]
+	BankItems_ShowOppositeFaction_Check:SetScript("OnEnter", BankItems_Generic_OnEnter)
+	BankItems_ShowOppositeFaction_Check:SetScript("OnLeave", BankItems_Button_OnLeave)
+	BankItems_ShowOppositeFaction_GBCheck.tooltiptext = L["Check to show characters from the opposite faction (includes BankItems tooltips)."]
+	BankItems_ShowOppositeFaction_GBCheck:SetScript("OnEnter", BankItems_Generic_OnEnter)
+	BankItems_ShowOppositeFaction_GBCheck:SetScript("OnLeave", BankItems_Button_OnLeave)
 
 	-- The Export Button
-	BankItems_ExportButton:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(L["Export BankItems..."], nil, nil, nil, nil, 1)
-	end)
+	BankItems_ExportButton.tooltiptext = L["Export BankItems..."]
+	BankItems_ExportButton:SetScript("OnEnter", BankItems_Generic_OnEnter)
 	BankItems_ExportButton:SetScript("OnLeave", BankItems_Button_OnLeave)
 	BankItems_ExportButton:SetScript("OnClick", function(self)
 		BankItems_GenerateExportText()
@@ -1696,10 +1770,8 @@ function BankItems_CreateFrames()
 	end)
 
 	-- The Search Button
-	BankItems_SearchButton:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetText(L["Search BankItems..."], nil, nil, nil, nil, 1)
-	end)
+	BankItems_SearchButton.tooltiptext = L["Search BankItems..."]
+	BankItems_SearchButton:SetScript("OnEnter", BankItems_Generic_OnEnter)
 	BankItems_SearchButton:SetScript("OnLeave", BankItems_Button_OnLeave)
 	BankItems_SearchButton:SetScript("OnClick", BankItems_DisplaySearch)
 
@@ -2141,7 +2213,7 @@ function BankItems_Initialize2()
 				local realm = "|"..strtrim(GetCVar("realmName"))
 				local t = newTable()
 				for key, value in pairs(BankItems_Save) do
-					if type(value) == "table" and strfind(key, realm, 1, true) and value.faction == selfPlayer.faction and value.money then
+					if type(value) == "table" and strfind(key, realm, 1, true) and (BankItems_Save.ShowOppositeFaction or value.faction == selfPlayer.faction) and value.money then
 						tinsert(t, key)
 						total = total + value.money
 					end
@@ -2536,7 +2608,7 @@ function BankItems_UpdateMoney()
 	for key, value in pairs(BankItems_Save) do
 		if type(value) == "table" and key ~= "Behavior" and key ~= "Behavior2" then
 			local _, realm = strsplit("|", key)
-			if allRealms or (realm == selfPlayerRealm and value.faction == selfPlayer.faction) then
+			if allRealms or (realm == selfPlayerRealm and (BankItems_Save.ShowOppositeFaction or value.faction == selfPlayer.faction)) then
 				total = total + (value.money or 0)
 			end
 		end
@@ -2831,7 +2903,7 @@ function BankItems_UserDropdownGenerateKeys()
 	for key, value in pairs(BankItems_Save) do
 		if type(value) == "table" and key ~= "Behavior" and key ~= "Behavior2" then
 			local _, realm = strsplit("|", key)
-			if allRealms or (realm == selfPlayerRealm and value.faction == selfPlayer.faction) then
+			if allRealms or (realm == selfPlayerRealm and (BankItems_Save.ShowOppositeFaction or value.faction == selfPlayer.faction)) then
 				tinsert(sortedKeys, key)
 			end
 		end
@@ -3361,7 +3433,7 @@ function BankItems_Generate_ItemCache()
 	local data = newTable()
 	for key, bankPlayer in pairs(BankItems_Save) do
 		local _, realm = strsplit("|", key)
-		if type(bankPlayer) == "table" and selfPlayer ~= bankPlayer and realm == selfPlayerRealm and key ~= "Behavior" and key ~= "Behavior2" then
+		if type(bankPlayer) == "table" and selfPlayer ~= bankPlayer and realm == selfPlayerRealm and (BankItems_Save.ShowOppositeFaction or bankPlayer.faction == selfPlayer.faction) and key ~= "Behavior" and key ~= "Behavior2" then
 			for num = 1, 28 do
 				if bankPlayer[num] then
 					temp = strmatch(bankPlayer[num].link, "%[(.*)%]")
@@ -3468,7 +3540,7 @@ function BankItems_Generate_GuildItemCache()
 
 	for key, bankPlayer in pairs(BankItems_SaveGuild) do
 		local _, realm = strsplit("|", key)
-		if realm == selfPlayerRealm and bankPlayer.track then
+		if realm == selfPlayerRealm and bankPlayer.track and (BankItems_Save.ShowOppositeFaction or bankPlayer.faction == selfPlayer.faction) then
 			for tab = 1, 6 do
 				if bankPlayer[tab] and bankPlayer[tab].seen then
 					-- Tab exists and seen before
@@ -3834,7 +3906,7 @@ function BankItems_GuildDropdownGenerateKeys()
 	for key, value in pairs(BankItems_SaveGuild) do
 		if type(value) == "table" then
 			local _, realm = strsplit("|", key)
-			if allRealms or (realm == selfPlayerRealm and value.faction == selfPlayer.faction) then
+			if allRealms or (realm == selfPlayerRealm and (BankItems_Save.ShowOppositeFaction or value.faction == selfPlayer.faction)) then
 				tinsert(sortedGuildKeys, key)
 			end
 		end
@@ -4460,7 +4532,9 @@ function BankItems_Options_Init(self, event)
 	if BankItems_Save.TTSoulbound == nil then
 		BankItems_Save.TTSoulbound = true
 	end
-
+	if BankItems_Save.ShowOppositeFaction == nil then
+		BankItems_Save.ShowOppositeFaction = false
+	end
 
 	-- Apply saved settings
 	if BankItems_Save.LockWindow then
@@ -4524,9 +4598,14 @@ end
 
 function BankItems_GuildTTDropdown_Initialize()
 	for _, key in ipairs(sortedGuildKeys) do
-		info.text = gsub(key, "(.*)|", "<%1>"..L[" of "])
+		local f = BankItems_SaveGuild[key].faction
+		if f == "Alliance" then f = FACTION_ALLIANCE
+		elseif f == "Horde" then f = FACTION_HORDE
+		else f = UNKNOWN
+		end
+		info.text = gsub(key, "(.*)|", "<%1>"..L[" of "]).." ("..f..")"
 		info.arg1 = key
-		info.arg2 = info.text
+		info.arg2 = gsub(key, "(.*)|", "<%1>"..L[" of "])
 		info.func = BankItems_GuildTTDropdown_OnClick
 		info.checked = BankItems_SaveGuild[key].track
 		info.keepShownOnClick = 1
