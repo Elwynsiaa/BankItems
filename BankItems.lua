@@ -290,6 +290,7 @@ Xinhuan's Note:
 
 -- ?? August 2009, by Xinhuan @ Blackrock US Alliance: Version 30200
 -- NEW: Added a checkbox to toggle displaying data from the opposite faction (affects both dropdowns and tooltips).
+-- UPDATED: Items on the Auction House are now shown in the tooltip information. Note that this information can be inaccurate if these items are sold or expired.
 
 
 BankItems_Save           = {}     -- table, SavedVariable, can't be local
@@ -877,9 +878,11 @@ function BankItems_Frame_OnEvent(self, event, ...)
 
 	elseif event == "KNOWN_CURRENCY_TYPES_UPDATE" or event == "CURRENCY_DISPLAY_UPDATE" then
 		BankItems_SaveCurrency()
+		BankItems_Generate_SelfItemCache()
 
 	elseif event == "AUCTION_OWNED_LIST_UPDATE" or event == "AUCTION_HOUSE_SHOW" then
 		BankItems_SaveAuctions()
+		BankItems_Generate_SelfItemCache()
 
 	elseif event == "PLAYER_GUILD_UPDATE" then
 		BankItems_SaveGuildFaction()
@@ -3447,8 +3450,7 @@ function BankItems_Generate_ItemCache()
 			end
 			for _, bagNum in ipairs(BAGNUMBERS) do
 				local theBag = bankPlayer[format("Bag%d", bagNum)]
-				if bagNum ~= 103 and theBag then
-				--if theBag then
+				if theBag then
 					local realSize = theBag.size
 					if bagNum == 101 or bagNum == 103 then
 						realSize = #theBag
@@ -3466,6 +3468,8 @@ function BankItems_Generate_ItemCache()
 									data[temp][key].equipped = (data[temp][key].equipped or 0) + (theBag[bagItem].count or 1)
 								elseif bagNum == 101 then
 									data[temp][key].mail = (data[temp][key].mail or 0) + (theBag[bagItem].count or 1)
+								elseif bagNum == 103 then
+									data[temp][key].auction = (data[temp][key].auction or 0) + (theBag[bagItem].count or 1)
 								else
 									data[temp][key].bank = (data[temp][key].bank or 0) + (theBag[bagItem].count or 1)
 								end
@@ -3500,8 +3504,7 @@ function BankItems_Generate_SelfItemCache()
 	end
 	for _, bagNum in ipairs(BAGNUMBERS) do
 		local theBag = bankPlayer[format("Bag%d", bagNum)]
-		if bagNum ~= 103 and theBag then
-		--if theBag then
+		if theBag then
 			local realSize = theBag.size
 			if bagNum == 101 or bagNum == 103 then
 				realSize = #theBag
@@ -3518,6 +3521,8 @@ function BankItems_Generate_SelfItemCache()
 							data[temp].equipped = (data[temp].equipped or 0) + (theBag[bagItem].count or 1)
 						elseif bagNum == 101 then
 							data[temp].mail = (data[temp].mail or 0) + (theBag[bagItem].count or 1)
+						elseif bagNum == 103 then
+							data[temp].auction = (data[temp].auction or 0) + (theBag[bagItem].count or 1)
 						else
 							data[temp].bank = (data[temp].bank or 0) + (theBag[bagItem].count or 1)
 						end
@@ -3600,23 +3605,30 @@ function BankItems_AddTooltipData(self, ...)
 			totalCount = totalCount + counttable.count
 			local a, b, c, d = L["Bank"], counttable.bank, L["Bags"], counttable.inv
 			local e, f, g, h = L["Equipped"], counttable.equipped, MAIL_LABEL, counttable.mail
-			local flag = 4
+			local i, j = AUCTIONS, counttable.auction
+			local flag = 5
+			if not j then
+				flag = flag - 1
+			end
 			if not h then
 				flag = flag - 1
+				g, h = i, j
 			end
 			if not f then
 				flag = flag - 1
-				e, f = g, h
+				e, f, g, h = g, h, i, j
 			end
 			if not d then
 				flag = flag - 1
-				c, d, e, f = e, f, g, h
+				c, d, e, f, g, h = e, f, g, h, i, j
 			end
 			if not b then
 				flag = flag - 1
-				a, b, c, d, e, f = c, d, e, f, g, h
+				a, b, c, d, e, f, g, h = c, d, e, f, g, h, i, j
 			end
-			if flag == 4 then
+			if flag == 5 then
+				text = format("%s %s %d [%s %d, %s %d, %s %d, %s %d, %s %d]", strsplit("|", selfPlayerName), L["has"], counttable.count, a, b, c, d, e, f, g, h, i, j)
+			elseif flag == 4 then
 				text = format("%s %s %d [%s %d, %s %d, %s %d, %s %d]", strsplit("|", selfPlayerName), L["has"], counttable.count, a, b, c, d, e, f, g, h)
 			elseif flag == 3 then
 				text = format("%s %s %d [%s %d, %s %d, %s %d]", strsplit("|", selfPlayerName), L["has"], counttable.count, a, b, c, d, e, f)
@@ -3634,23 +3646,30 @@ function BankItems_AddTooltipData(self, ...)
 				totalCount = totalCount + counttable.count
 				local a, b, c, d = L["Bank"], counttable.bank, L["Bags"], counttable.inv
 				local e, f, g, h = L["Equipped"], counttable.equipped, MAIL_LABEL, counttable.mail
-				local flag = 4
+				local i, j = AUCTIONS, counttable.auction
+				local flag = 5
+				if not j then
+					flag = flag - 1
+				end
 				if not h then
 					flag = flag - 1
+					g, h = i, j
 				end
 				if not f then
 					flag = flag - 1
-					e, f = g, h
+					e, f, g, h = g, h, i, j
 				end
 				if not d then
 					flag = flag - 1
-					c, d, e, f = e, f, g, h
+					c, d, e, f, g, h = e, f, g, h, i, j
 				end
 				if not b then
 					flag = flag - 1
-					a, b, c, d, e, f = c, d, e, f, g, h
+					a, b, c, d, e, f, g, h = c, d, e, f, g, h, i, j
 				end
-				if flag == 4 then
+				if flag == 5 then
+					text = format("%s %s %d [%s %d, %s %d, %s %d, %s %d, %s %d]", strsplit("|", who), L["has"], counttable.count, a, b, c, d, e, f, g, h, i, j)
+				elseif flag == 4 then
 					text = format("%s %s %d [%s %d, %s %d, %s %d, %s %d]", strsplit("|", who), L["has"], counttable.count, a, b, c, d, e, f, g, h)
 				elseif flag == 3 then
 					text = format("%s %s %d [%s %d, %s %d, %s %d]", strsplit("|", who), L["has"], counttable.count, a, b, c, d, e, f)
@@ -4132,6 +4151,7 @@ function BankItems_GBSlashHandler(msg)
 			BankItems_GuildDropdownGenerateKeys()
 			BankItems_GuildDropdown.selectedValue = nil
 			BankItems_GBFrame_OnShow()
+			BankItems_Generate_GuildItemCache()
 		end
 		return
 	elseif msg == "" then
