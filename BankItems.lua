@@ -1,6 +1,6 @@
 ﻿--[[*****************************************************************
-	BankItems v30100
-	9th June 2009
+	BankItems v30200
+	16th August 2009
 
 	Author: Xinhuan @ US Blackrock Alliance
 	*****************************************************************
@@ -288,7 +288,7 @@ Xinhuan's Note:
 -- NEW: BankItems will now only show/search characters and guilds from the same faction and realm. You will need to login at least once per character/guild for BankItems to save faction information otherwise these characters will no longer show up unless the "Show/Search All Realms" checkbox is checked.
 
 
--- ?? August 2009, by Xinhuan @ Blackrock US Alliance: Version 30200
+-- 16 August 2009, by Xinhuan @ Blackrock US Alliance: Version 30200
 -- NEW: Added a checkbox to toggle displaying data from the opposite faction (affects both dropdowns and tooltips).
 -- UPDATED: Items on the Auction House are now shown in the tooltip information. Note that this information can be inaccurate if these items are sold or expired.
 
