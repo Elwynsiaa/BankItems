@@ -295,6 +295,7 @@ Xinhuan's Note:
 
 -- 24 December 2009, by Xinhuan @ Blackrock US Alliance: Version 30300
 -- FIXED: Ammo will no longer count double when equipped.
+-- NEW: Add support for oGlow (github version - http://github.com/haste/oGlow, not the wowinterface one).
 
 
 
@@ -4859,3 +4860,98 @@ do
 	BankItems_ExportFrame_Scroll:SetScrollChild(BankItems_ExportFrame_ScrollText)
 end
 
+-- Add support for oGlow (github version - http://github.com/haste/oGlow, not the wowinterface one)
+if oGlow and oGlow.RegisterPipe then
+	do  -- bags
+		local hook
+
+		local update = function(bagID)
+			if(oGlow:IsPipeEnabled'bankitemsbags') then
+				theBag = bankPlayer[format("Bag%d", bagID)]
+				if theBag and theBag.size then
+					for bagItem = 1, theBag.size do
+						idx = theBag.size - (bagItem - 1)
+						if (bagID == 101) then  -- Adjust for page number
+							idx = idx + (mailPage - 1) * 18
+						elseif (bagID == 103) then  -- Adjust for page number
+							idx = idx + (AHPage - 1) * 18
+						end
+						if not theBag[idx] and bagID == 100 and idx == 20 then
+							-- Legacy location where ammo was saved at
+							idx = 0
+						end
+						if theBag[idx] then
+							oGlow:CallFilters('bags', BagContainerAr[bagID][bagItem], theBag[idx].link)
+						else
+							oGlow:CallFilters('bags', BagContainerAr[bagID][bagItem], nil)
+						end
+					end
+				end
+			end
+		end
+
+		local enable = function(self)
+			if(not hook) then
+				hooksecurefunc("BankItems_PopulateBag", update)
+				hook = true
+			end
+		end
+
+		oGlow:RegisterPipe('bankitemsbags', enable, nil, update, "BankItems Bag Frames", nil)
+		oGlow:EnablePipe('bankitemsbags')
+	end
+	do  -- bank
+		local hook
+
+		local update = function()
+			if(oGlow:IsPipeEnabled'bankitemsbank') then
+				for i = 1, 28 do
+					if bankPlayer[i] then
+						oGlow:CallFilters('bank', ItemButtonAr[i], bankPlayer[i].link)
+					else
+						oGlow:CallFilters('bank', ItemButtonAr[i], nil)
+					end
+				end
+			end
+		end
+
+		local enable = function(self)
+			if(not hook) then
+				hooksecurefunc("BankItems_PopulateFrame", update)
+				hook = true
+			end
+		end
+
+		oGlow:RegisterPipe('bankitemsbank', enable, nil, update, "BankItems Bank Frame", nil)
+		oGlow:EnablePipe('bankitemsbank')
+	end
+	do  -- guild bank
+		local hook
+
+		local update = function(guildName, tab)
+			if(oGlow:IsPipeEnabled'bankitemsgbank') then
+				local selfGuild = BankItems_SaveGuild[guildName]
+				tab = tab or 1
+				if selfGuild[tab] and selfGuild[tab].seen then
+					for i = 1, 98 do
+						if selfGuild[tab][i] then
+							oGlow:CallFilters('gbank', GBButtonAr[i], selfGuild[tab][i].link)
+						else
+							oGlow:CallFilters('gbank', GBButtonAr[i], nil)
+						end
+					end
+				end
+			end
+		end
+
+		local enable = function(self)
+			if(not hook) then
+				hooksecurefunc("BankItems_PopulateGuildBank", update)
+				hook = true
+			end
+		end
+
+		oGlow:RegisterPipe('bankitemsgbank', enable, nil, update, "BankItems Guild Bank Frame", nil)
+		oGlow:EnablePipe('bankitemsgbank')
+	end
+end

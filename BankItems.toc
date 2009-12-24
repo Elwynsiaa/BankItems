@@ -17,7 +17,7 @@
 ## X-Email: xinhuan AT gmail DOT com
 ## X-Donate: xinhuan AT gmail DOT com
 ## SavedVariables: BankItems_Save, BankItems_SaveGuild
-## OptionalDeps:
+## OptionalDeps: oGlow
 
 localization-enUS.lua
 localization-koKR.lua
