@@ -1,6 +1,6 @@
 ﻿--[[*****************************************************************
-	BankItems v30200
-	16th August 2009
+	BankItems v30300
+	24th December 2009
 
 	Author: Xinhuan @ US Blackrock Alliance
 	*****************************************************************
@@ -291,6 +291,11 @@ Xinhuan's Note:
 -- 16 August 2009, by Xinhuan @ Blackrock US Alliance: Version 30200
 -- NEW: Added a checkbox to toggle displaying data from the opposite faction (affects both dropdowns and tooltips).
 -- UPDATED: Items on the Auction House are now shown in the tooltip information. Note that this information can be inaccurate if these items are sold or expired.
+
+
+-- 24 December 2009, by Xinhuan @ Blackrock US Alliance: Version 30300
+-- FIXED: Ammo will no longer count double when equipped.
+
 
 
 BankItems_Save           = {}     -- table, SavedVariable, can't be local
@@ -2429,6 +2434,17 @@ function BankItems_SaveInvItems(bagID)
 		end
 	end
 
+	-- Save ammo every time, because ammo count isn't reflected in UNIT_INVENTORY_CHANGED when buying/moving/selling them
+	local itemLink = GetInventoryItemLink("player", 0)
+	if itemLink then
+		selfPlayer.Bag100 = selfPlayer.Bag100 or newTable()
+		local theBag = selfPlayer.Bag100
+		theBag[20] = theBag[20] or newTable()
+		theBag[20].link = itemLink
+		local count = GetInventoryItemCount("player", 0)
+		theBag[20].count = count and count > 1 and count or nil
+	end
+
 	if not bagID or bagID == "inv" then
 		-- Save equipped items as bag 100
 		selfPlayer.Bag100 = selfPlayer.Bag100 or newTable()
@@ -2436,7 +2452,7 @@ function BankItems_SaveInvItems(bagID)
 		theBag.link = nil
 		theBag.icon = "Interface\\Icons\\INV_Shirt_White_01"
 		theBag.size = 20
-		for invNum = 0, 19 do
+		for invNum = 1, 19 do
 			local itemLink = GetInventoryItemLink("player", invNum)
 			if itemLink then
 				theBag[invNum] = theBag[invNum] or newTable()
@@ -2447,8 +2463,7 @@ function BankItems_SaveInvItems(bagID)
 				theBag[invNum] = delTable(theBag[invNum])
 			end
 		end
-		theBag[20] = theBag[0]
-		theBag[0] = nil
+		theBag[0] = nil  -- legacy storage location
 
 		if bankPlayer == selfPlayer and BagContainerAr[100] and BagContainerAr[100]:IsVisible() then
 			BankItems_PopulateBag(100)
@@ -3031,6 +3046,9 @@ function BankItems_GenerateExportText()
 				if bagNum == 101 then
 					realSize = #theBag
 				end
+				if bagNum == 100 then
+					realSize = realSize - 1  -- exclude ammo
+				end
 				for bagItem = 1, realSize do
 					if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
 						if BankItems_Save.ExportPrefix then
@@ -3121,6 +3139,9 @@ function BankItems_Search(searchText)
 										data[temp][key].inv = (data[temp][key].inv or 0) + (theBag[bagItem].count or 1)
 									elseif bagNum == 100 then
 										data[temp][key].equipped = (data[temp][key].equipped or 0) + (theBag[bagItem].count or 1)
+										if bagItem == 20 then  -- Don't double count equipped ammo
+											data[temp][key].count = data[temp][key].count - data[temp][key].equipped
+										end
 									elseif bagNum == 101 then
 										data[temp][key].mail = (data[temp][key].mail or 0) + (theBag[bagItem].count or 1)
 									else
@@ -3245,6 +3266,9 @@ function BankItems_Search(searchText)
 						local realSize = theBag.size
 						if bagNum == 101 then
 							realSize = #theBag
+						end
+						if bagNum == 100 then
+							realSize = realSize - 1  -- exclude ammo
 						end
 						for bagItem = 1, realSize do
 							if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
@@ -3466,6 +3490,9 @@ function BankItems_Generate_ItemCache()
 									data[temp][key].inv = (data[temp][key].inv or 0) + (theBag[bagItem].count or 1)
 								elseif bagNum == 100 then
 									data[temp][key].equipped = (data[temp][key].equipped or 0) + (theBag[bagItem].count or 1)
+									if bagItem == 20 then  -- Don't double count equipped ammo
+										data[temp][key].count = data[temp][key].count - data[temp][key].equipped
+									end
 								elseif bagNum == 101 then
 									data[temp][key].mail = (data[temp][key].mail or 0) + (theBag[bagItem].count or 1)
 								elseif bagNum == 103 then
@@ -3487,7 +3514,7 @@ function BankItems_Generate_ItemCache()
 end
 
 function BankItems_Generate_SelfItemCache()
-	-- This function generates an item cache that only the player's items
+	-- This function generates an item cache with only the player's items
 	if not BankItems_Save.TooltipInfo then return end
 	local temp
 	local data = newTable()
@@ -3519,6 +3546,9 @@ function BankItems_Generate_SelfItemCache()
 							data[temp].inv = (data[temp].inv or 0) + (theBag[bagItem].count or 1)
 						elseif bagNum == 100 then
 							data[temp].equipped = (data[temp].equipped or 0) + (theBag[bagItem].count or 1)
+							if bagItem == 20 then  -- Don't double count equipped ammo
+								data[temp].count = data[temp].count - data[temp].equipped
+							end
 						elseif bagNum == 101 then
 							data[temp].mail = (data[temp].mail or 0) + (theBag[bagItem].count or 1)
 						elseif bagNum == 103 then
