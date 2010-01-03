@@ -2436,11 +2436,12 @@ function BankItems_SaveInvItems(bagID)
 	end
 
 	-- Save ammo every time, because ammo count isn't reflected in UNIT_INVENTORY_CHANGED when buying/moving/selling them
+	-- Save equipped items as bag 100
+	selfPlayer.Bag100 = selfPlayer.Bag100 or newTable()
 	do
 		local itemLink = GetInventoryItemLink("player", 0)
 		local count = GetInventoryItemCount("player", 0)
 		if itemLink and count > 0 then
-			selfPlayer.Bag100 = selfPlayer.Bag100 or newTable()
 			local theBag = selfPlayer.Bag100
 			theBag[20] = theBag[20] or newTable()
 			theBag[20].link = itemLink
@@ -2451,8 +2452,6 @@ function BankItems_SaveInvItems(bagID)
 	end
 
 	if not bagID or bagID == "inv" then
-		-- Save equipped items as bag 100
-		selfPlayer.Bag100 = selfPlayer.Bag100 or newTable()
 		local theBag = selfPlayer.Bag100
 		theBag.link = nil
 		theBag.icon = "Interface\\Icons\\INV_Shirt_White_01"
