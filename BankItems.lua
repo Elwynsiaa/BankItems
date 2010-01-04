@@ -1,6 +1,6 @@
 ﻿--[[*****************************************************************
-	BankItems v30300
-	24th December 2009
+	BankItems v30301
+	??th January 2010
 
 	Author: Xinhuan @ US Blackrock Alliance
 	*****************************************************************
@@ -297,6 +297,10 @@ Xinhuan's Note:
 -- FIXED: Ammo will no longer count double when equipped.
 -- NEW: Add support for oGlow (github version - http://github.com/haste/oGlow, not the wowinterface one).
 
+
+-- ?? January 2010,  by Xinhuan @ Blackrock US Alliance: Version 30301
+-- FIXED: Fix bug where ammo is not registering as unequipped when you unequip ammo.
+-- UPDATED: Items with the same name but with different itemIDs (such as heroic and non-heroic versions of the same item) are now treated as different items in the tooltips.
 
 
 BankItems_Save           = {}     -- table, SavedVariable, can't be local
@@ -3467,7 +3471,8 @@ function BankItems_Generate_ItemCache()
 		if type(bankPlayer) == "table" and selfPlayer ~= bankPlayer and realm == selfPlayerRealm and (BankItems_Save.ShowOppositeFaction or bankPlayer.faction == selfPlayer.faction) and key ~= "Behavior" and key ~= "Behavior2" then
 			for num = 1, 28 do
 				if bankPlayer[num] then
-					temp = strmatch(bankPlayer[num].link, "%[(.*)%]")
+					--temp = strmatch(bankPlayer[num].link, "%[(.*)%]")
+					temp = tonumber(strmatch(bankPlayer[num].link, "item:(%d+):"))
 					if temp then
 						data[temp] = data[temp] or newTable()
 						data[temp][key] = data[temp][key] or newTable()
@@ -3485,7 +3490,8 @@ function BankItems_Generate_ItemCache()
 					end
 					for bagItem = 1, realSize do
 						if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
-							temp = strmatch(theBag[bagItem].link, "%[(.*)%]")
+							--temp = strmatch(theBag[bagItem].link, "%[(.*)%]")
+							temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+):"))
 							if temp then
 								data[temp] = data[temp] or newTable()
 								data[temp][key] = data[temp][key] or newTable()
@@ -3525,7 +3531,8 @@ function BankItems_Generate_SelfItemCache()
 	local bankPlayer = selfPlayer
 	for num = 1, 28 do
 		if bankPlayer[num] then
-			temp = strmatch(bankPlayer[num].link, "%[(.*)%]")
+			--temp = strmatch(bankPlayer[num].link, "%[(.*)%]")
+			temp = tonumber(strmatch(bankPlayer[num].link, "item:(%d+):"))
 			if temp then
 				data[temp] = data[temp] or newTable()
 				data[temp].count = (data[temp].count or 0) + (bankPlayer[num].count or 1)
@@ -3542,7 +3549,8 @@ function BankItems_Generate_SelfItemCache()
 			end
 			for bagItem = 1, realSize do
 				if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
-					temp = strmatch(theBag[bagItem].link, "%[(.*)%]")
+					--temp = strmatch(theBag[bagItem].link, "%[(.*)%]")
+					temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+):"))
 					if temp then
 						data[temp] = data[temp] or newTable()
 						data[temp].count = (data[temp].count or 0) + (theBag[bagItem].count or 1)
@@ -3586,7 +3594,8 @@ function BankItems_Generate_GuildItemCache()
 					local theBag = bankPlayer[tab]
 					for bagItem = 1, 98 do
 						if theBag[bagItem] then
-							temp = strmatch(theBag[bagItem].link, "%[(.*)%]")
+							--temp = strmatch(theBag[bagItem].link, "%[(.*)%]")
+							temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+):"))
 							if temp then
 								data[temp] = data[temp] or newTable()
 								data[temp][key] = data[temp][key] or newTable()
@@ -3614,7 +3623,8 @@ local ignoreTooltipsTypes = {
 function BankItems_AddTooltipData(self, ...)
 	if not BankItems_Save.TooltipInfo or self.BankItemsDone then return end
 
-	local item = self:GetItem()
+	local _, item = self:GetItem()
+	item = item and tonumber(item:match("item:(%d+):"))
 	if not item then return end
 
 	if not BankItems_TooltipCache[item] then
