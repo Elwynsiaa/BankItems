@@ -330,6 +330,10 @@ local BankItems_SelfCache    = {} -- table, contains a cache of only the player'
 local BankItems_GuildCache   = {} -- table, contains a cache of selected guild's items
 local BankItems_TooltipCache = {} -- table, contains a cache of tooltip lines that have been added
 
+-- Cataclysm and backwards compatibility
+local TOC = select(4, GetBuildInfo())
+local MAX_GUILDBANK_TABS = MAX_GUILDBANK_TABS or 6
+
 -- Localization stuff, add a few more entries for convenience
 local L = BANKITEMS_LOCALIZATION  -- Localization table
 L[" of "] = " "..L["of"].." "
@@ -901,12 +905,14 @@ function BankItems_Frame_OnEvent(self, event, ...)
 		BankItems_UpgradeDataToTBC()
 		BankItems_UpgradeDataTo24001()
 		BankItems_UpgradeDataToWrath()
+		BankItems_UpgradeDataToCata()
 		BankItems_Initialize()
 		BankItems_Generate_ItemCache()
 		self:UnregisterEvent(event)
 		BankItems_UpgradeDataToTBC = nil
 		BankItems_UpgradeDataTo24001 = nil
 		BankItems_UpgradeDataToWrath = nil
+		BankItems_UpgradeDataToCata = nil
 		BankItems_Initialize = nil
 
 	elseif event == "VARIABLES_LOADED" then
@@ -979,7 +985,7 @@ function BankItems_GBFrame_OnShow()
 		for i = 1, 98 do
 			GBButtonAr[i]:Hide()
 		end
-		for i = 1, 6 do
+		for i = 1, MAX_GUILDBANK_TABS do
 			GBTabFrameAr[i]:Hide()
 		end
 		BankItems_GBFrame_MoneyFrame:Hide()
@@ -1547,8 +1553,8 @@ function BankItems_CreateFrames()
 		showSmallerCoins = "Backpack"
 	}
 
-	-- Create the 6 tabs
-	for i = 1, 6 do
+	-- Create the tabs
+	for i = 1, MAX_GUILDBANK_TABS do
 		GBTabFrameAr[i] = CreateFrame("Frame", nil, BankItems_GBFrame)
 		GBTabFrameAr[i]:SetWidth(42)
 		GBTabFrameAr[i]:SetHeight(50)
@@ -1829,7 +1835,7 @@ function BankItems_CreateFrames()
 	BankItems_GuildDropdownGenerateKeys()
 	BankItems_GuildDropdown.initialize = BankItems_GuildDropdown_Initialize
 
-	for i = 1, 6 do
+	for i = 1, MAX_GUILDBANK_TABS do
 		GBTabFrameAr[i].button:SetScript("OnLeave", BankItems_Button_OnLeave)
 		GBTabFrameAr[i].button:SetScript("OnEnter", BankItems_GuildTabButton_OnEnter)
 		GBTabFrameAr[i].button:SetScript("OnClick", BankItems_GuildTabButton_OnClick)
@@ -1986,7 +1992,7 @@ function BankItems_UpgradeDataTo24001()
 		end
 	end
 	for key, value in pairs(BankItems_SaveGuild) do
-		for i = 1, 6 do
+		for i = 1, MAX_GUILDBANK_TABS do
 			if value[i] then
 				for j = 1, 98 do
 					if value[i][j] then
@@ -2032,7 +2038,7 @@ function BankItems_UpgradeDataToWrath()
 		end
 	end
 	for key, value in pairs(BankItems_SaveGuild) do
-		for i = 1, 6 do
+		for i = 1, MAX_GUILDBANK_TABS do
 			if value[i] then
 				for j = 1, 98 do
 					if value[i][j] then
@@ -2045,6 +2051,54 @@ function BankItems_UpgradeDataToWrath()
 		end
 	end
 	BankItems_Save.Upgraded = 3
+end
+
+function BankItems_UpgradeDataToCata()
+	if TOC < 40000 then return end
+	if not BankItems_Save then return end
+	if BankItems_Save.Upgraded and BankItems_Save.Upgraded >= 4 then return end
+
+	local bagString
+	for key, value in pairs(BankItems_Save) do
+		if type(value) == "table" and key ~= "Behavior" and key ~= "Behavior2" then
+			for num = 1, 28 do
+				if value[num] then
+					if value[num].link then
+						value[num].link = gsub(value[num].link, "item:(.-):(.-):(.-):(.-):(.-):(.-):(.-):(.-):(.-)|h", "item:%1:%2:%3:%4:%5:%6:%7:%8:%9:0|h")
+					end
+				end
+			end
+			for _, bagNum in ipairs(BAGNUMBERS) do
+				bagString = format("Bag%d", bagNum)
+				if value[bagString] then
+					if value[bagString].link then
+						value[bagString].link = gsub(value[bagString].link, "item:(.-):(.-):(.-):(.-):(.-):(.-):(.-):(.-):(.-)|h", "item:%1:%2:%3:%4:%5:%6:%7:%8:%9:0|h")
+					end
+					for bagItem = 0, max(value[bagString].size, #value[bagString]) do
+						if value[bagString][bagItem] then
+							if type(value[bagString][bagItem].link) == "string" then
+								value[bagString][bagItem].link = gsub(value[bagString][bagItem].link, "item:(.-):(.-):(.-):(.-):(.-):(.-):(.-):(.-):(.-)|h", "item:%1:%2:%3:%4:%5:%6:%7:%8:%9:0|h")
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	for key, value in pairs(BankItems_SaveGuild) do
+		for i = 1, MAX_GUILDBANK_TABS do
+			if value[i] then
+				for j = 1, 98 do
+					if value[i][j] then
+						if value[i][j].link then
+							value[i][j].link = gsub(value[i][j].link, "item:(.-):(.-):(.-):(.-):(.-):(.-):(.-):(.-):(.-)|h", "item:%1:%2:%3:%4:%5:%6:%7:%8:%9:0|h")
+						end
+					end
+				end
+			end
+		end
+	end
+	BankItems_Save.Upgraded = 4
 end
 
 function BankItems_SlashHandler(msg)
@@ -2962,6 +3016,7 @@ function BankItems_UserDropdown_Initialize()
 		info.func = BankItems_UserDropdown_OnClick
 		info.checked = (bankPlayerName == info.arg1)
 		info.keepShownOnClick = nil
+		info.isNotRadio = 1
 		UIDropDownMenu_AddButton(info)
 	end
 end
@@ -3167,7 +3222,7 @@ function BankItems_Search(searchText)
 			for key, bankPlayer in pairs(BankItems_SaveGuild) do
 				local _, realm = strsplit("|", key)
 				if type(bankPlayer) == "table" and (BankItems_Save.SearchAllRealms or (realm == selfPlayerRealm and bankPlayer.faction == selfPlayer.faction)) then
-					for tab = 1, 6 do
+					for tab = 1, MAX_GUILDBANK_TABS do
 						if bankPlayer[tab] and bankPlayer[tab].seen then
 							-- Tab exists and seen before
 							local theBag = bankPlayer[tab]
@@ -3319,7 +3374,7 @@ function BankItems_Search(searchText)
 				local _, realm = strsplit("|", key)
 				if type(bankPlayer) == "table" and (BankItems_Save.SearchAllRealms or (realm == selfPlayerRealm and bankPlayer.faction == selfPlayer.faction)) then
 					count = 0
-					for tab = 1, 6 do
+					for tab = 1, MAX_GUILDBANK_TABS do
 						if bankPlayer[tab] and bankPlayer[tab].seen then
 							-- Tab exists and seen before
 							local theBag = bankPlayer[tab]
@@ -3588,7 +3643,7 @@ function BankItems_Generate_GuildItemCache()
 	for key, bankPlayer in pairs(BankItems_SaveGuild) do
 		local _, realm = strsplit("|", key)
 		if realm == selfPlayerRealm and bankPlayer.track and (BankItems_Save.ShowOppositeFaction or bankPlayer.faction == selfPlayer.faction) then
-			for tab = 1, 6 do
+			for tab = 1, MAX_GUILDBANK_TABS do
 				if bankPlayer[tab] and bankPlayer[tab].seen then
 					-- Tab exists and seen before
 					local theBag = bankPlayer[tab]
@@ -3894,7 +3949,7 @@ function BankItems_SaveGuildBankTabs()
 		local selfGuild = BankItems_SaveGuild[selfGuildName]
 		selfGuild.numTabs = numTabs
 
-		for i = 1, 6 do
+		for i = 1, MAX_GUILDBANK_TABS do
 			name, icon, isViewable, canDeposit, numWithdrawals, remainingWithdrawals = GetGuildBankTabInfo(i)
 			if not name or name == "" then
 				name = format(GUILDBANK_TAB_NUMBER, i)
@@ -3991,6 +4046,7 @@ function BankItems_GuildDropdown_Initialize()
 		info.func = BankItems_GuildDropdown_OnClick
 		info.checked = (BankItems_GuildDropdown.selectedValue == info.arg1)
 		info.keepShownOnClick = nil
+		info.isNotRadio = 1
 		UIDropDownMenu_AddButton(info)
 	end
 end
@@ -4047,7 +4103,7 @@ function BankItems_PopulateGuildBank(guildName, tab)
 		end
 		BankItems_GBFrame.titlebg:SetWidth(BankItems_GBFrame.title:GetWidth()+20)
 		BankItems_GBFrame.currentTab = tab
-		for i = 1, 6 do
+		for i = 1, MAX_GUILDBANK_TABS do
 			if i == tab then
 				GBTabFrameAr[i].button:SetChecked(1)
 			else
@@ -4072,7 +4128,7 @@ end
 
 function BankItems_PopulateGuildTabs(guildName)
 	local selfGuild = BankItems_SaveGuild[guildName]
-	for i = 1, 6 do
+	for i = 1, MAX_GUILDBANK_TABS do
 		if selfGuild[i] then
 			GBTabFrameAr[i].button.texture:SetTexture(selfGuild[i].icon)
 			GBTabFrameAr[i]:Show()
@@ -4122,7 +4178,7 @@ function BankItems_GenerateGuildExportText()
 		local data = newTable()
 		local itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture
 
-		for tab = 1, 6 do
+		for tab = 1, MAX_GUILDBANK_TABS do
 			if selfGuild[tab] and selfGuild[tab].seen then
 				-- Tab exists and seen before
 				local theBag = selfGuild[tab]
@@ -4158,7 +4214,7 @@ function BankItems_GenerateGuildExportText()
 		delTable(data)
 	else
 		-- Don't group similar items together in the report
-		for tab = 1, 6 do
+		for tab = 1, MAX_GUILDBANK_TABS do
 			if selfGuild[tab] and selfGuild[tab].seen then
 				-- Tab exists and seen before
 				local theBag = selfGuild[tab]
@@ -4652,6 +4708,7 @@ function BankItems_BehaviorDropDown_Initialize()
 		info.arg1		= i
 		info.arg2		= nil
 		info.keepShownOnClick	= 1
+		info.isNotRadio = 1
 		UIDropDownMenu_AddButton(info)
 	end
 end
@@ -4673,6 +4730,7 @@ function BankItems_GuildTTDropdown_Initialize()
 		info.func = BankItems_GuildTTDropdown_OnClick
 		info.checked = BankItems_SaveGuild[key].track
 		info.keepShownOnClick = 1
+		info.isNotRadio = 1
 		UIDropDownMenu_AddButton(info)
 	end
 end
