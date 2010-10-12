@@ -2600,8 +2600,12 @@ function BankItems_SaveCurrency()
 	selfPlayer.Bag102.icon = "Interface\\Icons\\Spell_Holy_ChampionsGrace"
 
 	for i = 1, GetCurrencyListSize() do
-		name, isHeader, isExpanded, isUnused, isWatched, count, extraCurrencyType, icon, itemID = GetCurrencyListInfo(i)
-		if name and name ~= "" and not isHeader and count > 0 then
+		if TOC < 40000 then
+			name, isHeader, isExpanded, isUnused, isWatched, count, extraCurrencyType, icon, itemID = GetCurrencyListInfo(i)
+		else
+			name, isHeader, isExpanded, isUnused, isWatched, count, icon = GetCurrencyListInfo(i)
+		end
+		if name and name ~= "" and not isHeader and count > 0 and itemID then
 			j = j + 1
 			selfPlayer.Bag102[j] = selfPlayer.Bag102[j] or newTable()
 			itemPointer = selfPlayer.Bag102[j]
