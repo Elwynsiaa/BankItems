@@ -1,6 +1,6 @@
 ﻿--[[*****************************************************************
-	BankItems v30301
-	??th January 2010
+	BankItems v40000
+	13th October 2010
 
 	Author: Xinhuan @ US Blackrock Alliance
 	*****************************************************************
@@ -298,9 +298,12 @@ Xinhuan's Note:
 -- NEW: Add support for oGlow (github version - http://github.com/haste/oGlow, not the wowinterface one).
 
 
--- ?? January 2010,  by Xinhuan @ Blackrock US Alliance: Version 30301
+-- 13 October 2010, by Xinhuan @ Blackrock US Alliance: Version 40000
+-- For use with Live Servers v4.0.1.????? or Cataclysm Beta Servers v4.0.3.13117.
 -- FIXED: Fix bug where ammo is not registering as unequipped when you unequip ammo.
 -- UPDATED: Items with the same name but with different itemIDs (such as heroic and non-heroic versions of the same item) are now treated as different items in the tooltips.
+-- UPDATED: Upgrade all saved data to Cataclysm itemlinks.
+
 
 
 BankItems_Save           = {}     -- table, SavedVariable, can't be local
