@@ -303,7 +303,7 @@ Xinhuan's Note:
 -- FIXED: Fix bug where ammo is not registering as unequipped when you unequip ammo.
 -- UPDATED: Items with the same name but with different itemIDs (such as heroic and non-heroic versions of the same item) are now treated as different items in the tooltips.
 -- UPDATED: Upgrade all saved data to Cataclysm itemlinks.
-
+-- NEW: Add "/bi open charname" and "/bi charname" command to open the bank of desired character on the same server.
 
 
 BankItems_Save           = {}     -- table, SavedVariable, can't be local
@@ -2160,6 +2160,30 @@ function BankItems_SlashHandler(msg)
 	elseif msg == "" then
 		allBags = BankItems_Save.Behavior
 	else
+		-- Open the bank of specified character
+		if strfind(msg, "open (.*)") then
+			local selfPlayerRealm = strtrim(GetCVar("realmName"))
+			local p1, p2 = strmatch(msg, "open (.)(.*)")
+			if not p1 or not p2 then return end  -- names are at least 2 chars long
+			local playerName = strupper(p1)..p2.."|"..selfPlayerRealm
+			if BankItems_Save[playerName] then
+				ShowUIPanel(BankItems_Frame)
+				BankItems_UserDropdown_OnClick(nil, playerName)
+			end
+			return
+		else
+			local selfPlayerRealm = strtrim(GetCVar("realmName"))
+			local p1, p2 = strmatch(msg, "(.)(.*)")
+			if p1 and p2 then  -- names are at least 2 chars long
+				local playerName = strupper(p1)..p2.."|"..selfPlayerRealm
+				if BankItems_Save[playerName] then
+					ShowUIPanel(BankItems_Frame)
+					BankItems_UserDropdown_OnClick(nil, playerName)
+					return
+				end
+			end
+		end
+
 		-- Invalid option, show help text
 		BankItems_Chat(BANKITEMS_VERSIONTEXT)
 		BankItems_Chat(L["Type /bi or /bankitems to open BankItems"])
@@ -2169,6 +2193,8 @@ function BankItems_SlashHandler(msg)
 		BankItems_Chat(L["-- /bi clearall : clear all players' info"])
 		BankItems_Chat(L["-- /bi showbutton : show the minimap button"])
 		BankItems_Chat(L["-- /bi hidebutton : hide the minimap button"])
+		BankItems_Chat(L["-- /bi open charname : open bank of charname on the same server"])
+		BankItems_Chat(L["-- /bi charname : open bank of charname on the same server"])
 		BankItems_Chat(L["-- /bi search itemname : search for items"])
 		BankItems_Chat(L["-- /bis itemname : search for items"])
 		BankItems_Chat(L["-- /bigb : open BankItems guild bank"])
