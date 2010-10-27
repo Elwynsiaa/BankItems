@@ -328,10 +328,10 @@ local BankItemsCFrames   = {      -- table, own bag position tracking
 	bags      = {},
 	bagsShown = 0,
 }
-local BankItems_Cache        = {} -- table, contains a cache of items of every character on the same realm except the player
-local BankItems_SelfCache    = {} -- table, contains a cache of only the player's items
-local BankItems_GuildCache   = {} -- table, contains a cache of selected guild's items
-local BankItems_TooltipCache = {} -- table, contains a cache of tooltip lines that have been added
+BankItems_Cache        = {} -- table, contains a cache of items of every character on the same realm except the player
+BankItems_SelfCache    = {} -- table, contains a cache of only the player's items
+BankItems_GuildCache   = {} -- table, contains a cache of selected guild's items
+BankItems_TooltipCache = {} -- table, contains a cache of tooltip lines that have been added
 
 -- Cataclysm and backwards compatibility
 local TOC = select(4, GetBuildInfo())
@@ -3549,6 +3549,13 @@ function ReturnInboxItem(index, ...)
 end
 --hooksecurefunc("ReturnInboxItem", BankItems_Hook_ReturnInboxItem)
 
+-- Public function called during cache generation.
+-- It can be used by other addons as hook point to catch item names 
+-- and corresponding item ids stored in Bank Item cache tables.
+-- To get item name you can use: itemName = strmatch(link,"|h%[([^%]]+)%]|h|r$")
+function BankItems_Cache_ItemName(itemId, link)
+end
+
 function BankItems_Generate_ItemCache()
 	-- This function generates an item cache that contains everything all players except the current player on the current realm
 	if not BankItems_Save.TooltipInfo then return end
@@ -3562,6 +3569,7 @@ function BankItems_Generate_ItemCache()
 					--temp = strmatch(bankPlayer[num].link, "%[(.*)%]")
 					temp = tonumber(strmatch(bankPlayer[num].link, "item:(%d+):"))
 					if temp then
+						BankItems_Cache_ItemName(temp, bankPlayer[num].link)
 						data[temp] = data[temp] or newTable()
 						data[temp][key] = data[temp][key] or newTable()
 						data[temp][key].count = (data[temp][key].count or 0) + (bankPlayer[num].count or 1)
@@ -3581,6 +3589,7 @@ function BankItems_Generate_ItemCache()
 							--temp = strmatch(theBag[bagItem].link, "%[(.*)%]")
 							temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+):"))
 							if temp then
+								BankItems_Cache_ItemName(temp, theBag[bagItem].link)
 								data[temp] = data[temp] or newTable()
 								data[temp][key] = data[temp][key] or newTable()
 								data[temp][key].count = (data[temp][key].count or 0) + (theBag[bagItem].count or 1)
@@ -3622,6 +3631,7 @@ function BankItems_Generate_SelfItemCache()
 			--temp = strmatch(bankPlayer[num].link, "%[(.*)%]")
 			temp = tonumber(strmatch(bankPlayer[num].link, "item:(%d+):"))
 			if temp then
+				BankItems_Cache_ItemName(temp, bankPlayer[num].link)
 				data[temp] = data[temp] or newTable()
 				data[temp].count = (data[temp].count or 0) + (bankPlayer[num].count or 1)
 				data[temp].bank = (data[temp].bank or 0) + (bankPlayer[num].count or 1)
@@ -3640,6 +3650,7 @@ function BankItems_Generate_SelfItemCache()
 					--temp = strmatch(theBag[bagItem].link, "%[(.*)%]")
 					temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+):"))
 					if temp then
+						BankItems_Cache_ItemName(temp, theBag[bagItem].link)
 						data[temp] = data[temp] or newTable()
 						data[temp].count = (data[temp].count or 0) + (theBag[bagItem].count or 1)
 						if bagNum >= 0 and bagNum <= 4 or bagNum == 102 or bagNum == -2 then
@@ -3685,6 +3696,7 @@ function BankItems_Generate_GuildItemCache()
 							--temp = strmatch(theBag[bagItem].link, "%[(.*)%]")
 							temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+):"))
 							if temp then
+								BankItems_Cache_ItemName(temp,theBag[bagItem].link)
 								data[temp] = data[temp] or newTable()
 								data[temp][key] = data[temp][key] or newTable()
 								data[temp][key].count = (data[temp][key].count or 0) + (theBag[bagItem].count or 1)
