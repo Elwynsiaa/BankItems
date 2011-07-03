@@ -3106,6 +3106,7 @@ function BankItems_GenerateExportText()
 							data[itemType] = data[itemType] or newTable()
 							data[itemType][itemName] = (data[itemType][itemName] or 0) + (theBag[bagItem].count or 1)
 						elseif strmatch(theBag[bagItem].link, "(currency:%d+)") then
+							itemName = BankItems_ParseLink(theBag[bagItem].link)
 							data[CURRENCY] = data[CURRENCY] or newTable()
 							data[CURRENCY][itemName] = (data[CURRENCY][itemName] or 0) + (theBag[bagItem].count or 1)
 						else
