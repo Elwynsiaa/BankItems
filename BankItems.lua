@@ -1,6 +1,6 @@
 ﻿--[[*****************************************************************
-	BankItems v40000
-	13th October 2010
+	BankItems v40200
+	3rd July 2011
 
 	Author: Xinhuan @ US Barthilas Alliance
 	*****************************************************************
@@ -304,6 +304,12 @@ Xinhuan's Note:
 -- UPDATED: Items with the same name but with different itemIDs (such as heroic and non-heroic versions of the same item) are now treated as different items in the tooltips.
 -- UPDATED: Upgrade all saved data to Cataclysm itemlinks.
 -- NEW: Add "/bi open charname" and "/bi charname" command to open the bank of desired character on the same server.
+
+
+-- 3 July 2011, by Xinhuan @ Barthilas US Alliance: Version 40200
+-- For use with Live Servers v4.2.0.14333.
+-- FIXED: Fix errors with the export/search result frame's scrolling edit box.
+-- UPDATED: Reimplement currency recording.
 
 
 BankItems_Save           = {}     -- table, SavedVariable, can't be local

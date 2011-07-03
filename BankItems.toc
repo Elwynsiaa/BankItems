@@ -1,5 +1,5 @@
-## Interface: 40000
-## Title: BankItems v40000
+## Interface: 40200
+## Title: BankItems v40200
 ## Title-zhCN: ???行 BankItems
 ## Title-zhTW: 離線銀行 BankItems
 ## Version: 40000
