@@ -5030,9 +5030,9 @@ do
 		BankItems_ExportFrame_ScrollText:SetAutoFocus(false)
 		BankItems_ExportFrame_ScrollText:SetMultiLine(true)
 		BankItems_ExportFrame_ScrollText:SetFontObject(ChatFontNormal)
-		BankItems_ExportFrame_ScrollText:SetScript("OnTextChanged", ScrollingEdit_OnTextChanged)
+		BankItems_ExportFrame_ScrollText:SetScript("OnTextChanged", function(self) ScrollingEdit_OnTextChanged(self, self:GetParent()) end)
 		BankItems_ExportFrame_ScrollText:SetScript("OnCursorChanged", ScrollingEdit_OnCursorChanged)
-		BankItems_ExportFrame_ScrollText:SetScript("OnUpdate", ScrollingEdit_OnUpdate)
+		BankItems_ExportFrame_ScrollText:SetScript("OnUpdate", function(self, elapsed) ScrollingEdit_OnUpdate(self, elapsed, self:GetParent()) end)
 		BankItems_ExportFrame_ScrollText:SetScript("OnEscapePressed", BankItems_ExportFrame_ScrollText.ClearFocus)
 		BankItems_ExportFrame_ScrollText:SetScript("OnTabPressed", function(self)
 			if BankItems_ExportFrame_SearchTextbox:IsVisible() then
