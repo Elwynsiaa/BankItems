@@ -710,6 +710,11 @@ function BankItems_BagItem_OnEnter(self)
 			SetMoneyFrameColor("GameTooltipMoneyFrame", HIGHLIGHT_FONT_COLOR.r, HIGHLIGHT_FONT_COLOR.g, HIGHLIGHT_FONT_COLOR.b)
 		else
 			GameTooltip:SetHyperlink(item.link)
+			GameTooltip.BankItemsIsCurrency = strmatch(item.link, "(currency:%d+)")
+			if GameTooltip.BankItemsIsCurrency then
+				BankItems_AddTooltipData(GameTooltip)
+				GameTooltip.BankItemsIsCurrency = nil
+			end
 			BankItems_AddEnhTooltip(item.link, BankItems_Quantity)
 			if item.expiry then
 				local t = SecondsToTime(item.expiry - time())
@@ -2618,7 +2623,7 @@ function BankItems_SaveMailbox()
 end
 
 function BankItems_SaveCurrency()
-	local name, isHeader, isExpanded, isUnused, isWatched, count, extraCurrencyType, icon, itemID
+	local name, isHeader, isExpanded, isUnused, isWatched, count, icon
 	local j = 0
 
 	-- Save currency items as bag 102
@@ -2626,17 +2631,14 @@ function BankItems_SaveCurrency()
 	selfPlayer.Bag102.icon = "Interface\\Icons\\Spell_Holy_ChampionsGrace"
 
 	for i = 1, GetCurrencyListSize() do
-		if TOC < 40000 then
-			name, isHeader, isExpanded, isUnused, isWatched, count, extraCurrencyType, icon, itemID = GetCurrencyListInfo(i)
-		else
-			name, isHeader, isExpanded, isUnused, isWatched, count, icon = GetCurrencyListInfo(i)
-		end
-		if name and name ~= "" and not isHeader and count > 0 and itemID then
+		name, isHeader, isExpanded, isUnused, isWatched, count, icon = GetCurrencyListInfo(i)
+		if name and name ~= "" and not isHeader and count > 0 then
 			j = j + 1
 			selfPlayer.Bag102[j] = selfPlayer.Bag102[j] or newTable()
 			itemPointer = selfPlayer.Bag102[j]
-			itemPointer.link = select(2, GetItemInfo(itemID))
+			itemPointer.link = GetCurrencyListLink(i)
 			itemPointer.count = count
+			itemPointer.icon = icon
 		end
 	end
 
@@ -2841,7 +2843,11 @@ function BankItems_PopulateBag(bagID)
 				idx = 0
 			end
 			if theBag[idx] then
-				button.texture:SetTexture(GetItemIcon(theBag[idx].link))
+				if bagID == 102 then
+					button.texture:SetTexture(theBag[idx].icon)
+				else
+					button.texture:SetTexture(GetItemIcon(theBag[idx].link))
+				end
 				if theBag[idx].count then
 					button.count:Show()
 					button.count:SetText(theBag[idx].count)
@@ -3099,6 +3105,9 @@ function BankItems_GenerateExportText()
 						if itemType then
 							data[itemType] = data[itemType] or newTable()
 							data[itemType][itemName] = (data[itemType][itemName] or 0) + (theBag[bagItem].count or 1)
+						elseif strmatch(theBag[bagItem].link, "(currency:%d+)") then
+							data[CURRENCY] = data[CURRENCY] or newTable()
+							data[CURRENCY][itemName] = (data[CURRENCY][itemName] or 0) + (theBag[bagItem].count or 1)
 						else
 							errorflag = true
 						end
@@ -3231,13 +3240,15 @@ function BankItems_Search(searchText)
 									data[temp] = data[temp] or newTable()
 									data[temp][key] = data[temp][key] or newTable()
 									data[temp][key].count = (data[temp][key].count or 0) + (theBag[bagItem].count or 1)
-									if bagNum >= 0 and bagNum <= 4 or bagNum == 102 or bagNum == -2 then
+									if bagNum >= 0 and bagNum <= 4 or bagNum == -2 then
 										data[temp][key].inv = (data[temp][key].inv or 0) + (theBag[bagItem].count or 1)
 									elseif bagNum == 100 then
 										data[temp][key].equipped = (data[temp][key].equipped or 0) + (theBag[bagItem].count or 1)
 										if bagItem == 20 then  -- Don't double count equipped ammo
 											data[temp][key].count = data[temp][key].count - data[temp][key].equipped
 										end
+									elseif bagNum == 102 then
+										data[temp][key].currency = (data[temp][key].currency or 0) + (theBag[bagItem].count or 1)
 									elseif bagNum == 101 then
 										data[temp][key].mail = (data[temp][key].mail or 0) + (theBag[bagItem].count or 1)
 									else
@@ -3291,29 +3302,35 @@ function BankItems_Search(searchText)
 				totalCount = totalCount + counttable.count
 				local a, b, c, d = L["Bank"], counttable.bank, L["Bags"], counttable.inv
 				local e, f, g, h = L["Equipped"], counttable.equipped, MAIL_LABEL, counttable.mail
-				local i, j = GUILD_BANK, counttable.gbank
-				local flag = 5
+				local i, j, k, l = GUILD_BANK, counttable.gbank, CURRENCY, counttable.currency
+				local flag = 6
+				if not l then
+					flag = flag - 1
+				end
 				if not j then
 					flag = flag - 1
+					i, j = k, l
 				end
 				if not h then
 					flag = flag - 1
-					g, h = i, j
+					g, h, i, j = i, j, k, l
 				end
 				if not f then
 					flag = flag - 1
-					e, f, g, h = g, h, i, j
+					e, f, g, h, i, j = g, h, i, j, k, l
 				end
 				if not d then
 					flag = flag - 1
-					c, d, e, f, g, h = e, f, g, h, i, j
+					c, d, e, f, g, h, i, j = e, f, g, h, i, j, k, l
 				end
 				if not b then
 					flag = flag - 1
-					a, b, c, d, e, f, g, h = c, d, e, f, g, h, i, j
+					a, b, c, d, e, f, g, h, i, j = c, d, e, f, g, h, i, j, k, l
 				end
 				line2 = line2 + 1
-				if flag == 5 then
+				if flag == 6 then
+					t[line2] = format("     %d %s (%s %d, %s %d, %s %d, %s %d, %s %d, %s %d)", counttable.count, name, a, b, c, d, e, f, g, h, i, j, k, l)
+				elseif flag == 5 then
 					t[line2] = format("     %d %s (%s %d, %s %d, %s %d, %s %d, %s %d)", counttable.count, name, a, b, c, d, e, f, g, h, i, j)
 				elseif flag == 4 then
 					t[line2] = format("     %d %s (%s %d, %s %d, %s %d, %s %d)", counttable.count, name, a, b, c, d, e, f, g, h)
@@ -3588,12 +3605,15 @@ function BankItems_Generate_ItemCache()
 						if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
 							--temp = strmatch(theBag[bagItem].link, "%[(.*)%]")
 							temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+):"))
+							if not temp then
+								temp = strmatch(theBag[bagItem].link, "(currency:%d+)")
+							end
 							if temp then
 								BankItems_Cache_ItemName(temp, theBag[bagItem].link)
 								data[temp] = data[temp] or newTable()
 								data[temp][key] = data[temp][key] or newTable()
 								data[temp][key].count = (data[temp][key].count or 0) + (theBag[bagItem].count or 1)
-								if bagNum >= 0 and bagNum <= 4 or bagNum == 102 or bagNum == -2 then
+								if bagNum >= 0 and bagNum <= 4 or bagNum == -2 then
 									data[temp][key].inv = (data[temp][key].inv or 0) + (theBag[bagItem].count or 1)
 								elseif bagNum == 100 then
 									data[temp][key].equipped = (data[temp][key].equipped or 0) + (theBag[bagItem].count or 1)
@@ -3602,6 +3622,8 @@ function BankItems_Generate_ItemCache()
 									end
 								elseif bagNum == 101 then
 									data[temp][key].mail = (data[temp][key].mail or 0) + (theBag[bagItem].count or 1)
+								elseif bagNum == 102 then
+									data[temp][key].currency = (data[temp][key].currency or 0) + (theBag[bagItem].count or 1)
 								elseif bagNum == 103 then
 									data[temp][key].auction = (data[temp][key].auction or 0) + (theBag[bagItem].count or 1)
 								else
@@ -3649,11 +3671,14 @@ function BankItems_Generate_SelfItemCache()
 				if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
 					--temp = strmatch(theBag[bagItem].link, "%[(.*)%]")
 					temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+):"))
+					if not temp then
+						temp = strmatch(theBag[bagItem].link, "(currency:%d+)")
+					end
 					if temp then
 						BankItems_Cache_ItemName(temp, theBag[bagItem].link)
 						data[temp] = data[temp] or newTable()
 						data[temp].count = (data[temp].count or 0) + (theBag[bagItem].count or 1)
-						if bagNum >= 0 and bagNum <= 4 or bagNum == 102 or bagNum == -2 then
+						if bagNum >= 0 and bagNum <= 4 or bagNum == -2 then
 							data[temp].inv = (data[temp].inv or 0) + (theBag[bagItem].count or 1)
 						elseif bagNum == 100 then
 							data[temp].equipped = (data[temp].equipped or 0) + (theBag[bagItem].count or 1)
@@ -3662,6 +3687,8 @@ function BankItems_Generate_SelfItemCache()
 							end
 						elseif bagNum == 101 then
 							data[temp].mail = (data[temp].mail or 0) + (theBag[bagItem].count or 1)
+						elseif bagNum == 102 then
+							data[temp].currency = (data[temp].currency or 0) + (theBag[bagItem].count or 1)
 						elseif bagNum == 103 then
 							data[temp].auction = (data[temp].auction or 0) + (theBag[bagItem].count or 1)
 						else
@@ -3725,6 +3752,7 @@ function BankItems_AddTooltipData(self, ...)
 
 	local _, item = self:GetItem()
 	item = item and tonumber(item:match("item:(%d+):"))
+	if not item then item = self.BankItemsIsCurrency end
 	if not item then return end
 
 	if not BankItems_TooltipCache[item] then
@@ -3749,28 +3777,34 @@ function BankItems_AddTooltipData(self, ...)
 			totalCount = totalCount + counttable.count
 			local a, b, c, d = L["Bank"], counttable.bank, L["Bags"], counttable.inv
 			local e, f, g, h = L["Equipped"], counttable.equipped, MAIL_LABEL, counttable.mail
-			local i, j = AUCTIONS, counttable.auction
-			local flag = 5
+			local i, j, k, l = AUCTIONS, counttable.auction, CURRENCY, counttable.currency
+			local flag = 6
+			if not l then
+				flag = flag - 1
+			end
 			if not j then
 				flag = flag - 1
+				i, j = k, l
 			end
 			if not h then
 				flag = flag - 1
-				g, h = i, j
+				g, h, i, j = i, j, k, l
 			end
 			if not f then
 				flag = flag - 1
-				e, f, g, h = g, h, i, j
+				e, f, g, h, i, j = g, h, i, j, k, l
 			end
 			if not d then
 				flag = flag - 1
-				c, d, e, f, g, h = e, f, g, h, i, j
+				c, d, e, f, g, h, i, j = e, f, g, h, i, j, k, l
 			end
 			if not b then
 				flag = flag - 1
-				a, b, c, d, e, f, g, h = c, d, e, f, g, h, i, j
+				a, b, c, d, e, f, g, h, i, j = c, d, e, f, g, h, i, j, k, l
 			end
-			if flag == 5 then
+			if flag == 6 then
+				text = format("%s %s %d [%s %d, %s %d, %s %d, %s %d, %s %d, %s %d]", strsplit("|", selfPlayerName), L["has"], counttable.count, a, b, c, d, e, f, g, h, i, j, k, l)
+			elseif flag == 5 then
 				text = format("%s %s %d [%s %d, %s %d, %s %d, %s %d, %s %d]", strsplit("|", selfPlayerName), L["has"], counttable.count, a, b, c, d, e, f, g, h, i, j)
 			elseif flag == 4 then
 				text = format("%s %s %d [%s %d, %s %d, %s %d, %s %d]", strsplit("|", selfPlayerName), L["has"], counttable.count, a, b, c, d, e, f, g, h)
@@ -3790,28 +3824,34 @@ function BankItems_AddTooltipData(self, ...)
 				totalCount = totalCount + counttable.count
 				local a, b, c, d = L["Bank"], counttable.bank, L["Bags"], counttable.inv
 				local e, f, g, h = L["Equipped"], counttable.equipped, MAIL_LABEL, counttable.mail
-				local i, j = AUCTIONS, counttable.auction
-				local flag = 5
+				local i, j, k, l = AUCTIONS, counttable.auction, CURRENCY, counttable.currency
+				local flag = 6
+				if not l then
+					flag = flag - 1
+				end
 				if not j then
 					flag = flag - 1
+					i, j = k, l
 				end
 				if not h then
 					flag = flag - 1
-					g, h = i, j
+					g, h, i, j = i, j, k, l
 				end
 				if not f then
 					flag = flag - 1
-					e, f, g, h = g, h, i, j
+					e, f, g, h, i, j = g, h, i, j, k, l
 				end
 				if not d then
 					flag = flag - 1
-					c, d, e, f, g, h = e, f, g, h, i, j
+					c, d, e, f, g, h, i, j = e, f, g, h, i, j, k, l
 				end
 				if not b then
 					flag = flag - 1
-					a, b, c, d, e, f, g, h = c, d, e, f, g, h, i, j
+					a, b, c, d, e, f, g, h, i, j = c, d, e, f, g, h, i, j, k, l
 				end
-				if flag == 5 then
+				if flag == 6 then
+					text = format("%s %s %d [%s %d, %s %d, %s %d, %s %d, %s %d, %s %d]", strsplit("|", who), L["has"], counttable.count, a, b, c, d, e, f, g, h, i, j, k, l)
+				elseif flag == 5 then
 					text = format("%s %s %d [%s %d, %s %d, %s %d, %s %d, %s %d]", strsplit("|", who), L["has"], counttable.count, a, b, c, d, e, f, g, h, i, j)
 				elseif flag == 4 then
 					text = format("%s %s %d [%s %d, %s %d, %s %d, %s %d]", strsplit("|", who), L["has"], counttable.count, a, b, c, d, e, f, g, h)
@@ -3873,6 +3913,32 @@ function BankItems_Hooktooltip(tooltip)
 		end)
 	else
 		tooltip:SetScript("OnTooltipCleared", BankItems_ClearTooltipData)
+	end
+	
+	-- Hook some functions...
+	local c = tooltip.SetCurrencyByID
+	tooltip.SetCurrencyByID = function(self, ...)
+		c(self, ...)
+		tooltip.BankItemsIsCurrency = "currency:"..(...)
+		BankItems_AddTooltipData(self)
+		tooltip.BankItemsIsCurrency = nil
+	end
+
+	local d = tooltip.SetCurrencyToken
+	tooltip.SetCurrencyToken = function(self, ...)
+		d(self, ...)
+		local link = GetCurrencyListLink(...)
+		tooltip.BankItemsIsCurrency = strmatch(link, "(currency:%d+)")
+		BankItems_AddTooltipData(self)
+		tooltip.BankItemsIsCurrency = nil
+	end
+	
+	local e = tooltip.SetHyperlink
+	tooltip.SetHyperlink = function(self, ...)
+		e(self, ...)
+		tooltip.BankItemsIsCurrency = strmatch(..., "(currency:%d+)")
+		BankItems_AddTooltipData(self)
+		tooltip.BankItemsIsCurrency = nil
 	end
 end
 
