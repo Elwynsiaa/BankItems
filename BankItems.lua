@@ -1,6 +1,6 @@
 ﻿--[[*****************************************************************
-	BankItems v40200
-	3rd July 2011
+	BankItems v40300
+	3rd December 2011
 
 	Author: Xinhuan @ US Barthilas Alliance
 	*****************************************************************
@@ -310,6 +310,12 @@ Xinhuan's Note:
 -- For use with Live Servers v4.2.0.14333.
 -- FIXED: Fix errors with the export/search result frame's scrolling edit box.
 -- UPDATED: Reimplement currency recording.
+
+
+-- 3 December 2011, by Xinhuan @ Barthilas US Alliance: Version 40300
+-- For use with Live Servers v4.3.0.15050.
+-- FIXED: Fix errors caused by patch 4.3 when visiting the Auction House.
+-- TO BE IMPLEMENTED: Void Storage/Bag search filter.
 
 
 BankItems_Save           = {}     -- table, SavedVariable, can't be local
