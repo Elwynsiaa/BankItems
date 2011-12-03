@@ -2660,7 +2660,7 @@ function BankItems_SaveCurrency()
 end
 
 function BankItems_SaveAuctions()
-	local name, texture, count, quality, canUse, level, minBid, minIncrement, buyoutPrice, bidAmount, highBidder, owner, saleStatus
+	local name, texture, count, quality, canUse, level, levelColHeader, minBid, minIncrement, buyoutPrice, bidAmount, highBidder, owner, saleStatus, itemId, hasAllInfo
 	local itemPointer
 	local numBatchAuctions, totalAuctions = GetNumAuctionItems("owner")
 	local j = 0
@@ -2671,7 +2671,7 @@ function BankItems_SaveAuctions()
 	selfPlayer.Bag103.time = time()
 
 	for i = 1, totalAuctions do
-		name, texture, count, quality, canUse, level, minBid, minIncrement, buyoutPrice, bidAmount, highBidder, owner, saleStatus = GetAuctionItemInfo("owner", i)
+		name, texture, count, quality, canUse, level, levelColHeader, minBid, minIncrement, buyoutPrice, bidAmount, highBidder, owner, saleStatus, itemId, hasAllInfo = GetAuctionItemInfo("owner", i)
 		if name and saleStatus ~= 1 then
 			j = j + 1
 			selfPlayer.Bag103[j] = selfPlayer.Bag103[j] or newTable()
