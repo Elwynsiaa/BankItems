@@ -8,8 +8,8 @@
 ## Notes-ruRU: Просмотр содержимого банка, банка гильдии, инвентаря, почты любого вашего персонажа везде и в любое время!
 ## Notes-deDE: Den Bank-, Inventar, Briefkasten- und Gildenbankinhalt sowie angezogene Gegenstande von jedem Charakter uberall anschauen!
 ## Notes-frFR: Permet de voir le contenu de l'inventaire, du courrier, l'equipement et la banque de guilde de n'importe quel personnage et de n'importe ou !
-## Notes-zhCN: ??可以????本ID所有服?器所有人物的??以及背包、?件、?行和公??行中的物品|N?件命令/bi|N本地化: Isler
-## Notes-zhTW: 讓?可以隨時流覽本ID所有伺服器所有人物的裝備以及背包、郵件、銀行和公會銀行中的物品|N?件命令/bi|N本地化: Isler
+## Notes-zhCN: 让你可以随时浏览本ID所有服务器所有人物的装备以及背包、邮件、银行和公会银行中的物品|N插件命令/bi|N本地化: Isler
+## Notes-zhTW: 讓你可以隨時流覽本ID所有伺服器所有人物的裝備以及背包、郵件、銀行和公會銀行中的物品|N插件命令/bi|N本地化: Isler
 ## Notes-esES: View bank, inventory, mail, equipped and guild bank contents from any character anywhere!
 ## Author: Xinhuan
 ## X-Category: Inventory
