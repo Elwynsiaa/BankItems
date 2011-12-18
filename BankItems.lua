@@ -2882,6 +2882,9 @@ function BankItems_PopulateBag(bagID)
 			if theBag[idx] then
 				if bagID == 102 then
 					button.texture:SetTexture(theBag[idx].icon)
+				elseif type(theBag[idx].link) == "number" then
+					--button.texture:SetTexture(theBag[idx].icon)
+					button.texture:SetTexture(GetCoinIcon(theBag[idx].link))
 				else
 					button.texture:SetTexture(GetItemIcon(theBag[idx].link))
 				end
