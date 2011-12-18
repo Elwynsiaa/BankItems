@@ -344,10 +344,11 @@ BankItems_Cache        = {} -- table, contains a cache of items of every charact
 BankItems_SelfCache    = {} -- table, contains a cache of only the player's items
 BankItems_GuildCache   = {} -- table, contains a cache of selected guild's items
 BankItems_TooltipCache = {} -- table, contains a cache of tooltip lines that have been added
+local filterSearchText = ""  -- filter text
 
 -- Cataclysm and backwards compatibility
 local TOC = select(4, GetBuildInfo())
-local MAX_GUILDBANK_TABS = MAX_GUILDBANK_TABS or 6
+local MAX_GUILDBANK_TABS = MAX_GUILDBANK_TABS or 8
 
 -- Localization stuff, add a few more entries for convenience
 local L = BANKITEMS_LOCALIZATION  -- Localization table
@@ -917,6 +918,9 @@ function BankItems_Frame_OnEvent(self, event, ...)
 	elseif event == "AUCTION_OWNED_LIST_UPDATE" or event == "AUCTION_HOUSE_SHOW" then
 		BankItems_SaveAuctions()
 		BankItems_Generate_SelfItemCache()
+		
+	elseif event == "INVENTORY_SEARCH_UPDATE" then
+		BankItems_FilterBags()
 
 	elseif event == "PLAYER_GUILD_UPDATE" then
 		BankItems_SaveGuildFaction()
@@ -1139,6 +1143,7 @@ BankItems_Frame:RegisterEvent("CURRENCY_DISPLAY_UPDATE")
 BankItems_Frame:RegisterEvent("PLAYER_GUILD_UPDATE")
 BankItems_Frame:RegisterEvent("AUCTION_HOUSE_SHOW")
 BankItems_Frame:RegisterEvent("AUCTION_OWNED_LIST_UPDATE")
+BankItems_Frame:RegisterEvent("INVENTORY_SEARCH_UPDATE")
 
 BankItems_GBFrame = CreateFrame("Frame", "BankItems_GBFrame", UIParent)
 BankItems_GBFrame:Hide()
@@ -1204,7 +1209,7 @@ function BankItems_CreateFrames()
 	temp:SetText(ITEMSLOTTEXT)
 	-- Bag slots text
 	temp = BankItems_Frame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-	temp:SetPoint("CENTER", 3, -43)
+	temp:SetPoint("CENTER", -70, -45)
 	temp:SetText(BAGSLOTTEXT)
 
 	-- Close Button (inherits OnClick script to HideUIPanel(this:GetParent()))
@@ -1424,6 +1429,14 @@ function BankItems_CreateFrames()
 	BankItems_SearchButton:SetPushedTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Down")
 	BankItems_SearchButton:SetDisabledTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Disabled")
 	BankItems_SearchButton:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight")
+
+	-- Create the quick search textbox
+	CreateFrame("EditBox", "BankItems_SearchBox", BankItems_Frame, "BagSearchBoxTemplate")
+	BankItems_SearchBox:SetMaxLetters(15)
+	BankItems_SearchBox:SetWidth(130)
+	BankItems_SearchBox:SetHeight(20)
+	BankItems_SearchBox:SetPoint("TOPRIGHT", -29, -250)
+	tinsert(ITEM_SEARCHBAR_LIST, "BankItems_SearchBox")
 
 	-- Create the Next Mail page button in bag 101
 	CreateFrame("Button", "BankItems_NextMailButton", BagContainerAr[101])
@@ -2761,9 +2774,21 @@ function BankItems_PopulateFrame()
 			else
 				ItemButtonAr[i].count:Hide()
 			end
+			if filterSearchText == "" or filterSearchText == SEARCH then
+				ItemButtonAr[i].searchOverlay:Hide()
+			else
+				local itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(bankPlayer[i].link)
+				local temp = strmatch(bankPlayer[i].link, "%[(.*)%]")
+				if strfind(strlower(temp), filterSearchText, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(strlower(_G[itemEquipLoc]), filterSearchText, 1, true)) then
+					ItemButtonAr[i].searchOverlay:Hide()
+				else
+					ItemButtonAr[i].searchOverlay:Show()
+				end
+			end
 		else
 			ItemButtonAr[i].texture:SetTexture()
 			ItemButtonAr[i].count:Hide()
+			ItemButtonAr[i].searchOverlay:Hide()
 		end
 	end
 	-- 12 bag slots
@@ -2866,6 +2891,19 @@ function BankItems_PopulateBag(bagID)
 				else
 					button.count:Hide()
 				end
+				if filterSearchText == "" or filterSearchText == SEARCH then
+					button.searchOverlay:Hide()
+				elseif type(theBag[idx].link) == "string" then
+					local itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(theBag[idx].link)
+					local temp = strmatch(theBag[idx].link, "%[(.*)%]")
+					if strfind(strlower(temp), filterSearchText, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(strlower(_G[itemEquipLoc]), filterSearchText, 1, true)) then
+						button.searchOverlay:Hide()
+					else
+						button.searchOverlay:Show()
+					end
+				else
+					button.searchOverlay:Show()
+				end
 			else
 				if bagID == 100 then
 					_, textureName = GetInventorySlotInfo(BANKITEMS_INVSLOT[idx])
@@ -2874,6 +2912,76 @@ function BankItems_PopulateBag(bagID)
 					button.texture:SetTexture()
 				end
 				button.count:Hide()
+				button.searchOverlay:Hide()
+			end
+		end
+	end
+end
+
+-- Prehook SetItemSearch
+local Orig_SetItemSearch = SetItemSearch
+function SetItemSearch(text, ...)
+	filterSearchText = strlower(text)
+	return Orig_SetItemSearch(text, ...)
+end
+function BankItems_FilterBags()
+	if not BankItems_Frame:IsVisible() then return end
+	
+	if filterSearchText == "" or filterSearchText == SEARCH then
+		for num = 1, 28 do
+			ItemButtonAr[num].searchOverlay:Hide()
+		end
+		for _, bagID in ipairs(BAGNUMBERS) do
+			local theBag = bankPlayer[format("Bag%d", bagID)]
+			if theBag then
+				for bagItem = 1, theBag.size do
+					BagContainerAr[bagID][bagItem].searchOverlay:Hide()
+				end
+			end
+		end
+	else
+		for num = 1, 28 do
+			if bankPlayer[num] then
+				local itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(bankPlayer[num].link)
+				local temp = strmatch(bankPlayer[num].link, "%[(.*)%]")
+				if strfind(strlower(temp), filterSearchText, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(strlower(_G[itemEquipLoc]), filterSearchText, 1, true)) then
+					ItemButtonAr[num].searchOverlay:Hide()
+				else
+					ItemButtonAr[num].searchOverlay:Show()
+				end
+			end
+		end
+		for _, bagID in ipairs(BAGNUMBERS) do
+			local theBag = bankPlayer[format("Bag%d", bagID)]
+			if theBag then
+				for bagItem = 1, theBag.size do
+					local button = BagContainerAr[bagID][bagItem]
+					local idx = theBag.size - (bagItem - 1)
+					if (bagID == 101) then  -- Adjust for page number
+						idx = idx + (mailPage - 1) * 18
+					elseif (bagID == 103) then  -- Adjust for page number
+						idx = idx + (AHPage - 1) * 18
+					end
+					if not theBag[idx] and bagID == 100 and idx == 20 then
+						-- Legacy location where ammo was saved at
+						idx = 0
+					end
+					if theBag[idx] then
+						if type(theBag[idx].link) == "string" then
+							local itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(theBag[idx].link)
+							local temp = strmatch(theBag[idx].link, "%[(.*)%]")
+							if strfind(strlower(temp), filterSearchText, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(strlower(_G[itemEquipLoc]), filterSearchText, 1, true)) then
+								button.searchOverlay:Hide()
+							else
+								button.searchOverlay:Show()
+							end
+						else
+							button.searchOverlay:Show()
+						end
+					else
+						button.searchOverlay:Hide()
+					end
+				end
 			end
 		end
 	end
