@@ -318,6 +318,11 @@ Xinhuan's Note:
 -- TO BE IMPLEMENTED: Void Storage/Bag search filter.
 
 
+-- 20 September 2012, by iceeagle Version 50001
+-- For use with Live Servers v5.0.5.16057.
+-- FIXED: Remove Keyring and ranged slot + ammo
+
+
 BankItems_Save           = {}     -- table, SavedVariable, can't be local
 BankItems_SaveGuild      = {}     -- table, another SavedVariable
 local bankPlayer         = nil    -- table reference
@@ -358,7 +363,7 @@ L[" of "] = " "..L["of"].." "
 local BANKITEMS_VERSIONTEXT	= "BankItems v"..GetAddOnMetadata("BankItems", "Version")
 local BANKITEMS_BOTTOM_SCREEN_LIMIT	= 80 -- Pixels from bottom not to overlap BankItem bags
 local BANKITEMS_UCFA = updateContainerFrameAnchors	-- Remember Blizzard's UCFA for NON-SAFE replacement
-local BAGNUMBERS = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 100, 101, 102, 103, -2} -- List of bag numbers used internally by BankItems
+local BAGNUMBERS = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 100, 101, 102, 103} -- List of bag numbers used internally by BankItems
 local BANKITEMS_UIPANELWINDOWS_TABLE = {area = "left", pushable = 11, whileDead = 1} -- UI Panel layout to be used
 local BANKITEMS_INVSLOT = {
 	"HEADSLOT",
@@ -378,10 +383,7 @@ local BANKITEMS_INVSLOT = {
 	"BACKSLOT",
 	"MAINHANDSLOT",
 	"SECONDARYHANDSLOT",
-	"RANGEDSLOT",
-	"TABARDSLOT",
-	"AMMOSLOT",
-	[0] = "AMMOSLOT"
+	[19] = "TABARDSLOT",
 }
 local BANKITEMS_BEHAVIORLIST = {
 	L["Open bank bags"],
@@ -389,7 +391,6 @@ local BANKITEMS_BEHAVIORLIST = {
 	L["Open equipped bag"],
 	L["Open mail bag"],
 	L["Open currency bag"],
-	L["Open keyring"],
 }
 local BANKITEMS_BEHAVIORLIST2 = {
 	L["Search bank and bank bags"],
@@ -497,8 +498,6 @@ function BankItems_Bag_OnEnter(self)
 		GameTooltip:SetText(CURRENCY)
 	elseif id == 103 then
 		GameTooltip:SetText(AUCTIONS)
-	elseif id == -2 then
-		GameTooltip:SetText(KEYRING)
 	elseif bankPlayer[format("Bag%d", id)] then
 		GameTooltip:SetHyperlink(bankPlayer[format("Bag%d", id)].link)
 		BankItems_AddEnhTooltip(bankPlayer[format("Bag%d", id)].link, 1)
@@ -523,8 +522,6 @@ function BankItems_Bag_OnClick(self, button)
 			BankItems_Chat(L["%s data not found. Please log on this character once to record it."]:format(CURRENCY))
 		elseif bagID == 103 then
 			BankItems_Chat(L["%s data not found. Please log on this character once to record it."]:format(AUCTIONS))
-		elseif bagID == -2 then
-			BankItems_Chat(L["%s data not found. Please log on this character once to record it."]:format(KEYRING))
 		end
 		return
 	end
@@ -550,8 +547,6 @@ function BankItems_Bag_OnClick(self, button)
 	local bagTextureSuffix = ""
 	if ( bagID > NUM_BAG_FRAMES ) then
 		bagTextureSuffix = "-Bank"
-	elseif ( bagID == KEYRING_CONTAINER ) then
-		bagTextureSuffix = "-Keyring"
 	end
 
 	-- Set textures
@@ -627,7 +622,7 @@ function BankItems_Bag_OnClick(self, button)
 		bgTextureBottom:Show()
 	end
 	-- Set the frame height
-	bagFrame:SetHeight(bgTextureTop:GetHeight()+bgTextureBottom:GetHeight()+middleBgHeight)	
+	bagFrame:SetHeight(bgTextureTop:GetHeight()+bgTextureBottom:GetHeight()+middleBgHeight)
 
 	if (bagID == 0) then
 		getglobal(bagName.."Name"):SetText(BACKPACK_TOOLTIP)
@@ -639,8 +634,6 @@ function BankItems_Bag_OnClick(self, button)
 		getglobal(bagName.."Name"):SetText(CURRENCY)
 	elseif (bagID == 103) then
 		getglobal(bagName.."Name"):SetText(AUCTIONS)
-	elseif (bagID == -2) then
-		getglobal(bagName.."Name"):SetText(KEYRING)
 	else
 		getglobal(bagName.."Name"):SetText(BankItems_ParseLink(theBag.link))
 	end
@@ -654,9 +647,9 @@ function BankItems_Bag_OnClick(self, button)
 			button:SetPoint("BOTTOMRIGHT", bagName, "BOTTOMRIGHT", -12, 9)
 		else
 			if ( mod((bagItem-1), columns) == 0 ) then
-				button:SetPoint("BOTTOMRIGHT", bagName.."Item"..(bagItem - columns), "TOPRIGHT", 0, 4)	
+				button:SetPoint("BOTTOMRIGHT", bagName.."Item"..(bagItem - columns), "TOPRIGHT", 0, 4)
 			else
-				button:SetPoint("BOTTOMRIGHT", bagName.."Item"..(bagItem - 1), "BOTTOMLEFT", -5, 0)	
+				button:SetPoint("BOTTOMRIGHT", bagName.."Item"..(bagItem - 1), "BOTTOMLEFT", -5, 0)
 			end
 		end
 		button:Show()
@@ -710,9 +703,10 @@ function BankItems_BagItem_OnEnter(self)
 		itemID = itemID + (AHPage - 1) * 18
 	end
 	local item = bankPlayer[format("Bag%d", bagID)][itemID]
-	if not item and bagID == 100 and itemID == 20 then
-		-- Legacy location where ammo was saved at
-		item = bankPlayer["Bag100"][0]
+	if bagID == 100 and itemID == 18 then
+		-- Tabard fix
+		item = bankPlayer["Bag100"][19]
+		itemID = 19
 	end
 	if item then
 		BankItems_Quantity = item.count or 1
@@ -767,10 +761,6 @@ function BankItems_BagItem_OnClick(self, button)
 		itemID = itemID + (AHPage - 1) * 18
 	end
 	local item = bankPlayer[format("Bag%d", bagID)][itemID]
-	if not item and bagID == 100 and itemID == 20 then
-		-- Legacy location where ammo was saved at
-		item = bankPlayer["Bag100"][0]
-	end
 	if item then
 		if IsControlKeyDown() then
 			if type(item.link) ~= "number" then
@@ -799,8 +789,6 @@ function BankItems_BagPortrait_OnEnter(self)
 		GameTooltip:SetText(CURRENCY)
 	elseif bagNum == 103 then
 		GameTooltip:SetText(AUCTIONS)
-	elseif bagNum == KEYRING_CONTAINER then
-		GameTooltip:SetText(KEYRING)
 	elseif bankPlayer[format("Bag%d", bagNum)].link then
 		GameTooltip:SetHyperlink(bankPlayer[format("Bag%d", bagNum)].link)
 		BankItems_AddEnhTooltip(bankPlayer[format("Bag%d", bagNum)].link, 1)
@@ -918,7 +906,7 @@ function BankItems_Frame_OnEvent(self, event, ...)
 	elseif event == "AUCTION_OWNED_LIST_UPDATE" or event == "AUCTION_HOUSE_SHOW" then
 		BankItems_SaveAuctions()
 		BankItems_Generate_SelfItemCache()
-		
+
 	elseif event == "INVENTORY_SEARCH_UPDATE" then
 		BankItems_FilterBags()
 
@@ -953,10 +941,6 @@ function BankItems_UpdateFrame_OnUpdate(self, elapsed)
 			BankItems_SaveInvItems(i)
 			bagsToUpdate[i] = nil
 		end
-	end
-	if bagsToUpdate[-2] then
-		BankItems_SaveInvItems(-2)
-		bagsToUpdate[-2] = nil
 	end
 	if bagsToUpdate.inv then
 		BankItems_SaveInvItems("inv")
@@ -1271,10 +1255,8 @@ function BankItems_CreateFrames()
 	BagButtonAr[100]:SetScale(0.5)
 	BagButtonAr[102]:SetScale(0.5)
 	BagButtonAr[103]:SetScale(0.5)
-	BagButtonAr[-2]:SetScale(0.5)
 	BagButtonAr[102]:SetPoint("TOPRIGHT", BagButtonAr[100], "TOPLEFT", 0, 0)
 	BagButtonAr[103]:SetPoint("TOPLEFT", BagButtonAr[100], "BOTTOMLEFT", 0, 0)
-	BagButtonAr[-2]:SetPoint("TOPLEFT", BagButtonAr[102], "BOTTOMLEFT", 0, 0)
 
 	-- Create the Money frame
 	CreateFrame("Frame", "BankItems_MoneyFrame", BankItems_Frame, "SmallMoneyFrameTemplate")
@@ -1497,7 +1479,7 @@ function BankItems_CreateFrames()
 	BankItems_GBFrame.titlebg:SetPoint("TOP", 106, -43)
 	BankItems_GBFrame.titlebg:SetTexture("Interface\\GuildBankFrame\\UI-TabNameBorder")
 	BankItems_GBFrame.titlebg:SetTexCoord(0.0625, 0.546875, 0, 0.5625)
-	
+
 	-- Title Background Left
 	BankItems_GBFrame.titlebgleft = BankItems_GBFrame:CreateTexture(nil, "OVERLAY")
 	BankItems_GBFrame.titlebgleft:SetWidth(8)
@@ -1524,7 +1506,7 @@ function BankItems_CreateFrames()
 	BankItems_GBFrame.bgleft:SetHeight(512)
 	BankItems_GBFrame.bgleft:SetPoint("TOPLEFT")
 	BankItems_GBFrame.bgleft:SetTexture("Interface\\GuildBankFrame\\UI-GuildBankFrame-Left")
-	
+
 	-- Right frame background
 	BankItems_GBFrame.bgright = BankItems_GBFrame:CreateTexture(nil, "BACKGROUND")
 	BankItems_GBFrame.bgright:SetWidth(512)
@@ -2237,9 +2219,9 @@ function BankItems_SlashHandler(msg)
 	else
 		ShowUIPanel(BankItems_Frame)
 		if allBags == 3 then
-			BankItems_OpenBagsByBehavior(true, true, false, false, false, false)
+			BankItems_OpenBagsByBehavior(true, true, false, false, false)
 		elseif allBags == 2 then
-			BankItems_OpenBagsByBehavior(true, false, false, false, false, false)
+			BankItems_OpenBagsByBehavior(true, false, false, false, false)
 		else
 			BankItems_OpenBagsByBehavior(unpack(BankItems_Save.Behavior))
 		end
@@ -2315,7 +2297,7 @@ function BankItems_Initialize2()
 				callback = BankItems_GBSlashHandler,
 			}
 		)
-	end	
+	end
 
 	-- LDB launcher
 	local LDB = LibStub and LibStub("LibDataBroker-1.1", true)
@@ -2487,7 +2469,7 @@ function BankItems_SaveInvItems(bagID)
 		startBag = bagID
 		endBag = bagID
 	else
-		startBag = -2
+		startBag = -1
 		endBag = 4
 	end
 
@@ -2500,12 +2482,6 @@ function BankItems_SaveInvItems(bagID)
 			selfPlayer[bagString] = selfPlayer[bagString] or newTable()
 			selfPlayer[bagString].link = nil
 			selfPlayer[bagString].icon = "Interface\\Buttons\\Button-Backpack-Up"
-			selfPlayer[bagString].size = GetContainerNumSlots(bagNum)
-		elseif bagNum == -2 then
-			-- Keyring (bag -2)
-			selfPlayer[bagString] = selfPlayer[bagString] or newTable()
-			selfPlayer[bagString].link = nil
-			selfPlayer[bagString].icon = "Interface\\ContainerFrame\\KeyRing-Bag-Icon"
 			selfPlayer[bagString].size = GetContainerNumSlots(bagNum)
 		elseif bagNum == -1 then
 			-- Main bank area (bag -1) (skip this)
@@ -2524,7 +2500,6 @@ function BankItems_SaveInvItems(bagID)
 			end
 		end
 
-		local lastKeyRingItem = 0
 		local theBag = selfPlayer[bagString]
 		if theBag then
 			for bagItem = 1, theBag.size do
@@ -2533,18 +2508,10 @@ function BankItems_SaveInvItems(bagID)
 					theBag[bagItem] = theBag[bagItem] or newTable()
 					theBag[bagItem].link = link
 					theBag[bagItem].count = count and count > 1 and count or nil
-					lastKeyRingItem = bagItem
 				else
 					theBag[bagItem] = delTable(theBag[bagItem])
 				end
 			end
-		end
-
-		if bagNum == -2 then
-			-- Size of keyring is min 4, max 32, multiple of 4
-			local remainder = lastKeyRingItem % 4
-			if remainder ~= 0 then remainder = 4 - remainder end
-			theBag.size = min(max(4, lastKeyRingItem + remainder), theBag.size)
 		end
 
 		if bankPlayer == selfPlayer and BagContainerAr[bagNum] and BagContainerAr[bagNum]:IsVisible() then
@@ -2552,28 +2519,13 @@ function BankItems_SaveInvItems(bagID)
 		end
 	end
 
-	-- Save ammo every time, because ammo count isn't reflected in UNIT_INVENTORY_CHANGED when buying/moving/selling them
-	-- Save equipped items as bag 100
 	selfPlayer.Bag100 = selfPlayer.Bag100 or newTable()
-	do
-		local itemLink = GetInventoryItemLink("player", 0)
-		local count = GetInventoryItemCount("player", 0)
-		if itemLink and count > 0 then
-			local theBag = selfPlayer.Bag100
-			theBag[20] = theBag[20] or newTable()
-			theBag[20].link = itemLink
-			theBag[20].count = count and count > 1 and count or nil
-		else
-			selfPlayer.Bag100[20] = delTable(selfPlayer.Bag100[20])
-		end
-	end
-
 	if not bagID or bagID == "inv" then
 		local theBag = selfPlayer.Bag100
 		theBag.link = nil
 		theBag.icon = "Interface\\Icons\\INV_Shirt_White_01"
-		theBag.size = 20
-		for invNum = 1, 19 do
+		theBag.size = 18
+		for invNum = 1, 18 do
 			local itemLink = GetInventoryItemLink("player", invNum)
 			if itemLink then
 				theBag[invNum] = theBag[invNum] or newTable()
@@ -2584,7 +2536,6 @@ function BankItems_SaveInvItems(bagID)
 				theBag[invNum] = delTable(theBag[invNum])
 			end
 		end
-		theBag[0] = nil  -- legacy storage location
 
 		if bankPlayer == selfPlayer and BagContainerAr[100] and BagContainerAr[100]:IsVisible() then
 			BankItems_PopulateBag(100)
@@ -2712,7 +2663,7 @@ function BankItems_SaveAuctions()
 	end
 end
 
-function BankItems_OpenBagsByBehavior(bank, inv, equip, mail, currency, keyring)
+function BankItems_OpenBagsByBehavior(bank, inv, equip, mail, currency)
 	if inv then
 		for i = 0, 4 do
 			BagContainerAr[i]:Hide()
@@ -2736,10 +2687,6 @@ function BankItems_OpenBagsByBehavior(bank, inv, equip, mail, currency, keyring)
 	if currency then
 		BagContainerAr[102]:Hide()
 		BagButtonAr[102]:Click()
-	end
-	if keyring then
-		BagContainerAr[-2]:Hide()
-		BagButtonAr[-2]:Click()
 	end
 end
 
@@ -2825,10 +2772,6 @@ function BankItems_PopulateFrame()
 	BagButtonAr[102].texture:SetTexture("Interface\\Icons\\Spell_Holy_ChampionsGrace")
 	BagButtonAr[102].texture:SetVertexColor(1, 1, 1)
 	BagButtonAr[102]:Show()
-	-- Key Ring
-	BagButtonAr[-2].texture:SetTexture("Interface\\ContainerFrame\\KeyRing-Bag-Icon")
-	BagButtonAr[-2].texture:SetVertexColor(1, 1, 1)
-	BagButtonAr[-2]:Show()
 	-- AH Bag
 	BagButtonAr[103].texture:SetTexture("Interface\\Icons\\INV_Hammer_15")
 	BagButtonAr[103].texture:SetVertexColor(1, 1, 1)
@@ -2875,9 +2818,9 @@ function BankItems_PopulateBag(bagID)
 					BankItems_PrevAHButton:Hide()
 				end
 			end
-			if not theBag[idx] and bagID == 100 and idx == 20 then
-				-- Legacy location where ammo was saved at
-				idx = 0
+			if bagID == 100 and idx == 18 then
+				-- Tabard fix
+				idx = 19
 			end
 			if theBag[idx] then
 				if bagID == 102 then
@@ -2929,7 +2872,7 @@ function SetItemSearch(text, ...)
 end
 function BankItems_FilterBags()
 	if not BankItems_Frame:IsVisible() then return end
-	
+
 	if filterSearchText == "" or filterSearchText == SEARCH then
 		for num = 1, 28 do
 			ItemButtonAr[num].searchOverlay:Hide()
@@ -2964,10 +2907,6 @@ function BankItems_FilterBags()
 						idx = idx + (mailPage - 1) * 18
 					elseif (bagID == 103) then  -- Adjust for page number
 						idx = idx + (AHPage - 1) * 18
-					end
-					if not theBag[idx] and bagID == 100 and idx == 20 then
-						-- Legacy location where ammo was saved at
-						idx = 0
 					end
 					if theBag[idx] then
 						if type(theBag[idx].link) == "string" then
@@ -3069,12 +3008,12 @@ function BankItems_updateContainerFrameAnchors()
 			leftLimit = BankItems_Frame:GetRight() * BankItems_Frame:GetScale()
 		end
 	end
-	
+
 	while containerScale > CONTAINER_SCALE do
 		screenHeight = GetScreenHeight() / containerScale
 		-- Adjust the start anchor for bags depending on the multibars
-		xOffset = CONTAINER_OFFSET_X / containerScale 
-		yOffset = CONTAINER_OFFSET_Y / containerScale 
+		xOffset = CONTAINER_OFFSET_X / containerScale
+		yOffset = CONTAINER_OFFSET_Y / containerScale
 		-- freeScreenHeight determines when to start a new column of bags
 		freeScreenHeight = screenHeight - yOffset
 		leftMostPoint = screenWidth - xOffset
@@ -3096,11 +3035,11 @@ function BankItems_updateContainerFrameAnchors()
 			break
 		end
 	end
-	
+
 	if containerScale < CONTAINER_SCALE then
 		containerScale = CONTAINER_SCALE
 	end
-	
+
 	screenHeight = GetScreenHeight() / containerScale
 	-- Adjust the start anchor for bags depending on the multibars
 	xOffset = CONTAINER_OFFSET_X / containerScale
@@ -3121,7 +3060,7 @@ function BankItems_updateContainerFrameAnchors()
 			frame:SetPoint("BOTTOMRIGHT", frame:GetParent(), "BOTTOMRIGHT", -(column * CONTAINER_WIDTH) - xOffset, yOffset )
 		else
 			-- Anchor to the previous bag
-			frame:SetPoint("BOTTOMRIGHT", ContainerFrame1.bags[index - 1], "TOPRIGHT", 0, CONTAINER_SPACING)	
+			frame:SetPoint("BOTTOMRIGHT", ContainerFrame1.bags[index - 1], "TOPRIGHT", 0, CONTAINER_SPACING)
 		end
 		freeScreenHeight = freeScreenHeight - frame:GetHeight() - VISIBLE_CONTAINER_SPACING
 	end
@@ -3275,9 +3214,6 @@ function BankItems_GenerateExportText()
 				if bagNum == 101 then
 					realSize = #theBag
 				end
-				if bagNum == 100 then
-					realSize = realSize - 1  -- exclude ammo
-				end
 				for bagItem = 1, realSize do
 					if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
 						if BankItems_Save.ExportPrefix then
@@ -3287,8 +3223,6 @@ function BankItems_GenerateExportText()
 								prefix = MINIMAP_TRACKING_MAILBOX..": "
 							elseif bagNum == 102 then
 								prefix = CURRENCY..": "
-							elseif bagNum == -2 then
-								prefix = KEYRING..": "
 							else
 								prefix = format(L["Bag %d Item %d:"], bagNum, bagItem).." "
 							end
@@ -3329,7 +3263,6 @@ function BankItems_Search(searchText)
 	searchFilter[100] = BankItems_Save.Behavior2[3]
 	searchFilter[101] = BankItems_Save.Behavior2[4]
 	searchFilter[102] = BankItems_Save.Behavior2[2]
-	searchFilter[-2] = BankItems_Save.Behavior2[2]
 
 	if BankItems_Save.GroupExportData then
 		-- Group similar items together in the report
@@ -3364,13 +3297,10 @@ function BankItems_Search(searchText)
 									data[temp] = data[temp] or newTable()
 									data[temp][key] = data[temp][key] or newTable()
 									data[temp][key].count = (data[temp][key].count or 0) + (theBag[bagItem].count or 1)
-									if bagNum >= 0 and bagNum <= 4 or bagNum == -2 then
+									if bagNum >= 0 and bagNum <= 4 then
 										data[temp][key].inv = (data[temp][key].inv or 0) + (theBag[bagItem].count or 1)
 									elseif bagNum == 100 then
 										data[temp][key].equipped = (data[temp][key].equipped or 0) + (theBag[bagItem].count or 1)
-										if bagItem == 20 then  -- Don't double count equipped ammo
-											data[temp][key].count = data[temp][key].count - data[temp][key].equipped
-										end
 									elseif bagNum == 102 then
 										data[temp][key].currency = (data[temp][key].currency or 0) + (theBag[bagItem].count or 1)
 									elseif bagNum == 101 then
@@ -3385,7 +3315,7 @@ function BankItems_Search(searchText)
 				end
 			end
 		end
-		
+
 		if BankItems_Save.Behavior2[5] then	-- Search guild banks too
 			for key, bankPlayer in pairs(BankItems_SaveGuild) do
 				local _, realm = strsplit("|", key)
@@ -3504,9 +3434,6 @@ function BankItems_Search(searchText)
 						if bagNum == 101 then
 							realSize = #theBag
 						end
-						if bagNum == 100 then
-							realSize = realSize - 1  -- exclude ammo
-						end
 						for bagItem = 1, realSize do
 							if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
 								if BankItems_Save.ExportPrefix then
@@ -3516,8 +3443,6 @@ function BankItems_Search(searchText)
 										prefix = "     "..MINIMAP_TRACKING_MAILBOX..": "
 									elseif bagNum == 102 then
 										prefix = "     "..CURRENCY..": "
-									elseif bagNum == -2 then
-										prefix = "     "..KEYRING..": "
 									else
 										prefix = "     "..L["Bag %d Item %d:"]:format(bagNum, bagItem).." "
 									end
@@ -3616,7 +3541,7 @@ function BankItems_Hook_SendMail(recipient, subject, body)
 		if GetSendMailCOD() > 0 then
 			mailItem.money = 0
 			mailItem.CoD = true
-		else 
+		else
 			mailItem.money = GetSendMailMoney()
 			mailItem.CoD = false
 		end
@@ -3691,7 +3616,7 @@ end
 --hooksecurefunc("ReturnInboxItem", BankItems_Hook_ReturnInboxItem)
 
 -- Public function called during cache generation.
--- It can be used by other addons as hook point to catch item names 
+-- It can be used by other addons as hook point to catch item names
 -- and corresponding item ids stored in Bank Item cache tables.
 -- To get item name you can use: itemName = strmatch(link,"|h%[([^%]]+)%]|h|r$")
 function BankItems_Cache_ItemName(itemId, link)
@@ -3737,13 +3662,10 @@ function BankItems_Generate_ItemCache()
 								data[temp] = data[temp] or newTable()
 								data[temp][key] = data[temp][key] or newTable()
 								data[temp][key].count = (data[temp][key].count or 0) + (theBag[bagItem].count or 1)
-								if bagNum >= 0 and bagNum <= 4 or bagNum == -2 then
+								if bagNum >= 0 and bagNum <= 4 then
 									data[temp][key].inv = (data[temp][key].inv or 0) + (theBag[bagItem].count or 1)
 								elseif bagNum == 100 then
 									data[temp][key].equipped = (data[temp][key].equipped or 0) + (theBag[bagItem].count or 1)
-									if bagItem == 20 then  -- Don't double count equipped ammo
-										data[temp][key].count = data[temp][key].count - data[temp][key].equipped
-									end
 								elseif bagNum == 101 then
 									data[temp][key].mail = (data[temp][key].mail or 0) + (theBag[bagItem].count or 1)
 								elseif bagNum == 102 then
@@ -3802,13 +3724,10 @@ function BankItems_Generate_SelfItemCache()
 						BankItems_Cache_ItemName(temp, theBag[bagItem].link)
 						data[temp] = data[temp] or newTable()
 						data[temp].count = (data[temp].count or 0) + (theBag[bagItem].count or 1)
-						if bagNum >= 0 and bagNum <= 4 or bagNum == -2 then
+						if bagNum >= 0 and bagNum <= 4 then
 							data[temp].inv = (data[temp].inv or 0) + (theBag[bagItem].count or 1)
 						elseif bagNum == 100 then
 							data[temp].equipped = (data[temp].equipped or 0) + (theBag[bagItem].count or 1)
-							if bagItem == 20 then  -- Don't double count equipped ammo
-								data[temp].count = data[temp].count - data[temp].equipped
-							end
 						elseif bagNum == 101 then
 							data[temp].mail = (data[temp].mail or 0) + (theBag[bagItem].count or 1)
 						elseif bagNum == 102 then
@@ -4028,7 +3947,7 @@ function BankItems_Hooktooltip(tooltip)
 	else
 		tooltip:SetScript("OnTooltipSetItem", BankItems_AddTooltipData)
 	end
-	local b = tooltip:GetScript("OnTooltipCleared") 
+	local b = tooltip:GetScript("OnTooltipCleared")
 	if b then
 		tooltip:SetScript("OnTooltipCleared", function(self, ...)
 			-- Credits to Siz on this code
@@ -4038,7 +3957,7 @@ function BankItems_Hooktooltip(tooltip)
 	else
 		tooltip:SetScript("OnTooltipCleared", BankItems_ClearTooltipData)
 	end
-	
+
 	-- Hook some functions...
 	local c = tooltip.SetCurrencyByID
 	tooltip.SetCurrencyByID = function(self, ...)
@@ -4056,7 +3975,7 @@ function BankItems_Hooktooltip(tooltip)
 		BankItems_AddTooltipData(self)
 		tooltip.BankItemsIsCurrency = nil
 	end
-	
+
 	local e = tooltip.SetHyperlink
 	tooltip.SetHyperlink = function(self, ...)
 		e(self, ...)
@@ -4237,7 +4156,7 @@ function BankItems_SaveGuildBankTabard()
 			tabardBackgroundUpper = "Textures\\GuildEmblems\\Background_49_TU_U"
 			tabardBackgroundLower = "Textures\\GuildEmblems\\Background_49_TL_U"
 		end
-		
+
 		local t = BankItems_SaveGuild[selfGuildName]
 		t.tabard = t.tabard or newTable()
 		t.tabard[1] = tabardBackgroundUpper
@@ -4869,7 +4788,6 @@ function BankItems_Options_Init(self, event)
 	BankItems_Save.WindowStyle = BankItems_Save.WindowStyle or 1
 	BankItems_Save.Behavior = BankItems_Save.Behavior or {false, false, false, false}
 	BankItems_Save.Behavior[5] = BankItems_Save.Behavior[5] or false	-- currency bag
-	BankItems_Save.Behavior[6] = BankItems_Save.Behavior[6] or false	-- keyring
 	BankItems_Save.Behavior2 = BankItems_Save.Behavior2 or {true, true, false, true}
 	BankItems_Save.Behavior2[5] = BankItems_Save.Behavior2[5] or false	-- Update for guild banks
 	if BankItems_Save.ExportPrefix == nil then
@@ -5009,12 +4927,12 @@ BankItems_OptionsFrame:SetScript("OnShow", BankItems_Options_OnShow)
 
 do
 	local temp
-	local BANKITEMS_EXPORT_BACKDROP = { 
-		bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", 
+	local BANKITEMS_EXPORT_BACKDROP = {
+		bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
 		edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
 		tile = true,
 		tileSize = 16,
-		edgeSize = 16, 
+		edgeSize = 16,
 	 	insets = { left = 5, right = 5, top = 5, bottom = 5 },
 	}
 
@@ -5181,10 +5099,6 @@ if oGlow and oGlow.RegisterPipe then
 							idx = idx + (mailPage - 1) * 18
 						elseif (bagID == 103) then  -- Adjust for page number
 							idx = idx + (AHPage - 1) * 18
-						end
-						if not theBag[idx] and bagID == 100 and idx == 20 then
-							-- Legacy location where ammo was saved at
-							idx = 0
 						end
 						if theBag[idx] then
 							oGlow:CallFilters('bags', BagContainerAr[bagID][bagItem], theBag[idx].link)
