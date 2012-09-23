@@ -1,6 +1,6 @@
 ﻿--[[*****************************************************************
-	BankItems v40300
-	3rd December 2011
+	BankItems v50001
+	23rd September 2012
 
 	Author: Xinhuan @ US Barthilas Alliance
 	*****************************************************************
@@ -318,9 +318,11 @@ Xinhuan's Note:
 -- TO BE IMPLEMENTED: Void Storage/Bag search filter.
 
 
--- 20 September 2012, by iceeagle Version 50001
+-- 23 September 2012, by Xinhuan @ Barthilas US Alliance: Version 50001
 -- For use with Live Servers v5.0.5.16057.
--- FIXED: Remove Keyring and ranged slot + ammo
+-- UPDATED: Upgrade all saved data to new itemlinks format.
+-- FIXED: Remove Keyring and ranged slot + ammo (thanks iceeagle).
+-- NEW: Add ptBR and itIT localizations.
 
 
 BankItems_Save           = {}     -- table, SavedVariable, can't be local
