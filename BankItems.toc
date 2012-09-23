@@ -1,6 +1,6 @@
 ﻿## Interface: 50001
 ## Title: BankItems v50001
-## Title-zhCN: ???行 BankItems
+## Title-zhCN: 离线银行 BankItems
 ## Title-zhTW: 離線銀行 BankItems
 ## Version: 50001
 ## Notes: View bank, inventory, mail, equipped and guild bank contents from any character anywhere!
