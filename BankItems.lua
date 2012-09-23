@@ -703,11 +703,6 @@ function BankItems_BagItem_OnEnter(self)
 		itemID = itemID + (AHPage - 1) * 18
 	end
 	local item = bankPlayer[format("Bag%d", bagID)][itemID]
-	if bagID == 100 and itemID == 18 then
-		-- Tabard fix
-		item = bankPlayer["Bag100"][19]
-		itemID = 19
-	end
 	if item then
 		BankItems_Quantity = item.count or 1
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -746,6 +741,10 @@ function BankItems_BagItem_OnEnter(self)
 		end
 		GameTooltip:Show()
 	elseif bagID == 100 then
+		if itemID == 18 then
+			-- Tabard fix
+			itemID = 19
+		end
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText(_G[ BANKITEMS_INVSLOT[itemID] ])
 		GameTooltip:Show()
@@ -918,6 +917,7 @@ function BankItems_Frame_OnEvent(self, event, ...)
 		BankItems_UpgradeDataTo24001()
 		BankItems_UpgradeDataToWrath()
 		BankItems_UpgradeDataToCata()
+		BankItems_UpgradeDataToPanda()
 		BankItems_Initialize()
 		BankItems_Generate_ItemCache()
 		self:UnregisterEvent(event)
@@ -925,6 +925,7 @@ function BankItems_Frame_OnEvent(self, event, ...)
 		BankItems_UpgradeDataTo24001 = nil
 		BankItems_UpgradeDataToWrath = nil
 		BankItems_UpgradeDataToCata = nil
+		BankItems_UpgradeDataToPanda = nil
 		BankItems_Initialize = nil
 
 	elseif event == "VARIABLES_LOADED" then
@@ -2116,6 +2117,66 @@ function BankItems_UpgradeDataToCata()
 	BankItems_Save.Upgraded = 4
 end
 
+-- The itemlink format has actually been changed in patch 4.3
+function BankItems_UpgradeDataToPanda()
+	if TOC < 50001 then return end
+	if not BankItems_Save then return end
+	if BankItems_Save.Upgraded and BankItems_Save.Upgraded >= 5 then return end
+
+	local bagString
+	for key, value in pairs(BankItems_Save) do
+		if type(value) == "table" and key ~= "Behavior" and key ~= "Behavior2" then
+			for num = 1, 28 do
+				if value[num] then
+					if value[num].link then
+						value[num].link = gsub(value[num].link, "item:([-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-)|h%[", "item:%1:0|h[")
+					end
+				end
+			end
+			-- Delete keyring data
+			value["Bag-2"] = nil
+			for _, bagNum in ipairs(BAGNUMBERS) do
+				bagString = format("Bag%d", bagNum)
+				if value[bagString] then
+					if value[bagString].link then
+						value[bagString].link = gsub(value[bagString].link, "item:([-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-)|h%[", "item:%1:0|h[")
+					end
+					for bagItem = 0, max(value[bagString].size, #value[bagString]) do
+						if value[bagString][bagItem] then
+							if type(value[bagString][bagItem].link) == "string" then
+								value[bagString][bagItem].link = gsub(value[bagString][bagItem].link, "item:([-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-)|h%[", "item:%1:0|h[")
+							end
+						end
+					end
+					if bagNum == 100 then
+						-- Move Tabard in slot 19 to slot 18, if any
+						value[bagString][18] = value[bagString][19]
+						value[bagString].size = 18
+						-- Delete legacy slots if any
+						value[bagString][0] = nil
+						value[bagString][19] = nil
+						value[bagString][20] = nil
+					end
+				end
+			end
+		end
+	end
+	for key, value in pairs(BankItems_SaveGuild) do
+		for i = 1, MAX_GUILDBANK_TABS do
+			if value[i] then
+				for j = 1, 98 do
+					if value[i][j] then
+						if value[i][j].link then
+							value[i][j].link = gsub(value[i][j].link, "item:([-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-)|h%[", "item:%1:0|h[")
+						end
+					end
+				end
+			end
+		end
+	end
+	BankItems_Save.Upgraded = 5
+end
+
 function BankItems_SlashHandler(msg)
 	BankItems_CreateFrames()
 
@@ -2526,11 +2587,16 @@ function BankItems_SaveInvItems(bagID)
 		theBag.icon = "Interface\\Icons\\INV_Shirt_White_01"
 		theBag.size = 18
 		for invNum = 1, 18 do
-			local itemLink = GetInventoryItemLink("player", invNum)
+			local realInvNum = invNum
+			if invNum == 18 then
+				-- Save tabard to slot 18
+				realInvNum = 19
+			end
+			local itemLink = GetInventoryItemLink("player", realInvNum)
 			if itemLink then
 				theBag[invNum] = theBag[invNum] or newTable()
 				theBag[invNum].link = itemLink
-				local count = GetInventoryItemCount("player", invNum)
+				local count = GetInventoryItemCount("player", realInvNum)
 				theBag[invNum].count = count and count > 1 and count or nil
 			else
 				theBag[invNum] = delTable(theBag[invNum])
@@ -2818,10 +2884,6 @@ function BankItems_PopulateBag(bagID)
 					BankItems_PrevAHButton:Hide()
 				end
 			end
-			if bagID == 100 and idx == 18 then
-				-- Tabard fix
-				idx = 19
-			end
 			if theBag[idx] then
 				if bagID == 102 then
 					button.texture:SetTexture(theBag[idx].icon)
@@ -2852,6 +2914,10 @@ function BankItems_PopulateBag(bagID)
 				end
 			else
 				if bagID == 100 then
+					if idx == 18 then
+						-- Tabard fix
+						idx = 19
+					end
 					_, textureName = GetInventorySlotInfo(BANKITEMS_INVSLOT[idx])
 					button.texture:SetTexture(textureName)
 				else
