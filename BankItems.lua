@@ -447,6 +447,47 @@ local TooltipList = {
 	"TooltipExchange_TooltipShow", -- TooltipExchange support
 }
 
+-- Localize more frames to see if it fixes the Lua interpreter errors on macs
+local BankItems_MoneyFrame
+local BankItems_MoneyFrameTotal
+local BankItems_ShowAllRealms_Check
+local BankItems_ShowOppositeFaction_Check
+local BankItems_UserDropdown
+local BankItems_ExportButton
+local BankItems_SearchButton
+local BankItems_SearchBox
+local BankItems_NextMailButton
+local BankItems_PrevMailButton
+local BankItems_NextAHButton
+local BankItems_PrevAHButton
+local BankItems_GBFrame_MoneyFrame
+local BankItems_GuildDropdown
+local BankItems_ShowAllRealms_GBCheck
+local BankItems_ShowOppositeFaction_GBCheck
+local BankItems_GBExportButton
+local BankItems_GBEmblemFrame
+local BankItems_MinimapButton
+local BankItems_OptionsFrame_LockWindow
+local BankItems_OptionsFrame_MinimapButton
+local BankItems_OptionsFrame_WindowStyle
+local BankItems_OptionsFrame_BagParent
+local BankItems_OptionsFrame_TooltipInfo
+local BankItems_GTTDropDown
+local BankItems_OptionsFrame_TTSoulbound
+local BankItems_BehaviorDropDown
+local BankItems_ButtonRadiusSlider
+local BankItems_ButtonPosSlider
+local BankItems_TransparencySlider
+local BankItems_ScaleSlider
+local BankItems_ExportFrame_GroupData
+local BankItems_ExportFrame_ShowBagPrefix
+local BankItems_ExportFrame_SearchDropDown
+local BankItems_ExportFrame_SearchTextbox
+local BankItems_ExportFrame_SearchAllRealms
+local BankItems_ExportFrame_ResetButton
+local BankItems_ExportFrame_Scroll
+local BankItems_ExportFrame_ScrollText
+
 
 -------------------------------------------------
 -- Constants for the keybindings menu
@@ -1262,7 +1303,7 @@ function BankItems_CreateFrames()
 	BagButtonAr[103]:SetPoint("TOPLEFT", BagButtonAr[100], "BOTTOMLEFT", 0, 0)
 
 	-- Create the Money frame
-	CreateFrame("Frame", "BankItems_MoneyFrame", BankItems_Frame, "SmallMoneyFrameTemplate")
+	BankItems_MoneyFrame = CreateFrame("Frame", "BankItems_MoneyFrame", BankItems_Frame, "SmallMoneyFrameTemplate")
 	BankItems_MoneyFrame:SetPoint("BOTTOMRIGHT", -14, 20)
 	BankItems_MoneyFrame:UnregisterAllEvents()
 	BankItems_MoneyFrame:SetScript("OnEvent", nil)
@@ -1276,7 +1317,7 @@ function BankItems_CreateFrames()
 	}
 
 	-- Create the Money Total frame
-	CreateFrame("Frame", "BankItems_MoneyFrameTotal", BankItems_Frame, "SmallMoneyFrameTemplate")
+	BankItems_MoneyFrameTotal = CreateFrame("Frame", "BankItems_MoneyFrameTotal", BankItems_Frame, "SmallMoneyFrameTemplate")
 	BankItems_MoneyFrameTotal:SetPoint("BOTTOMLEFT", 38, 20)
 	BankItems_MoneyFrameTotal:UnregisterAllEvents()
 	BankItems_MoneyFrameTotal:SetScript("OnEvent", nil)
@@ -1339,7 +1380,7 @@ function BankItems_CreateFrames()
 	end
 
 	-- Create the Show All Realms checkbox
-	CreateFrame("CheckButton", "BankItems_ShowAllRealms_Check", BankItems_Frame, "UICheckButtonTemplate")
+	BankItems_ShowAllRealms_Check = CreateFrame("CheckButton", "BankItems_ShowAllRealms_Check", BankItems_Frame, "UICheckButtonTemplate")
 	BankItems_ShowAllRealms_Check:SetPoint("BOTTOMLEFT", 30, 40)
 	BankItems_ShowAllRealms_Check:SetWidth(16)
 	BankItems_ShowAllRealms_Check:SetHeight(16)
@@ -1365,7 +1406,7 @@ function BankItems_CreateFrames()
 	end)
 
 	-- Create the Show Opposite Faction checkbox
-	CreateFrame("CheckButton", "BankItems_ShowOppositeFaction_Check", BankItems_Frame, "UICheckButtonTemplate")
+	BankItems_ShowOppositeFaction_Check = CreateFrame("CheckButton", "BankItems_ShowOppositeFaction_Check", BankItems_Frame, "UICheckButtonTemplate")
 	BankItems_ShowOppositeFaction_Check:SetPoint("BOTTOMLEFT", 30, 54)
 	BankItems_ShowOppositeFaction_Check:SetWidth(16)
 	BankItems_ShowOppositeFaction_Check:SetHeight(16)
@@ -1389,14 +1430,14 @@ function BankItems_CreateFrames()
 	end)
 
 	-- Create the User Dropdown
-	CreateFrame("Frame", "BankItems_UserDropdown", BankItems_Frame, "UIDropDownMenuTemplate")
+	BankItems_UserDropdown = CreateFrame("Frame", "BankItems_UserDropdown", BankItems_Frame, "UIDropDownMenuTemplate")
 	BankItems_UserDropdown:SetPoint("TOPRIGHT", BankItems_Frame, "BOTTOMRIGHT", -65, 69)
 	BankItems_UserDropdown:SetHitRectInsets(16, 16, 0, 0)
 	UIDropDownMenu_SetWidth(BankItems_UserDropdown, 140)
 	UIDropDownMenu_EnableDropDown(BankItems_UserDropdown)
 
 	-- Create the Export Button
-	CreateFrame("Button", "BankItems_ExportButton", BankItems_Frame)
+	BankItems_ExportButton = CreateFrame("Button", "BankItems_ExportButton", BankItems_Frame)
 	BankItems_ExportButton:SetWidth(32)
 	BankItems_ExportButton:SetHeight(32)
 	BankItems_ExportButton:SetPoint("TOPRIGHT", BankItems_Frame, "BOTTOMRIGHT", -46, 71)
@@ -1406,7 +1447,7 @@ function BankItems_CreateFrames()
 	BankItems_ExportButton:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight")
 
 	-- Create the Search Button
-	CreateFrame("Button", "BankItems_SearchButton", BankItems_Frame)
+	BankItems_SearchButton = CreateFrame("Button", "BankItems_SearchButton", BankItems_Frame)
 	BankItems_SearchButton:SetWidth(32)
 	BankItems_SearchButton:SetHeight(32)
 	BankItems_SearchButton:SetPoint("TOPRIGHT", BankItems_Frame, "BOTTOMRIGHT", -16, 71)
@@ -1416,7 +1457,7 @@ function BankItems_CreateFrames()
 	BankItems_SearchButton:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight")
 
 	-- Create the quick search textbox
-	CreateFrame("EditBox", "BankItems_SearchBox", BankItems_Frame, "BagSearchBoxTemplate")
+	BankItems_SearchBox = CreateFrame("EditBox", "BankItems_SearchBox", BankItems_Frame, "BagSearchBoxTemplate")
 	BankItems_SearchBox:SetMaxLetters(15)
 	BankItems_SearchBox:SetWidth(130)
 	BankItems_SearchBox:SetHeight(20)
@@ -1424,7 +1465,7 @@ function BankItems_CreateFrames()
 	tinsert(ITEM_SEARCHBAR_LIST, "BankItems_SearchBox")
 
 	-- Create the Next Mail page button in bag 101
-	CreateFrame("Button", "BankItems_NextMailButton", BagContainerAr[101])
+	BankItems_NextMailButton = CreateFrame("Button", "BankItems_NextMailButton", BagContainerAr[101])
 	BankItems_NextMailButton:SetWidth(32)
 	BankItems_NextMailButton:SetHeight(32)
 	BankItems_NextMailButton:SetPoint("TOPLEFT", 70, -22)
@@ -1434,7 +1475,7 @@ function BankItems_CreateFrames()
 	BankItems_NextMailButton:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight")
 
 	-- Create the Prev Mail page button in bag 101
-	CreateFrame("Button", "BankItems_PrevMailButton", BagContainerAr[101])
+	BankItems_PrevMailButton = CreateFrame("Button", "BankItems_PrevMailButton", BagContainerAr[101])
 	BankItems_PrevMailButton:SetWidth(32)
 	BankItems_PrevMailButton:SetHeight(32)
 	BankItems_PrevMailButton:SetPoint("TOPLEFT", 45, -22)
@@ -1450,7 +1491,7 @@ function BankItems_CreateFrames()
 	BagContainerAr[101].mailtext:SetJustifyH("RIGHT")
 
 	-- Create the Next AH page button in bag 103
-	CreateFrame("Button", "BankItems_NextAHButton", BagContainerAr[103])
+	BankItems_NextAHButton = CreateFrame("Button", "BankItems_NextAHButton", BagContainerAr[103])
 	BankItems_NextAHButton:SetWidth(32)
 	BankItems_NextAHButton:SetHeight(32)
 	BankItems_NextAHButton:SetPoint("TOPLEFT", 70, -22)
@@ -1460,7 +1501,7 @@ function BankItems_CreateFrames()
 	BankItems_NextAHButton:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight")
 
 	-- Create the Prev AH page button in bag 103
-	CreateFrame("Button", "BankItems_PrevAHButton", BagContainerAr[103])
+	BankItems_PrevAHButton = CreateFrame("Button", "BankItems_PrevAHButton", BagContainerAr[103])
 	BankItems_PrevAHButton:SetWidth(32)
 	BankItems_PrevAHButton:SetHeight(32)
 	BankItems_PrevAHButton:SetPoint("TOPLEFT", 45, -22)
@@ -1555,7 +1596,7 @@ function BankItems_CreateFrames()
 	end
 
 	-- Create the Money frame
-	CreateFrame("Frame", "BankItems_GBFrame_MoneyFrame", BankItems_GBFrame, "SmallMoneyFrameTemplate")
+	BankItems_GBFrame_MoneyFrame = CreateFrame("Frame", "BankItems_GBFrame_MoneyFrame", BankItems_GBFrame, "SmallMoneyFrameTemplate")
 	BankItems_GBFrame_MoneyFrame:SetPoint("BOTTOMRIGHT", -4, 16)
 	BankItems_GBFrame_MoneyFrame:UnregisterAllEvents()
 	BankItems_GBFrame_MoneyFrame:SetScript("OnEvent", nil)
@@ -1610,14 +1651,14 @@ function BankItems_CreateFrames()
 	temp:SetPoint("TOPRIGHT", 3, -8)
 
 	-- Create the Guild Dropdown
-	CreateFrame("Frame", "BankItems_GuildDropdown", BankItems_GBFrame, "UIDropDownMenuTemplate")
+	BankItems_GuildDropdown = CreateFrame("Frame", "BankItems_GuildDropdown", BankItems_GBFrame, "UIDropDownMenuTemplate")
 	BankItems_GuildDropdown:SetPoint("TOPLEFT", 8, -38)
 	BankItems_GuildDropdown:SetHitRectInsets(16, 16, 0, 0)
 	UIDropDownMenu_SetWidth(BankItems_GuildDropdown, 200)
 	UIDropDownMenu_EnableDropDown(BankItems_GuildDropdown)
 
 	-- Create the Show All Realms checkbox
-	CreateFrame("CheckButton", "BankItems_ShowAllRealms_GBCheck", BankItems_GBFrame, "UICheckButtonTemplate")
+	BankItems_ShowAllRealms_GBCheck = CreateFrame("CheckButton", "BankItems_ShowAllRealms_GBCheck", BankItems_GBFrame, "UICheckButtonTemplate")
 	BankItems_ShowAllRealms_GBCheck:SetPoint("BOTTOMLEFT", 24, 34)
 	BankItems_ShowAllRealms_GBCheck:SetWidth(16)
 	BankItems_ShowAllRealms_GBCheck:SetHeight(16)
@@ -1643,7 +1684,7 @@ function BankItems_CreateFrames()
 	end)
 
 	-- Create the Show Opposite Faction checkbox
-	CreateFrame("CheckButton", "BankItems_ShowOppositeFaction_GBCheck", BankItems_GBFrame, "UICheckButtonTemplate")
+	BankItems_ShowOppositeFaction_GBCheck = CreateFrame("CheckButton", "BankItems_ShowOppositeFaction_GBCheck", BankItems_GBFrame, "UICheckButtonTemplate")
 	BankItems_ShowOppositeFaction_GBCheck:SetPoint("BOTTOMLEFT", 24, 45)
 	BankItems_ShowOppositeFaction_GBCheck:SetWidth(16)
 	BankItems_ShowOppositeFaction_GBCheck:SetHeight(16)
@@ -1667,7 +1708,7 @@ function BankItems_CreateFrames()
 	end)
 
 	-- Create the Export Button
-	CreateFrame("Button", "BankItems_GBExportButton", BankItems_GBFrame)
+	BankItems_GBExportButton = CreateFrame("Button", "BankItems_GBExportButton", BankItems_GBFrame)
 	BankItems_GBExportButton:SetWidth(32)
 	BankItems_GBExportButton:SetHeight(32)
 	BankItems_GBExportButton:SetPoint("BOTTOMRIGHT", -15, 32)
@@ -1684,7 +1725,7 @@ function BankItems_CreateFrames()
 	end)
 
 	-- Create the tabard frame
-	CreateFrame("Frame", "BankItems_GBEmblemFrame", BankItems_GBFrame)
+	BankItems_GBEmblemFrame = CreateFrame("Frame", "BankItems_GBEmblemFrame", BankItems_GBFrame)
 	BankItems_GBEmblemFrame:SetWidth(80)
 	BankItems_GBEmblemFrame:SetHeight(60)
 	BankItems_GBEmblemFrame:SetPoint("LEFT", BankItems_GuildDropdown, "RIGHT", -40, 6)
@@ -4516,7 +4557,7 @@ end
 ---------------------------------------------------------------------------------------
 -- Minimap Button
 
-CreateFrame("Button", "BankItems_MinimapButton", Minimap)
+BankItems_MinimapButton = CreateFrame("Button", "BankItems_MinimapButton", Minimap)
 BankItems_MinimapButton:EnableMouse(true)
 BankItems_MinimapButton:SetMovable(false)
 BankItems_MinimapButton:SetFrameStrata("LOW")
@@ -4625,7 +4666,7 @@ do
 	temp:SetText(L["BankItems Options"])
 
 	-- Lock Window checkbox
-	CreateFrame("CheckButton", "BankItems_OptionsFrame_LockWindow", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
+	BankItems_OptionsFrame_LockWindow = CreateFrame("CheckButton", "BankItems_OptionsFrame_LockWindow", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
 	BankItems_OptionsFrame_LockWindow:SetPoint("TOPLEFT", 16, -35)
 	BankItems_OptionsFrame_LockWindow:SetHitRectInsets(0, -300, 0, 0)
 	BankItems_OptionsFrame_LockWindowText:SetText(L["Lock main window from being moved"])
@@ -4643,7 +4684,7 @@ do
 	end)
 
 	-- Minimap Button checkbox
-	CreateFrame("CheckButton", "BankItems_OptionsFrame_MinimapButton", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
+	BankItems_OptionsFrame_MinimapButton = CreateFrame("CheckButton", "BankItems_OptionsFrame_MinimapButton", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
 	BankItems_OptionsFrame_MinimapButton:SetPoint("TOPLEFT", 16, -57)
 	BankItems_OptionsFrame_MinimapButton:SetHitRectInsets(0, -300, 0, 0)
 	BankItems_OptionsFrame_MinimapButtonText:SetText(L["Show the minimap button"])
@@ -4659,7 +4700,7 @@ do
 	end)
 
 	-- Window Style checkbox
-	CreateFrame("CheckButton", "BankItems_OptionsFrame_WindowStyle", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
+	BankItems_OptionsFrame_WindowStyle = CreateFrame("CheckButton", "BankItems_OptionsFrame_WindowStyle", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
 	BankItems_OptionsFrame_WindowStyle:SetPoint("TOPLEFT", 16, -79)
 	BankItems_OptionsFrame_WindowStyle:SetHitRectInsets(0, -300, 0, 0)
 	BankItems_OptionsFrame_WindowStyleText:SetText(L["Open BankItems with Blizzard windows"])
@@ -4679,7 +4720,7 @@ do
 	end)
 
 	-- Bag Parent checkbox
-	CreateFrame("CheckButton", "BankItems_OptionsFrame_BagParent", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
+	BankItems_OptionsFrame_BagParent = CreateFrame("CheckButton", "BankItems_OptionsFrame_BagParent", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
 	BankItems_OptionsFrame_BagParent:SetPoint("TOPLEFT", 16, -101)
 	BankItems_OptionsFrame_BagParent:SetHitRectInsets(0, -300, 0, 0)
 	BankItems_OptionsFrame_BagParentText:SetText(L["Open BankItems bags with Blizzard bags"])
@@ -4704,7 +4745,7 @@ do
 	end)
 
 	-- Add Tooltip Info checkbox
-	CreateFrame("CheckButton", "BankItems_OptionsFrame_TooltipInfo", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
+	BankItems_OptionsFrame_TooltipInfo = CreateFrame("CheckButton", "BankItems_OptionsFrame_TooltipInfo", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
 	BankItems_OptionsFrame_TooltipInfo:SetPoint("TOPLEFT", 16, -123)
 	BankItems_OptionsFrame_TooltipInfo:SetHitRectInsets(0, -300, 0, 0)
 	BankItems_OptionsFrame_TooltipInfoText:SetText(L["Show extra item tooltip information"])
@@ -4732,7 +4773,7 @@ do
 	end)
 
 	-- Guildtooltip dropdown
-	CreateFrame("Frame", "BankItems_GTTDropDown", BankItems_OptionsFrame, "UIDropDownMenuTemplate")
+	BankItems_GTTDropDown = CreateFrame("Frame", "BankItems_GTTDropDown", BankItems_OptionsFrame, "UIDropDownMenuTemplate")
 	BankItems_GTTDropDown:SetPoint("TOPLEFT", 25, -157)
 	BankItems_GTTDropDown:SetHitRectInsets(16, 16, 0, 0)
 	UIDropDownMenu_SetWidth(BankItems_GTTDropDown, 300)
@@ -4742,7 +4783,7 @@ do
 	BankItems_GTTDropDownLabel:SetText(L["Include the following guild banks:"])
 
 	-- Ignore unstackable soulbound items
-	CreateFrame("CheckButton", "BankItems_OptionsFrame_TTSoulbound", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
+	BankItems_OptionsFrame_TTSoulbound = CreateFrame("CheckButton", "BankItems_OptionsFrame_TTSoulbound", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
 	BankItems_OptionsFrame_TTSoulbound:SetPoint("TOPLEFT", 41, -184)
 	BankItems_OptionsFrame_TTSoulbound:SetHitRectInsets(0, -300, 0, 0)
 	BankItems_OptionsFrame_TTSoulboundText:SetText(L["Ignore unstackable soulbound items"])
@@ -4753,7 +4794,7 @@ do
 	end)
 
 	-- Behavior dropdown
-	CreateFrame("Frame", "BankItems_BehaviorDropDown", BankItems_OptionsFrame, "UIDropDownMenuTemplate")
+	BankItems_BehaviorDropDown = CreateFrame("Frame", "BankItems_BehaviorDropDown", BankItems_OptionsFrame, "UIDropDownMenuTemplate")
 	BankItems_BehaviorDropDown:SetPoint("TOPLEFT", 5, -224)
 	BankItems_BehaviorDropDown:SetHitRectInsets(16, 16, 0, 0)
 	UIDropDownMenu_SetWidth(BankItems_BehaviorDropDown, 320)
@@ -4763,7 +4804,7 @@ do
 	BankItems_BehaviorDropDownLabel:SetText(L[ [[On the command "/bi":]] ])
 
 	-- Minimap Button Radius slider
-	CreateFrame("Slider", "BankItems_ButtonRadiusSlider", BankItems_OptionsFrame, "OptionsSliderTemplate")
+	BankItems_ButtonRadiusSlider = CreateFrame("Slider", "BankItems_ButtonRadiusSlider", BankItems_OptionsFrame, "OptionsSliderTemplate")
 	BankItems_ButtonRadiusSlider:SetWidth(335)
 	BankItems_ButtonRadiusSlider:SetHeight(16)
 	BankItems_ButtonRadiusSlider:SetPoint("TOPLEFT", 25, -268)
@@ -4778,7 +4819,7 @@ do
 	end)
 
 	-- Minimap Button Position slider
-	CreateFrame("Slider", "BankItems_ButtonPosSlider", BankItems_OptionsFrame, "OptionsSliderTemplate")
+	BankItems_ButtonPosSlider = CreateFrame("Slider", "BankItems_ButtonPosSlider", BankItems_OptionsFrame, "OptionsSliderTemplate")
 	BankItems_ButtonPosSlider:SetWidth(335)
 	BankItems_ButtonPosSlider:SetHeight(16)
 	BankItems_ButtonPosSlider:SetPoint("TOPLEFT", 25, -301)
@@ -4793,7 +4834,7 @@ do
 	end)
 
 	-- Transparency slider
-	CreateFrame("Slider", "BankItems_TransparencySlider", BankItems_OptionsFrame, "OptionsSliderTemplate")
+	BankItems_TransparencySlider = CreateFrame("Slider", "BankItems_TransparencySlider", BankItems_OptionsFrame, "OptionsSliderTemplate")
 	BankItems_TransparencySlider:SetWidth(335)
 	BankItems_TransparencySlider:SetHeight(16)
 	BankItems_TransparencySlider:SetPoint("TOPLEFT", 25, -334)
@@ -4809,7 +4850,7 @@ do
 	end)
 
 	-- Scale slider
-	CreateFrame("Slider", "BankItems_ScaleSlider", BankItems_OptionsFrame, "OptionsSliderTemplate")
+	BankItems_ScaleSlider = CreateFrame("Slider", "BankItems_ScaleSlider", BankItems_OptionsFrame, "OptionsSliderTemplate")
 	BankItems_ScaleSlider:SetWidth(335)
 	BankItems_ScaleSlider:SetHeight(16)
 	BankItems_ScaleSlider:SetPoint("TOPLEFT", 25, -367)
@@ -5022,7 +5063,7 @@ do
 	temp:SetText(BANKITEMS_VERSIONTEXT)
 
 	-- Group Data checkbox
-	CreateFrame("CheckButton", "BankItems_ExportFrame_GroupData", BankItems_ExportFrame, "OptionsCheckButtonTemplate")
+	BankItems_ExportFrame_GroupData = CreateFrame("CheckButton", "BankItems_ExportFrame_GroupData", BankItems_ExportFrame, "OptionsCheckButtonTemplate")
 	BankItems_ExportFrame_GroupData:SetPoint("BOTTOMLEFT", 5, 5)
 	BankItems_ExportFrame_GroupData:SetHitRectInsets(0, -100, 3, 0)
 	BankItems_ExportFrame_GroupDataText:SetText(L["Group similar items"])
@@ -5039,7 +5080,7 @@ do
 	end)
 
 	-- Show Bag Prefix checkbox
-	CreateFrame("CheckButton", "BankItems_ExportFrame_ShowBagPrefix", BankItems_ExportFrame, "OptionsCheckButtonTemplate")
+	BankItems_ExportFrame_ShowBagPrefix = CreateFrame("CheckButton", "BankItems_ExportFrame_ShowBagPrefix", BankItems_ExportFrame, "OptionsCheckButtonTemplate")
 	BankItems_ExportFrame_ShowBagPrefix:SetPoint("BOTTOMLEFT", 5, 25)
 	BankItems_ExportFrame_ShowBagPrefix:SetHitRectInsets(0, -100, 0, 0)
 	BankItems_ExportFrame_ShowBagPrefixText:SetText(L["Show bag prefix"])
@@ -5056,7 +5097,7 @@ do
 	end)
 
 	-- Search Filter dropdown
-	CreateFrame("Frame", "BankItems_ExportFrame_SearchDropDown", BankItems_ExportFrame, "UIDropDownMenuTemplate")
+	BankItems_ExportFrame_SearchDropDown = CreateFrame("Frame", "BankItems_ExportFrame_SearchDropDown", BankItems_ExportFrame, "UIDropDownMenuTemplate")
 	BankItems_ExportFrame_SearchDropDown:SetPoint("BOTTOMLEFT", -9, 45)
 	BankItems_ExportFrame_SearchDropDown:SetHitRectInsets(16, 16, 0, 0)
 	UIDropDownMenu_SetWidth(BankItems_ExportFrame_SearchDropDown, 150)
@@ -5078,7 +5119,7 @@ do
 	BankItems_ExportFrame_SearchDropDownText:SetText(L["Search these bags..."])
 
 	-- Search editbox
-	CreateFrame("EditBox", "BankItems_ExportFrame_SearchTextbox", BankItems_ExportFrame, "InputBoxTemplate")
+	BankItems_ExportFrame_SearchTextbox = CreateFrame("EditBox", "BankItems_ExportFrame_SearchTextbox", BankItems_ExportFrame, "InputBoxTemplate")
 	BankItems_ExportFrame_SearchTextbox:SetWidth(167)
 	BankItems_ExportFrame_SearchTextbox:SetHeight(16)
 	BankItems_ExportFrame_SearchTextbox:SetPoint("BOTTOMRIGHT", -10, 35)
@@ -5094,7 +5135,7 @@ do
 	end)
 
 	-- Search All Realms checkbox
-	CreateFrame("CheckButton", "BankItems_ExportFrame_SearchAllRealms", BankItems_ExportFrame, "OptionsCheckButtonTemplate")
+	BankItems_ExportFrame_SearchAllRealms = CreateFrame("CheckButton", "BankItems_ExportFrame_SearchAllRealms", BankItems_ExportFrame, "OptionsCheckButtonTemplate")
 	BankItems_ExportFrame_SearchAllRealms:SetPoint("TOPLEFT", BankItems_ExportFrame_SearchTextbox, "BOTTOMLEFT", -10, 3)
 	BankItems_ExportFrame_SearchAllRealms:SetHitRectInsets(0, -60, 0, 0)
 	BankItems_ExportFrame_SearchAllRealmsText:SetText(L["All Realms"])
@@ -5109,7 +5150,7 @@ do
 	end)
 
 	-- Reset/Search button
-	CreateFrame("Button", "BankItems_ExportFrame_ResetButton", BankItems_ExportFrame, "UIPanelButtonTemplate")
+	BankItems_ExportFrame_ResetButton = CreateFrame("Button", "BankItems_ExportFrame_ResetButton", BankItems_ExportFrame, "UIPanelButtonTemplate")
 	BankItems_ExportFrame_ResetButton:SetWidth(80)
 	BankItems_ExportFrame_ResetButton:SetHeight(24)
 	BankItems_ExportFrame_ResetButton:SetPoint("BOTTOMRIGHT", -10, 10)
@@ -5127,12 +5168,12 @@ do
 	end)
 
 	-- Main scrollframe to display results
-	CreateFrame("ScrollFrame", "BankItems_ExportFrame_Scroll", BankItems_ExportFrame, "UIPanelScrollFrameTemplate")
+	BankItems_ExportFrame_Scroll = CreateFrame("ScrollFrame", "BankItems_ExportFrame_Scroll", BankItems_ExportFrame, "UIPanelScrollFrameTemplate")
 	BankItems_ExportFrame_Scroll:SetToplevel(true)
 	BankItems_ExportFrame_Scroll:SetWidth(455)
 	BankItems_ExportFrame_Scroll:SetHeight(300)
 	BankItems_ExportFrame_Scroll:SetPoint("TOP", -10, -20)
-		CreateFrame("EditBox", "BankItems_ExportFrame_ScrollText", BankItems_ExportFrame)
+		BankItems_ExportFrame_ScrollText = CreateFrame("EditBox", "BankItems_ExportFrame_ScrollText", BankItems_ExportFrame)
 		BankItems_ExportFrame_ScrollText:SetWidth(450)
 		BankItems_ExportFrame_ScrollText:SetHeight(294)
 		BankItems_ExportFrame_ScrollText:SetMaxLetters(99999)
