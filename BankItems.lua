@@ -586,139 +586,199 @@ function BankItems_Bag_OnClick(self, button)
 		return
 	end
 
-	-- Rest of this code is copied from ContainerFrame.lua, modified slightly for size/links
 	local bagFrame = BagContainerAr[bagID]
-
 	if ( bagFrame:IsVisible() ) then
 		bagFrame:Hide()
 		return
 	end
 
 	-- Generate the frame
-	local bagName = bagFrame:GetName()
-	local bgTextureTop = getglobal(bagName.."BackgroundTop")
-	local bgTextureMiddle = getglobal(bagName.."BackgroundMiddle1")
-	local bgTextureBottom = getglobal(bagName.."BackgroundBottom")
-	local columns = NUM_CONTAINER_COLUMNS
+	local frame = bagFrame
 	local size = theBag.size
-	local rows = ceil(size / columns)
+	
+	-- Rest of this code is copied from ContainerFrame.lua, modified slightly for size/links
+	local name = frame:GetName();
+	local bgTextureTop = _G[name.."BackgroundTop"];
+	local bgTextureMiddle = _G[name.."BackgroundMiddle1"];
+	local bgTextureMiddle2 = _G[name.."BackgroundMiddle2"];
+	local bgTextureBottom = _G[name.."BackgroundBottom"];
+	local bgTexture1Slot = _G[name.."Background1Slot"];
+	local columns = NUM_CONTAINER_COLUMNS;
+	local rows = ceil(size / columns);
+	-- if id = 0 then its the backpack
+	if ( bagID == 0 ) then
+		bgTexture1Slot:Hide();
+		--_G[name.."MoneyFrame"]:Show();
+		-- Set Backpack texture
+		bgTextureTop:SetTexture("Interface\\ContainerFrame\\UI-BackpackBackground");
+		bgTextureTop:SetHeight(256);
+		bgTextureTop:SetTexCoord(0, 1, 0, 1);
+		bgTextureTop:Show();
 
-	-- Set whether or not its a bank bag
-	local bagTextureSuffix = ""
-	if ( bagID > NUM_BAG_FRAMES ) then
-		bagTextureSuffix = "-Bank"
-	end
-
-	-- Set textures
-	bgTextureTop:SetTexture("Interface\\ContainerFrame\\UI-Bag-Components"..bagTextureSuffix)
-	for i=1, MAX_BG_TEXTURES do
-		getglobal(bagName.."BackgroundMiddle"..i):SetTexture("Interface\\ContainerFrame\\UI-Bag-Components"..bagTextureSuffix)
-		getglobal(bagName.."BackgroundMiddle"..i):Hide()
-	end
-	bgTextureBottom:SetTexture("Interface\\ContainerFrame\\UI-Bag-Components"..bagTextureSuffix)
-
-	local bgTextureCount, height
-	local rowHeight = 41
-	-- Subtract one, since the top texture contains one row already
-	local remainingRows = rows-1
-
-	-- See if the bag needs the texture with two slots at the top
-	local isPlusTwoBag
-	if ( mod(size,columns) == 2 ) then
-		isPlusTwoBag = 1
-	end
-
-	-- Bag background display stuff
-	if ( isPlusTwoBag ) then
-		bgTextureTop:SetTexCoord(0, 1, 0.189453125, 0.330078125)
-		bgTextureTop:SetHeight(72)
-	else
-		if ( rows == 1 ) then
-			-- If only one row chop off the bottom of the texture
-			bgTextureTop:SetTexCoord(0, 1, 0.00390625, 0.16796875)
-			bgTextureTop:SetHeight(86)
-		else
-			bgTextureTop:SetTexCoord(0, 1, 0.00390625, 0.18359375)
-			bgTextureTop:SetHeight(94)
-		end
-	end
-	-- Calculate the number of background textures we're going to need
-	bgTextureCount = ceil(remainingRows/ROWS_IN_BG_TEXTURE)
-
-	local middleBgHeight = 0
-	-- If one row only special case
-	if ( rows == 1 ) then
-		bgTextureBottom:SetPoint("TOP", bgTextureMiddle:GetName(), "TOP", 0, 0)
-		bgTextureBottom:Show()
-		-- Hide middle bg textures
+		-- Hide unused textures
 		for i=1, MAX_BG_TEXTURES do
-			getglobal(bagName.."BackgroundMiddle"..i):Hide()
+			_G[name.."BackgroundMiddle"..i]:Hide();
 		end
+		bgTextureBottom:Hide();
+		frame:SetHeight(BACKPACK_HEIGHT);
 	else
-		-- Try to cycle all the middle bg textures
-		local firstRowPixelOffset = 9
-		local firstRowTexCoordOffset = 0.353515625
-		for i=1, bgTextureCount do
-			bgTextureMiddle = getglobal(bagName.."BackgroundMiddle"..i)
-			if ( remainingRows > ROWS_IN_BG_TEXTURE ) then
-				-- If more rows left to draw than can fit in a texture then draw the max possible
-				height = ( ROWS_IN_BG_TEXTURE*rowHeight ) + firstRowTexCoordOffset
-				bgTextureMiddle:SetHeight(height)
-				bgTextureMiddle:SetTexCoord(0, 1, firstRowTexCoordOffset, ( height/BG_TEXTURE_HEIGHT + firstRowTexCoordOffset) )
-				bgTextureMiddle:Show()
-				remainingRows = remainingRows - ROWS_IN_BG_TEXTURE
-				middleBgHeight = middleBgHeight + height
-			else
-				-- If not its a huge bag
-				bgTextureMiddle:Show()
-				height = remainingRows*rowHeight-firstRowPixelOffset
-				bgTextureMiddle:SetHeight(height)
-				bgTextureMiddle:SetTexCoord(0, 1, firstRowTexCoordOffset, ( height/BG_TEXTURE_HEIGHT + firstRowTexCoordOffset) )
-				middleBgHeight = middleBgHeight + height
+		if (size == 1) then
+			-- Halloween gag gift
+			bgTexture1Slot:Show();
+			bgTextureTop:Hide();
+			bgTextureMiddle:Hide();
+			bgTextureMiddle2:Hide();
+			bgTextureBottom:Hide();
+			--_G[name.."MoneyFrame"]:Hide();
+		else
+			bgTexture1Slot:Hide();
+			bgTextureTop:Show();
+	
+			-- Not the backpack
+			-- Set whether or not its a bank bag
+			local bagTextureSuffix = "";
+			if ( bagID > NUM_BAG_FRAMES ) then
+				bagTextureSuffix = "-Bank";
+			elseif ( bagID == KEYRING_CONTAINER ) then
+				bagTextureSuffix = "-Keyring";
 			end
+			
+			-- Set textures
+			bgTextureTop:SetTexture("Interface\\ContainerFrame\\UI-Bag-Components"..bagTextureSuffix);
+			for i=1, MAX_BG_TEXTURES do
+				_G[name.."BackgroundMiddle"..i]:SetTexture("Interface\\ContainerFrame\\UI-Bag-Components"..bagTextureSuffix);
+				_G[name.."BackgroundMiddle"..i]:Hide();
+			end
+			bgTextureBottom:SetTexture("Interface\\ContainerFrame\\UI-Bag-Components"..bagTextureSuffix);
+			-- Hide the moneyframe since its not the backpack
+			--_G[name.."MoneyFrame"]:Hide();	
+			
+			local bgTextureCount, height;
+			local rowHeight = 41;
+			-- Subtract one, since the top texture contains one row already
+			local remainingRows = rows-1;
+
+			-- See if the bag needs the texture with two slots at the top
+			local isPlusTwoBag;
+			if ( mod(size,columns) == 2 ) then
+				isPlusTwoBag = 1;
+			end
+
+			-- Bag background display stuff
+			if ( isPlusTwoBag ) then
+				bgTextureTop:SetTexCoord(0, 1, 0.189453125, 0.330078125);
+				bgTextureTop:SetHeight(72);
+			else
+				if ( rows == 1 ) then
+					-- If only one row chop off the bottom of the texture
+					bgTextureTop:SetTexCoord(0, 1, 0.00390625, 0.16796875);
+					bgTextureTop:SetHeight(86);
+				else
+					bgTextureTop:SetTexCoord(0, 1, 0.00390625, 0.18359375);
+					bgTextureTop:SetHeight(94);
+				end
+			end
+			-- Calculate the number of background textures we're going to need
+			bgTextureCount = ceil(remainingRows/ROWS_IN_BG_TEXTURE);
+			
+			local middleBgHeight = 0;
+			-- If one row only special case
+			if ( rows == 1 ) then
+				bgTextureBottom:SetPoint("TOP", bgTextureMiddle:GetName(), "TOP", 0, 0);
+				bgTextureBottom:Show();
+				-- Hide middle bg textures
+				for i=1, MAX_BG_TEXTURES do
+					_G[name.."BackgroundMiddle"..i]:Hide();
+				end
+			else
+				-- Try to cycle all the middle bg textures
+				local firstRowPixelOffset = 9;
+				local firstRowTexCoordOffset = 0.353515625;
+				for i=1, bgTextureCount do
+					bgTextureMiddle = _G[name.."BackgroundMiddle"..i];
+					if ( remainingRows > ROWS_IN_BG_TEXTURE ) then
+						-- If more rows left to draw than can fit in a texture then draw the max possible
+						height = ( ROWS_IN_BG_TEXTURE*rowHeight ) + firstRowTexCoordOffset;
+						bgTextureMiddle:SetHeight(height);
+						bgTextureMiddle:SetTexCoord(0, 1, firstRowTexCoordOffset, ( height/BG_TEXTURE_HEIGHT + firstRowTexCoordOffset) );
+						bgTextureMiddle:Show();
+						remainingRows = remainingRows - ROWS_IN_BG_TEXTURE;
+						middleBgHeight = middleBgHeight + height;
+					else
+						-- If not its a huge bag
+						bgTextureMiddle:Show();
+						height = remainingRows*rowHeight-firstRowPixelOffset;
+						bgTextureMiddle:SetHeight(height);
+						bgTextureMiddle:SetTexCoord(0, 1, firstRowTexCoordOffset, ( height/BG_TEXTURE_HEIGHT + firstRowTexCoordOffset) );
+						middleBgHeight = middleBgHeight + height;
+					end
+				end
+				-- Position bottom texture
+				bgTextureBottom:SetPoint("TOP", bgTextureMiddle:GetName(), "BOTTOM", 0, 0);
+				bgTextureBottom:Show();
+			end
+				
+			-- Set the frame height
+			frame:SetHeight(bgTextureTop:GetHeight()+bgTextureBottom:GetHeight()+middleBgHeight);	
 		end
-		-- Position bottom texture
-		bgTextureBottom:SetPoint("TOP", bgTextureMiddle:GetName(), "BOTTOM", 0, 0)
-		bgTextureBottom:Show()
 	end
-	-- Set the frame height
-	bagFrame:SetHeight(bgTextureTop:GetHeight()+bgTextureBottom:GetHeight()+middleBgHeight)
+
+	if (size == 1) then
+		-- Halloween gag gift
+		frame:SetHeight(70);	
+		frame:SetWidth(99);
+		_G[frame:GetName().."Name"]:SetText("");
+		local itemButton = _G[name.."Item1"];
+		itemButton:SetID(1);
+		itemButton:SetPoint("BOTTOMRIGHT", name, "BOTTOMRIGHT", -10, 5);
+		itemButton:Show();
+	else
+		frame:SetWidth(CONTAINER_WIDTH);
+
+		local index, itemButton;
+		for i=1, size, 1 do
+			index = size - i + 1;
+			itemButton = _G[name.."Item"..i];
+			itemButton:SetID(index);
+			-- Set first button
+			if ( i == 1 ) then
+				-- Anchor the first item differently if its the backpack frame
+				if ( bagID == 0 ) then
+					itemButton:SetPoint("BOTTOMRIGHT", name, "TOPRIGHT", -12, -208);
+				else
+					itemButton:SetPoint("BOTTOMRIGHT", name, "BOTTOMRIGHT", -12, 9);
+				end
+				
+			else
+				if ( mod((i-1), columns) == 0 ) then
+					itemButton:SetPoint("BOTTOMRIGHT", name.."Item"..(i - columns), "TOPRIGHT", 0, 4);	
+				else
+					itemButton:SetPoint("BOTTOMRIGHT", name.."Item"..(i - 1), "BOTTOMLEFT", -5, 0);	
+				end
+			end
+			itemButton:Show();
+		end
+	end
+	for i=size + 1, MAX_CONTAINER_ITEMS, 1 do
+		_G[name.."Item"..i]:Hide();
+	end
 
 	if (bagID == 0) then
-		getglobal(bagName.."Name"):SetText(BACKPACK_TOOLTIP)
+		_G[name.."Name"]:SetText(BACKPACK_TOOLTIP)
 	elseif (bagID == 100) then
-		getglobal(bagName.."Name"):SetText(L["Equipped Items"])
+		_G[name.."Name"]:SetText(L["Equipped Items"])
 	elseif (bagID == 101) then
-		getglobal(bagName.."Name"):SetText(L["Items in Mailbox"])
+		_G[name.."Name"]:SetText(L["Items in Mailbox"])
 	elseif (bagID == 102) then
-		getglobal(bagName.."Name"):SetText(CURRENCY)
+		_G[name.."Name"]:SetText(CURRENCY)
 	elseif (bagID == 103) then
-		getglobal(bagName.."Name"):SetText(AUCTIONS)
+		_G[name.."Name"]:SetText(AUCTIONS)
 	elseif (bagID == 104) then
-		getglobal(bagName.."Name"):SetText(VOID_STORAGE)
+		_G[name.."Name"]:SetText(VOID_STORAGE)
 	else
-		getglobal(bagName.."Name"):SetText(BankItems_ParseLink(theBag.link))
+		_G[name.."Name"]:SetText(BankItems_ParseLink(theBag.link))
 	end
-	getglobal(bagName.."Portrait"):SetTexture(GetItemIcon(theBag.link) or theBag.icon)
-	bagFrame:SetWidth(CONTAINER_WIDTH)
-
-	for bagItem = 1, size do
-		local idx = size - (bagItem - 1)
-		local button = getglobal(bagName.."Item"..bagItem)
-		if ( bagItem == 1 ) then
-			button:SetPoint("BOTTOMRIGHT", bagName, "BOTTOMRIGHT", -12, 9)
-		else
-			if ( mod((bagItem-1), columns) == 0 ) then
-				button:SetPoint("BOTTOMRIGHT", bagName.."Item"..(bagItem - columns), "TOPRIGHT", 0, 4)
-			else
-				button:SetPoint("BOTTOMRIGHT", bagName.."Item"..(bagItem - 1), "BOTTOMLEFT", -5, 0)
-			end
-		end
-		button:Show()
-	end
-	for bagItem = size + 1, 36 do
-		getglobal(bagName.."Item"..bagItem):Hide()
-	end
+	_G[name.."Portrait"]:SetTexture(GetItemIcon(theBag.link) or theBag.icon)
 
 	BankItems_PopulateBag(bagID)
 	bagFrame:ClearAllPoints()
@@ -731,6 +791,7 @@ function BankItems_Bag_OnClick(self, button)
 	end
 	bagFrame:Show()
 	PlaySound("igBackPackOpen")
+	bagFrame:Raise();
 end
 
 function BankItems_Bag_OnShow(self)
@@ -1389,13 +1450,18 @@ function BankItems_CreateFrames()
 		BagContainerAr[i].portrait:SetPoint("TOPLEFT", 7, -5)
 		BagContainerAr[i].backgroundtop = BagContainerAr[i]:CreateTexture(name.."BackgroundTop", "ARTWORK")
 		BagContainerAr[i].backgroundtop:SetWidth(256)
+		BagContainerAr[i].backgroundtop:SetHeight(512)
 		BagContainerAr[i].backgroundtop:SetPoint("TOPRIGHT")
 		BagContainerAr[i].backgroundmiddle1 = BagContainerAr[i]:CreateTexture(name.."BackgroundMiddle1", "ARTWORK")
 		BagContainerAr[i].backgroundmiddle1:SetWidth(256)
+		BagContainerAr[i].backgroundmiddle1:SetHeight(512)
 		BagContainerAr[i].backgroundmiddle1:SetPoint("TOP", BagContainerAr[i].backgroundtop, "BOTTOM")
+		BagContainerAr[i].backgroundmiddle1:SetTexCoord(0, 1, 0.3515625, 0.8515625)
 		BagContainerAr[i].backgroundmiddle2 = BagContainerAr[i]:CreateTexture(name.."BackgroundMiddle2", "ARTWORK")
 		BagContainerAr[i].backgroundmiddle2:SetWidth(256)
+		BagContainerAr[i].backgroundmiddle2:SetHeight(256)
 		BagContainerAr[i].backgroundmiddle2:SetPoint("TOP", BagContainerAr[i].backgroundmiddle1, "BOTTOM")
+		BagContainerAr[i].backgroundmiddle2:SetTexCoord(0, 1, 0.353515625, 0.8515625)
 		BagContainerAr[i].backgroundbottom = BagContainerAr[i]:CreateTexture(name.."BackgroundBottom", "ARTWORK")
 		BagContainerAr[i].backgroundbottom:SetWidth(256)
 		BagContainerAr[i].backgroundbottom:SetHeight(10)
@@ -1405,7 +1471,12 @@ function BankItems_CreateFrames()
 		BagContainerAr[i].name:SetWidth(112)
 		BagContainerAr[i].name:SetHeight(12)
 		BagContainerAr[i].name:SetPoint("TOPLEFT", 47, -10)
-		for j = 1, 36 do
+		BagContainerAr[i].background1Slot = BagContainerAr[i]:CreateTexture(name.."Background1Slot", "ARTWORK")
+		BagContainerAr[i].background1Slot:SetWidth(99)
+		BagContainerAr[i].background1Slot:SetHeight(74)
+		BagContainerAr[i].background1Slot:SetPoint("TOPLEFT", 0, 0)
+		BagContainerAr[i].background1Slot:SetTexCoord(0, 0.7734375, 0, 0.578125)
+		for j = 1, MAX_CONTAINER_ITEMS do
 			BagContainerAr[i][j] = CreateFrame("Button", name.."Item"..j, BagContainerAr[i], "ItemButtonTemplate")
 			BagContainerAr[i][j]:SetID(j)
 			BagContainerAr[i][j].count = _G[name.."Item"..j.."Count"]
@@ -1419,18 +1490,6 @@ function BankItems_CreateFrames()
 		BagContainerAr[i].CloseButton:SetPoint("TOPRIGHT", 0, -2)
 	end
 	
-	--[[
-	-- make void storage bag have 80 item slots
-	local i = 104
-	local name = "BankItems_ContainerFrame"..i
-	for j = 37, 80 do
-		BagContainerAr[i][j] = CreateFrame("Button", name.."Item"..j, BagContainerAr[i], "ItemButtonTemplate")
-		BagContainerAr[i][j]:SetID(j)
-		BagContainerAr[i][j].count = _G[name.."Item"..j.."Count"]
-		BagContainerAr[i][j].texture = _G[name.."Item"..j.."IconTexture"]
-	end
-	]]
-
 	-- Create the Show All Realms checkbox
 	BankItems_ShowAllRealms_Check = CreateFrame("CheckButton", "BankItems_ShowAllRealms_Check", BankItems_Frame, "UICheckButtonTemplate")
 	BankItems_ShowAllRealms_Check:SetPoint("BOTTOMLEFT", 30, 40)
@@ -1891,7 +1950,7 @@ function BankItems_CreateFrames()
 	for _, i in ipairs(BAGNUMBERS) do
 		BagContainerAr[i]:SetScript("OnShow", BankItems_Bag_OnShow)
 		BagContainerAr[i]:SetScript("OnHide", BankItems_Bag_OnHide)
-		for j = 1, 36 do
+		for j = 1, MAX_CONTAINER_ITEMS do
 			BagContainerAr[i][j]:SetScript("OnLeave", BankItems_Button_OnLeave)
 			BagContainerAr[i][j]:SetScript("OnEnter", BankItems_BagItem_OnEnter)
 			BagContainerAr[i][j]:SetScript("OnClick", BankItems_BagItem_OnClick)
