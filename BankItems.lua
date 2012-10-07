@@ -331,6 +331,7 @@ Xinhuan's Note:
 -- For use with Live Servers v5.0.5.16057.
 -- UPDATED: Add workaround for crash problems with the game client if the user has taint log enabled.
 -- NEW: Added Void Storage support (thanks cybermind)
+-- FIXED: Fix the bug where a 4-slot or smaller sized bag doesn't display the bottom background texture.
 
 
 BankItems_Save           = {}     -- table, SavedVariable, can't be local
@@ -819,7 +820,7 @@ end
 
 function BankItems_BagItem_OnEnter(self)
 	local bagID = self:GetParent():GetID()
-	local itemID = bankPlayer[format("Bag%d", bagID)].size - ( self:GetID() - 1 )
+	local itemID = self:GetID()
 	if bagID == 101 then
 		itemID = itemID + (mailPage - 1) * 18
 	elseif bagID == 103 then
