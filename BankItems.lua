@@ -1,15 +1,17 @@
 ﻿--[[*****************************************************************
-	BankItems v50001
-	23rd September 2012
+	BankItems v50002
+	7th October 2012
 
-	Author: Xinhuan @ US Barthilas Alliance
+	Author: Xinhuan @ US Frostmourne Alliance
 	*****************************************************************
 	Description:
 		Type /bi or /bankitems to see what is currently in your
 		bank.  You must visit your bank once to initialize.
 
 		An addon that remembers the contents of your bank, bags,
-		mail and equipped and display them anywhere in the world.
+		mail, equipped, currency, AH, void storage and display
+		them anywhere in the world.
+		
 		Also able to remember/display the banks of any character
 		on the same account on any server, as well as searching
 		and exporting lists of bag/bank items out.
@@ -325,6 +327,12 @@ Xinhuan's Note:
 -- NEW: Add ptBR and itIT localizations.
 
 
+-- 7 October 2012, by Xinhuan @ Frostmourne US Alliance: Version 50002
+-- For use with Live Servers v5.0.5.16057.
+-- UPDATED: Add workaround for crash problems with the game client if the user has taint log enabled.
+-- NEW: Added Void Storage support (thanks cybermind)
+
+
 BankItems_Save           = {}     -- table, SavedVariable, can't be local
 BankItems_SaveGuild      = {}     -- table, another SavedVariable
 local bankPlayer         = nil    -- table reference
@@ -334,9 +342,12 @@ local selfPlayerName     = nil    -- string
 local selfPlayerRealm    = nil    -- string
 local allRealms          = false  -- boolean, show all realms or not
 local isBankOpen         = false  -- boolean, whether the real bank is open
+local isVoidOpen         = false  -- boolean, whether void storage is open
 local isGuildBankOpen    = false  -- boolean, whether the real guild bank is open
 local mailPage           = 1      -- integer, current page of bag 101
 local AHPage             = 1      -- integer, current page of bag 103
+local voidPage           = 1      -- integer, current page of bag 104
+local voidPageSize       = 18     -- integer, size of pages for bag 104
 local BankItems_Quantity = 1      -- integer, used for hooking EnhTooltip data
 local bagsToUpdate       = {}     -- table, stores data about bags to update on next OnUpdate
 local mailItem           = {}     -- table, stores data about the item to be mailed
@@ -365,7 +376,7 @@ L[" of "] = " "..L["of"].." "
 local BANKITEMS_VERSIONTEXT	= "BankItems v"..GetAddOnMetadata("BankItems", "Version")
 local BANKITEMS_BOTTOM_SCREEN_LIMIT	= 80 -- Pixels from bottom not to overlap BankItem bags
 local BANKITEMS_UCFA = updateContainerFrameAnchors	-- Remember Blizzard's UCFA for NON-SAFE replacement
-local BAGNUMBERS = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 100, 101, 102, 103} -- List of bag numbers used internally by BankItems
+local BAGNUMBERS = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 100, 101, 102, 103, 104} -- List of bag numbers used internally by BankItems
 local BANKITEMS_UIPANELWINDOWS_TABLE = {area = "left", pushable = 11, whileDead = 1} -- UI Panel layout to be used
 local BANKITEMS_INVSLOT = {
 	"HEADSLOT",
@@ -460,6 +471,8 @@ local BankItems_NextMailButton
 local BankItems_PrevMailButton
 local BankItems_NextAHButton
 local BankItems_PrevAHButton
+local BankItems_NextVoidButton
+local BankItems_PrevVoidButton
 local BankItems_GBFrame_MoneyFrame
 local BankItems_GuildDropdown
 local BankItems_ShowAllRealms_GBCheck
@@ -541,6 +554,8 @@ function BankItems_Bag_OnEnter(self)
 		GameTooltip:SetText(CURRENCY)
 	elseif id == 103 then
 		GameTooltip:SetText(AUCTIONS)
+	elseif id == 104 then
+		GameTooltip:SetText(VOID_STORAGE)
 	elseif bankPlayer[format("Bag%d", id)] then
 		GameTooltip:SetHyperlink(bankPlayer[format("Bag%d", id)].link)
 		BankItems_AddEnhTooltip(bankPlayer[format("Bag%d", id)].link, 1)
@@ -565,6 +580,8 @@ function BankItems_Bag_OnClick(self, button)
 			BankItems_Chat(L["%s data not found. Please log on this character once to record it."]:format(CURRENCY))
 		elseif bagID == 103 then
 			BankItems_Chat(L["%s data not found. Please log on this character once to record it."]:format(AUCTIONS))
+		elseif bagID == 104 then
+			BankItems_Chat(L["Void Storage data not found. Please visit the Void Storage NPC on this character once to record it."])
 		end
 		return
 	end
@@ -677,6 +694,8 @@ function BankItems_Bag_OnClick(self, button)
 		getglobal(bagName.."Name"):SetText(CURRENCY)
 	elseif (bagID == 103) then
 		getglobal(bagName.."Name"):SetText(AUCTIONS)
+	elseif (bagID == 104) then
+		getglobal(bagName.."Name"):SetText(VOID_STORAGE)
 	else
 		getglobal(bagName.."Name"):SetText(BankItems_ParseLink(theBag.link))
 	end
@@ -744,6 +763,8 @@ function BankItems_BagItem_OnEnter(self)
 		itemID = itemID + (mailPage - 1) * 18
 	elseif bagID == 103 then
 		itemID = itemID + (AHPage - 1) * 18
+	elseif bagID == 104 then
+		itemID = itemID + (voidPage - 1) * voidPageSize
 	end
 	local item = bankPlayer[format("Bag%d", bagID)][itemID]
 	if item then
@@ -801,6 +822,8 @@ function BankItems_BagItem_OnClick(self, button)
 		itemID = itemID + (mailPage - 1) * 18
 	elseif bagID == 103 then
 		itemID = itemID + (AHPage - 1) * 18
+	elseif bagID == 104 then
+		itemID = itemID + (voidPage - 1) * voidPageSize
 	end
 	local item = bankPlayer[format("Bag%d", bagID)][itemID]
 	if item then
@@ -831,6 +854,8 @@ function BankItems_BagPortrait_OnEnter(self)
 		GameTooltip:SetText(CURRENCY)
 	elseif bagNum == 103 then
 		GameTooltip:SetText(AUCTIONS)
+	elseif bagNum == 104 then
+		GameTooltip:SetText(VOID_STORAGE)
 	elseif bankPlayer[format("Bag%d", bagNum)].link then
 		GameTooltip:SetHyperlink(bankPlayer[format("Bag%d", bagNum)].link)
 		BankItems_AddEnhTooltip(bankPlayer[format("Bag%d", bagNum)].link, 1)
@@ -944,7 +969,15 @@ function BankItems_Frame_OnEvent(self, event, ...)
 	elseif event == "KNOWN_CURRENCY_TYPES_UPDATE" or event == "CURRENCY_DISPLAY_UPDATE" then
 		BankItems_SaveCurrency()
 		BankItems_Generate_SelfItemCache()
-
+	
+	elseif event == "VOID_STORAGE_CONTENTS_UPDATE" or event == "VOID_TRANSFER_DONE" or event == "VOID_STORAGE_UPDATE" or event == "VOID_STORAGE_OPEN" then
+		isVoidOpen = true
+		BankItems_SaveVoidStorage()
+		BankItems_Generate_SelfItemCache()
+	
+	elseif event == "VOID_STORAGE_CLOSE" then
+		isVoidOpen = false
+	
 	elseif event == "AUCTION_OWNED_LIST_UPDATE" or event == "AUCTION_HOUSE_SHOW" then
 		BankItems_SaveAuctions()
 		BankItems_Generate_SelfItemCache()
@@ -1168,6 +1201,11 @@ BankItems_Frame:RegisterEvent("MAIL_SHOW")
 BankItems_Frame:RegisterEvent("MAIL_CLOSED")
 BankItems_Frame:RegisterEvent("KNOWN_CURRENCY_TYPES_UPDATE")
 BankItems_Frame:RegisterEvent("CURRENCY_DISPLAY_UPDATE")
+BankItems_Frame:RegisterEvent("VOID_STORAGE_CONTENTS_UPDATE")
+BankItems_Frame:RegisterEvent("VOID_TRANSFER_DONE")
+BankItems_Frame:RegisterEvent("VOID_STORAGE_UPDATE")
+BankItems_Frame:RegisterEvent("VOID_STORAGE_OPEN")
+BankItems_Frame:RegisterEvent("VOID_STORAGE_CLOSE")
 BankItems_Frame:RegisterEvent("PLAYER_GUILD_UPDATE")
 BankItems_Frame:RegisterEvent("AUCTION_HOUSE_SHOW")
 BankItems_Frame:RegisterEvent("AUCTION_OWNED_LIST_UPDATE")
@@ -1299,8 +1337,10 @@ function BankItems_CreateFrames()
 	BagButtonAr[100]:SetScale(0.5)
 	BagButtonAr[102]:SetScale(0.5)
 	BagButtonAr[103]:SetScale(0.5)
+	BagButtonAr[104]:SetScale(0.5)
 	BagButtonAr[102]:SetPoint("TOPRIGHT", BagButtonAr[100], "TOPLEFT", 0, 0)
 	BagButtonAr[103]:SetPoint("TOPLEFT", BagButtonAr[100], "BOTTOMLEFT", 0, 0)
+	BagButtonAr[104]:SetPoint("TOPLEFT", BagButtonAr[102], "BOTTOMLEFT", 0, 0)
 
 	-- Create the Money frame
 	BankItems_MoneyFrame = CreateFrame("Frame", "BankItems_MoneyFrame", BankItems_Frame, "SmallMoneyFrameTemplate")
@@ -1378,6 +1418,18 @@ function BankItems_CreateFrames()
 		BagContainerAr[i].CloseButton = CreateFrame("Button", name.."CloseButton", BagContainerAr[i], "UIPanelCloseButton")
 		BagContainerAr[i].CloseButton:SetPoint("TOPRIGHT", 0, -2)
 	end
+	
+	--[[
+	-- make void storage bag have 80 item slots
+	local i = 104
+	local name = "BankItems_ContainerFrame"..i
+	for j = 37, 80 do
+		BagContainerAr[i][j] = CreateFrame("Button", name.."Item"..j, BagContainerAr[i], "ItemButtonTemplate")
+		BagContainerAr[i][j]:SetID(j)
+		BagContainerAr[i][j].count = _G[name.."Item"..j.."Count"]
+		BagContainerAr[i][j].texture = _G[name.."Item"..j.."IconTexture"]
+	end
+	]]
 
 	-- Create the Show All Realms checkbox
 	BankItems_ShowAllRealms_Check = CreateFrame("CheckButton", "BankItems_ShowAllRealms_Check", BankItems_Frame, "UICheckButtonTemplate")
@@ -1515,6 +1567,32 @@ function BankItems_CreateFrames()
 	BagContainerAr[103].mailtext:SetPoint("BOTTOMRIGHT", BagContainerAr[103], "TOPLEFT", 95, -64)
 	BagContainerAr[103].mailtext:SetText("1 - 18 / 18")
 	BagContainerAr[103].mailtext:SetJustifyH("RIGHT")
+
+	-- Create the Next Void page button in bag 104
+	BankItems_NextVoidButton = CreateFrame("Button", "BankItems_NextVoidButton", BagContainerAr[104])
+	BankItems_NextVoidButton:SetWidth(32)
+	BankItems_NextVoidButton:SetHeight(32)
+	BankItems_NextVoidButton:SetPoint("TOPLEFT", 70, -22)
+	BankItems_NextVoidButton:SetNormalTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up")
+	BankItems_NextVoidButton:SetPushedTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Down")
+	BankItems_NextVoidButton:SetDisabledTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Disabled")
+	BankItems_NextVoidButton:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight")
+
+	-- Create the Prev Void page button in bag 104
+	BankItems_PrevVoidButton = CreateFrame("Button", "BankItems_PrevVoidButton", BagContainerAr[104])
+	BankItems_PrevVoidButton:SetWidth(32)
+	BankItems_PrevVoidButton:SetHeight(32)
+	BankItems_PrevVoidButton:SetPoint("TOPLEFT", 45, -22)
+	BankItems_PrevVoidButton:SetNormalTexture("Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Up")
+	BankItems_PrevVoidButton:SetPushedTexture("Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Down")
+	BankItems_PrevVoidButton:SetDisabledTexture("Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Disabled")
+	BankItems_PrevVoidButton:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight")
+
+	-- Create the mail text in bag 104
+	BagContainerAr[104].mailtext = BagContainerAr[104]:CreateFontString("BankItems_ContainerFrame104_MailText", "ARTWORK", "GameFontHighlight")
+	BagContainerAr[104].mailtext:SetPoint("BOTTOMRIGHT", BagContainerAr[104], "TOPLEFT", 95, -64)
+	BagContainerAr[104].mailtext:SetText("1 - 18 / 18")
+	BagContainerAr[104].mailtext:SetJustifyH("RIGHT")
 
 	-- Title Background
 	BankItems_GBFrame.titlebg = BankItems_GBFrame:CreateTexture(nil, "OVERLAY")
@@ -1880,6 +1958,21 @@ function BankItems_CreateFrames()
 		if AHPage > 1 then
 			AHPage = AHPage - 1
 			BankItems_PopulateBag(103)
+		end
+	end)
+
+	-- The Void Bag next button
+	BankItems_NextVoidButton:SetScript("OnClick", function(self)
+		if voidPage * voidPageSize < #bankPlayer.Bag104 then
+			voidPage = voidPage + 1
+			BankItems_PopulateBag(104)
+		end
+	end)
+	-- The Void Bag prev button
+	BankItems_PrevVoidButton:SetScript("OnClick", function(self)
+		if voidPage > 1 then
+			voidPage = voidPage - 1
+			BankItems_PopulateBag(104)
 		end
 	end)
 
@@ -2450,6 +2543,7 @@ function BankItems_SetPlayer(playerName)
 	bankPlayer = BankItems_Save[playerName]
 	mailPage = 1
 	AHPage = 1
+	voidPage = 1
 end
 
 function BankItems_DelPlayer(playerName)
@@ -2468,6 +2562,9 @@ function BankItems_DelPlayer(playerName)
 		-- Save data about self again
 		if isBankOpen then
 			BankItems_SaveItems()
+		end
+		if isVoidOpen then
+			BankItems_SaveVoidStorage()
 		end
 		BankItems_SaveInvItems()
 		BankItems_SaveMoney()
@@ -2738,6 +2835,43 @@ function BankItems_SaveCurrency()
 	end
 end
 
+function BankItems_SaveVoidStorage()
+	if not isVoidOpen then
+		return
+	end
+	local itemID, textureName, locked, recentDeposit, isFiltered
+	local itemPointer
+	local j = 0
+	local i
+
+	-- Save void storage items as bag 104
+	selfPlayer.Bag104 = selfPlayer.Bag104 or newTable()
+	selfPlayer.Bag104.icon = "Interface\\Icons\\spell_nature_astralrecal"
+
+	for i = 1, 80 do
+		itemID, textureName, locked, recentDeposit, isFiltered = GetVoidItemInfo(i)
+		if itemID and textureName and textureName ~= "" then
+			j = j + 1
+			selfPlayer.Bag104[j] = selfPlayer.Bag104[j] or newTable()
+			local _, link = GetItemInfo(itemID)
+			itemPointer = selfPlayer.Bag104[j]
+			itemPointer.link = link
+			itemPointer.icon = textureName
+		end
+	end
+	-- j is last item
+
+	for i = #selfPlayer.Bag104, j + 1, -1 do
+		delTable(tremove(selfPlayer.Bag104))
+	end
+
+	selfPlayer.Bag104.size = min(max(4, j + j % 2), voidPageSize) -- Size of Void Bag is min 4, max voidPageSize, multiple of 2
+	if bankPlayer == selfPlayer and BagContainerAr[104] and BagContainerAr[104]:IsVisible() then
+		BagContainerAr[104]:Hide()
+		BagButtonAr[104]:Click()
+	end
+end
+
 function BankItems_SaveAuctions()
 	local name, texture, count, quality, canUse, level, levelColHeader, minBid, minIncrement, buyoutPrice, bidAmount, highBidder, owner, saleStatus, itemId, hasAllInfo
 	local itemPointer
@@ -2881,6 +3015,10 @@ function BankItems_PopulateFrame()
 	BagButtonAr[102].texture:SetTexture("Interface\\Icons\\Spell_Holy_ChampionsGrace")
 	BagButtonAr[102].texture:SetVertexColor(1, 1, 1)
 	BagButtonAr[102]:Show()
+	-- Void Storage
+	BagButtonAr[104].texture:SetTexture("Interface\\Icons\\spell_nature_astralrecal")
+	BagButtonAr[104].texture:SetVertexColor(1, 1, 1)
+	BagButtonAr[104]:Show()
 	-- AH Bag
 	BagButtonAr[103].texture:SetTexture("Interface\\Icons\\INV_Hammer_15")
 	BagButtonAr[103].texture:SetVertexColor(1, 1, 1)
@@ -2925,6 +3063,18 @@ function BankItems_PopulateBag(bagID)
 					BagContainerAr[103].mailtext:Hide()
 					BankItems_NextAHButton:Hide()
 					BankItems_PrevAHButton:Hide()
+				end
+			elseif (bagID == 104) then -- Adjust for page number
+				idx = idx + (voidPage - 1) * voidPageSize
+				BagContainerAr[104].mailtext:SetText(((voidPage - 1) * voidPageSize + 1).." - "..min(voidPage * voidPageSize, #bankPlayer.Bag104).." / "..#bankPlayer.Bag104)
+				if #bankPlayer.Bag104 >= voidPageSize then
+					BagContainerAr[104].mailtext:Show()
+					BankItems_NextVoidButton:Show()
+					BankItems_PrevVoidButton:Show()
+				else
+					BagContainerAr[104].mailtext:Hide()
+					BankItems_NextVoidButton:Hide()
+					BankItems_PrevVoidButton:Hide()
 				end
 			end
 			if theBag[idx] then
@@ -3267,7 +3417,7 @@ function BankItems_GenerateExportText()
 			if bagNum ~= 103 and theBag then
 			--if theBag then
 				local realSize = theBag.size
-				if bagNum == 101 then
+				if bagNum == 101 or bagNum == 104 then
 					realSize = #theBag
 				end
 				for bagItem = 1, realSize do
@@ -3320,7 +3470,7 @@ function BankItems_GenerateExportText()
 			if bagNum ~= 103 and theBag then
 			--if theBag then
 				local realSize = theBag.size
-				if bagNum == 101 then
+				if bagNum == 101 or bagNum == 104 then
 					realSize = #theBag
 				end
 				for bagItem = 1, realSize do
@@ -3332,6 +3482,8 @@ function BankItems_GenerateExportText()
 								prefix = MINIMAP_TRACKING_MAILBOX..": "
 							elseif bagNum == 102 then
 								prefix = CURRENCY..": "
+							elseif bagNum == 104 then
+								prefix = VOID_STORAGE..": "
 							else
 								prefix = format(L["Bag %d Item %d:"], bagNum, bagItem).." "
 							end
@@ -3372,6 +3524,7 @@ function BankItems_Search(searchText)
 	searchFilter[100] = BankItems_Save.Behavior2[3]
 	searchFilter[101] = BankItems_Save.Behavior2[4]
 	searchFilter[102] = BankItems_Save.Behavior2[2]
+	searchFilter[104] = BankItems_Save.Behavior2[1] -- consider void storage a bank bag for filtering purposes
 
 	if BankItems_Save.GroupExportData then
 		-- Group similar items together in the report
@@ -3396,7 +3549,7 @@ function BankItems_Search(searchText)
 					local theBag = bankPlayer[format("Bag%d", bagNum)]
 					if searchFilter[bagNum] and theBag then
 						local realSize = theBag.size
-						if bagNum == 101 then
+						if bagNum == 101 or bagNum == 104 then
 							realSize = #theBag
 						end
 						for bagItem = 1, realSize do
@@ -3414,6 +3567,8 @@ function BankItems_Search(searchText)
 										data[temp][key].currency = (data[temp][key].currency or 0) + (theBag[bagItem].count or 1)
 									elseif bagNum == 101 then
 										data[temp][key].mail = (data[temp][key].mail or 0) + (theBag[bagItem].count or 1)
+									elseif bagNum == 104 then
+										data[temp][key].voidstorage = (data[temp][key].voidstorage or 0) + (theBag[bagItem].count or 1)
 									else
 										data[temp][key].bank = (data[temp][key].bank or 0) + (theBag[bagItem].count or 1)
 									end
@@ -3450,6 +3605,15 @@ function BankItems_Search(searchText)
 			end
 		end
 
+		local baginfos = {
+			{ L["Bank"] },
+			{ L["Bags"] },
+			{ L["Equipped"] },
+			{ MAIL_LABEL },
+			{ GUILD_BANK },
+			{ CURRENCY },
+			{ VOID_STORAGE }
+		}
 		-- Generate the report
 		for itemName, whotable in pairs(data) do
 			line = line + 1
@@ -3463,47 +3627,26 @@ function BankItems_Search(searchText)
 					name = gsub(who, "|", L[" of "])
 				end
 				totalCount = totalCount + counttable.count
-				local a, b, c, d = L["Bank"], counttable.bank, L["Bags"], counttable.inv
-				local e, f, g, h = L["Equipped"], counttable.equipped, MAIL_LABEL, counttable.mail
-				local i, j, k, l = GUILD_BANK, counttable.gbank, CURRENCY, counttable.currency
-				local flag = 6
-				if not l then
-					flag = flag - 1
+				
+				baginfos[1][2] = counttable.bank
+				baginfos[2][2] = counttable.inv
+				baginfos[3][2] = counttable.equipped
+				baginfos[4][2] = counttable.mail
+				baginfos[5][2] = counttable.gbank
+				baginfos[6][2] = counttable.currency
+				baginfos[7][2] = counttable.voidstorage
+				local text = format("     %d %s (", counttable.count, name);
+				local first = true
+				for i = 1, #baginfos do
+					if baginfos[i][2] then
+						if not first then text = text..", " end
+						text = text..baginfos[i][1].." "..baginfos[i][2]
+						first = false
+					end
 				end
-				if not j then
-					flag = flag - 1
-					i, j = k, l
-				end
-				if not h then
-					flag = flag - 1
-					g, h, i, j = i, j, k, l
-				end
-				if not f then
-					flag = flag - 1
-					e, f, g, h, i, j = g, h, i, j, k, l
-				end
-				if not d then
-					flag = flag - 1
-					c, d, e, f, g, h, i, j = e, f, g, h, i, j, k, l
-				end
-				if not b then
-					flag = flag - 1
-					a, b, c, d, e, f, g, h, i, j = c, d, e, f, g, h, i, j, k, l
-				end
+				text = text..")"
 				line2 = line2 + 1
-				if flag == 6 then
-					t[line2] = format("     %d %s (%s %d, %s %d, %s %d, %s %d, %s %d, %s %d)", counttable.count, name, a, b, c, d, e, f, g, h, i, j, k, l)
-				elseif flag == 5 then
-					t[line2] = format("     %d %s (%s %d, %s %d, %s %d, %s %d, %s %d)", counttable.count, name, a, b, c, d, e, f, g, h, i, j)
-				elseif flag == 4 then
-					t[line2] = format("     %d %s (%s %d, %s %d, %s %d, %s %d)", counttable.count, name, a, b, c, d, e, f, g, h)
-				elseif flag == 3 then
-					t[line2] = format("     %d %s (%s %d, %s %d, %s %d)", counttable.count, name, a, b, c, d, e, f)
-				elseif flag == 2 then
-					t[line2] = format("     %d %s (%s %d, %s %d)", counttable.count, name, a, b, c, d)
-				else
-					t[line2] = format("     %d %s (%s %d)", counttable.count, name, a, b)
-				end
+				t[line2] = text
 			end
 			t[line] = format("%s (%d)", itemName, totalCount)
 			line2 = line2 + 1
@@ -3540,7 +3683,7 @@ function BankItems_Search(searchText)
 					local theBag = bankPlayer[format("Bag%d", bagNum)]
 					if searchFilter[bagNum] and theBag then
 						local realSize = theBag.size
-						if bagNum == 101 then
+						if bagNum == 101 or bagNum == 104 then
 							realSize = #theBag
 						end
 						for bagItem = 1, realSize do
@@ -3552,6 +3695,8 @@ function BankItems_Search(searchText)
 										prefix = "     "..MINIMAP_TRACKING_MAILBOX..": "
 									elseif bagNum == 102 then
 										prefix = "     "..CURRENCY..": "
+									elseif bagNum == 104 then
+										prefix = "     "..VOID_STORAGE..": "
 									else
 										prefix = "     "..L["Bag %d Item %d:"]:format(bagNum, bagItem).." "
 									end
@@ -3756,7 +3901,7 @@ function BankItems_Generate_ItemCache()
 				local theBag = bankPlayer[format("Bag%d", bagNum)]
 				if theBag then
 					local realSize = theBag.size
-					if bagNum == 101 or bagNum == 103 then
+					if bagNum == 101 or bagNum == 103 or bagNum == 104 then
 						realSize = #theBag
 					end
 					for bagItem = 1, realSize do
@@ -3781,6 +3926,8 @@ function BankItems_Generate_ItemCache()
 									data[temp][key].currency = (data[temp][key].currency or 0) + (theBag[bagItem].count or 1)
 								elseif bagNum == 103 then
 									data[temp][key].auction = (data[temp][key].auction or 0) + (theBag[bagItem].count or 1)
+								elseif bagNum == 104 then
+									data[temp][key].voidstorage = (data[temp][key].voidstorage or 0) + (theBag[bagItem].count or 1)
 								else
 									data[temp][key].bank = (data[temp][key].bank or 0) + (theBag[bagItem].count or 1)
 								end
@@ -3921,52 +4068,39 @@ function BankItems_AddTooltipData(self, ...)
 			end
 		end
 
+		local baginfos = {
+			{ L["Bank"] },
+			{ L["Bags"] },
+			{ L["Equipped"] },
+			{ MAIL_LABEL },
+			{ AUCTIONS },
+			{ CURRENCY },
+			{ VOID_STORAGE }
+		}
 		local totalCount = 0
 		local characters = 0
 		if BankItems_SelfCache[item] then
 			local text
 			local counttable = BankItems_SelfCache[item]
 			totalCount = totalCount + counttable.count
-			local a, b, c, d = L["Bank"], counttable.bank, L["Bags"], counttable.inv
-			local e, f, g, h = L["Equipped"], counttable.equipped, MAIL_LABEL, counttable.mail
-			local i, j, k, l = AUCTIONS, counttable.auction, CURRENCY, counttable.currency
-			local flag = 6
-			if not l then
-				flag = flag - 1
+
+			baginfos[1][2] = counttable.bank
+			baginfos[2][2] = counttable.inv
+			baginfos[3][2] = counttable.equipped
+			baginfos[4][2] = counttable.mail
+			baginfos[5][2] = counttable.auction
+			baginfos[6][2] = counttable.currency
+			baginfos[7][2] = counttable.voidstorage
+			text = format("%s %s %d [", strsplit("|", selfPlayerName), L["has"], counttable.count);
+			local first = true
+			for i = 1, #baginfos do
+				if baginfos[i][2] then
+					if not first then text = text..", " end
+					text = text..baginfos[i][1].." "..baginfos[i][2]
+					first = false
+				end
 			end
-			if not j then
-				flag = flag - 1
-				i, j = k, l
-			end
-			if not h then
-				flag = flag - 1
-				g, h, i, j = i, j, k, l
-			end
-			if not f then
-				flag = flag - 1
-				e, f, g, h, i, j = g, h, i, j, k, l
-			end
-			if not d then
-				flag = flag - 1
-				c, d, e, f, g, h, i, j = e, f, g, h, i, j, k, l
-			end
-			if not b then
-				flag = flag - 1
-				a, b, c, d, e, f, g, h, i, j = c, d, e, f, g, h, i, j, k, l
-			end
-			if flag == 6 then
-				text = format("%s %s %d [%s %d, %s %d, %s %d, %s %d, %s %d, %s %d]", strsplit("|", selfPlayerName), L["has"], counttable.count, a, b, c, d, e, f, g, h, i, j, k, l)
-			elseif flag == 5 then
-				text = format("%s %s %d [%s %d, %s %d, %s %d, %s %d, %s %d]", strsplit("|", selfPlayerName), L["has"], counttable.count, a, b, c, d, e, f, g, h, i, j)
-			elseif flag == 4 then
-				text = format("%s %s %d [%s %d, %s %d, %s %d, %s %d]", strsplit("|", selfPlayerName), L["has"], counttable.count, a, b, c, d, e, f, g, h)
-			elseif flag == 3 then
-				text = format("%s %s %d [%s %d, %s %d, %s %d]", strsplit("|", selfPlayerName), L["has"], counttable.count, a, b, c, d, e, f)
-			elseif flag == 2 then
-				text = format("%s %s %d [%s %d, %s %d]", strsplit("|", selfPlayerName), L["has"], counttable.count, a, b, c, d)
-			else
-				text = format("%s %s %d [%s %d]", strsplit("|", selfPlayerName), L["has"], counttable.count, a, b)
-			end
+			text = text.."]"
 			tinsert(BankItems_TooltipCache[item], text)
 			characters = characters + 1
 		end
@@ -3974,46 +4108,24 @@ function BankItems_AddTooltipData(self, ...)
 			for who, counttable in pairs(BankItems_Cache[item]) do
 				local text
 				totalCount = totalCount + counttable.count
-				local a, b, c, d = L["Bank"], counttable.bank, L["Bags"], counttable.inv
-				local e, f, g, h = L["Equipped"], counttable.equipped, MAIL_LABEL, counttable.mail
-				local i, j, k, l = AUCTIONS, counttable.auction, CURRENCY, counttable.currency
-				local flag = 6
-				if not l then
-					flag = flag - 1
+				
+				baginfos[1][2] = counttable.bank
+				baginfos[2][2] = counttable.inv
+				baginfos[3][2] = counttable.equipped
+				baginfos[4][2] = counttable.mail
+				baginfos[5][2] = counttable.auction
+				baginfos[6][2] = counttable.currency
+				baginfos[7][2] = counttable.voidstorage
+				text = format("%s %s %d [", strsplit("|", who), L["has"], counttable.count);
+				local first = true
+				for i = 1, #baginfos do
+					if baginfos[i][2] then
+						if not first then text = text..", " end
+						text = text..baginfos[i][1].." "..baginfos[i][2]
+						first = false
+					end
 				end
-				if not j then
-					flag = flag - 1
-					i, j = k, l
-				end
-				if not h then
-					flag = flag - 1
-					g, h, i, j = i, j, k, l
-				end
-				if not f then
-					flag = flag - 1
-					e, f, g, h, i, j = g, h, i, j, k, l
-				end
-				if not d then
-					flag = flag - 1
-					c, d, e, f, g, h, i, j = e, f, g, h, i, j, k, l
-				end
-				if not b then
-					flag = flag - 1
-					a, b, c, d, e, f, g, h, i, j = c, d, e, f, g, h, i, j, k, l
-				end
-				if flag == 6 then
-					text = format("%s %s %d [%s %d, %s %d, %s %d, %s %d, %s %d, %s %d]", strsplit("|", who), L["has"], counttable.count, a, b, c, d, e, f, g, h, i, j, k, l)
-				elseif flag == 5 then
-					text = format("%s %s %d [%s %d, %s %d, %s %d, %s %d, %s %d]", strsplit("|", who), L["has"], counttable.count, a, b, c, d, e, f, g, h, i, j)
-				elseif flag == 4 then
-					text = format("%s %s %d [%s %d, %s %d, %s %d, %s %d]", strsplit("|", who), L["has"], counttable.count, a, b, c, d, e, f, g, h)
-				elseif flag == 3 then
-					text = format("%s %s %d [%s %d, %s %d, %s %d]", strsplit("|", who), L["has"], counttable.count, a, b, c, d, e, f)
-				elseif flag == 2 then
-					text = format("%s %s %d [%s %d, %s %d]", strsplit("|", who), L["has"], counttable.count, a, b, c, d)
-				else
-					text = format("%s %s %d [%s %d]", strsplit("|", who), L["has"], counttable.count, a, b)
-				end
+				text = text.."]"
 				tinsert(BankItems_TooltipCache[item], text)
 				characters = characters + 1
 			end
@@ -5208,6 +5320,8 @@ if oGlow and oGlow.RegisterPipe then
 							idx = idx + (mailPage - 1) * 18
 						elseif (bagID == 103) then  -- Adjust for page number
 							idx = idx + (AHPage - 1) * 18
+						elseif (bagID == 104) then  -- Adjust for page number
+							idx = idx + (voidPage - 1) * voidPageSize
 						end
 						if theBag[idx] then
 							oGlow:CallFilters('bags', BagContainerAr[bagID][bagItem], theBag[idx].link)
