@@ -1,6 +1,6 @@
 ﻿--[[*****************************************************************
-	BankItems v50002
-	7th October 2012
+	BankItems v50003
+	13th October 2012
 
 	Author: Xinhuan @ US Frostmourne Alliance
 	*****************************************************************
@@ -332,6 +332,11 @@ Xinhuan's Note:
 -- UPDATED: Add workaround for crash problems with the game client if the user has taint log enabled.
 -- NEW: Added Void Storage support (thanks cybermind)
 -- FIXED: Fix the bug where a 4-slot or smaller sized bag doesn't display the bottom background texture.
+
+
+-- 13 October 2012, by Xinhuan @ Frostmourne US Alliance: Version 50003
+-- For use with Live Servers v5.0.5.16135.
+-- FIXED: Fixed incorrect item linking bug introduced in the last update.
 
 
 BankItems_Save           = {}     -- table, SavedVariable, can't be local
@@ -879,7 +884,7 @@ end
 
 function BankItems_BagItem_OnClick(self, button)
 	local bagID = self:GetParent():GetID()
-	local itemID = bankPlayer[format("Bag%d", bagID)].size - ( self:GetID() - 1 )
+	local itemID = self:GetID()
 	if bagID == 101 then
 		itemID = itemID + (mailPage - 1) * 18
 	elseif bagID == 103 then
@@ -1479,7 +1484,7 @@ function BankItems_CreateFrames()
 		BagContainerAr[i].background1Slot:SetTexCoord(0, 0.7734375, 0, 0.578125)
 		for j = 1, MAX_CONTAINER_ITEMS do
 			BagContainerAr[i][j] = CreateFrame("Button", name.."Item"..j, BagContainerAr[i], "ItemButtonTemplate")
-			BagContainerAr[i][j]:SetID(j)
+			--BagContainerAr[i][j]:SetID(j)
 			BagContainerAr[i][j].count = _G[name.."Item"..j.."Count"]
 			BagContainerAr[i][j].texture = _G[name.."Item"..j.."IconTexture"]
 		end
