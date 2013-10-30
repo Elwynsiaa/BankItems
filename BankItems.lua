@@ -1,6 +1,6 @@
 ﻿--[[*****************************************************************
-	BankItems v50003
-	13th October 2012
+	BankItems v50400
+	30th October 2013
 
 	Author: Xinhuan @ US Frostmourne Alliance
 	*****************************************************************
@@ -338,6 +338,10 @@ Xinhuan's Note:
 -- For use with Live Servers v5.0.5.16135.
 -- FIXED: Fixed incorrect item linking bug introduced in the last update.
 
+-- 30 October 2013, by Kernighan @ Zul'jin US Alliance: Version 50400
+-- For use with Live Servers v5.4.1
+-- FIXED: Updated TOC
+-- FIXED: Updated to use GetRealmName()
 
 BankItems_Save           = {}     -- table, SavedVariable, can't be local
 BankItems_SaveGuild      = {}     -- table, another SavedVariable
