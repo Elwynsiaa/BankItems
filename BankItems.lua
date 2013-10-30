@@ -1099,7 +1099,7 @@ function BankItems_GBFrame_OnShow()
 	BankItems_GBFrame:SetUserPlaced(nil)	-- Temporary
 	if not BankItems_GuildDropdown.selectedValue then
 		-- First time showing, initialize display
-		local selfGuildRealm = strtrim(GetCVar("realmName"))
+		local selfGuildRealm = strtrim(GetRealmName())
 		local guild = GetGuildInfo("player")
 		if guild then
 			-- Player is in a guild
@@ -2436,7 +2436,7 @@ function BankItems_SlashHandler(msg)
 	else
 		-- Open the bank of specified character
 		if strfind(msg, "open (.*)") then
-			local selfPlayerRealm = strtrim(GetCVar("realmName"))
+			local selfPlayerRealm = strtrim(GetRealmName())
 			local p1, p2 = strmatch(msg, "open (.)(.*)")
 			if not p1 or not p2 then return end  -- names are at least 2 chars long
 			local playerName = strupper(p1)..p2.."|"..selfPlayerRealm
@@ -2446,7 +2446,7 @@ function BankItems_SlashHandler(msg)
 			end
 			return
 		else
-			local selfPlayerRealm = strtrim(GetCVar("realmName"))
+			local selfPlayerRealm = strtrim(GetRealmName())
 			local p1, p2 = strmatch(msg, "(.)(.*)")
 			if p1 and p2 then  -- names are at least 2 chars long
 				local playerName = strupper(p1)..p2.."|"..selfPlayerRealm
@@ -2492,7 +2492,7 @@ end
 
 function BankItems_Initialize()
 	-- Set variables about self
-	selfPlayerRealm = strtrim(GetCVar("realmName"))
+	selfPlayerRealm = strtrim(GetRealmName())
 	selfPlayerName = UnitName("player").."|"..selfPlayerRealm
 	BankItems_Save[selfPlayerName] = BankItems_Save[selfPlayerName] or newTable()
 	selfPlayer = BankItems_Save[selfPlayerName]
@@ -2580,7 +2580,7 @@ function BankItems_Initialize2()
 			OnTooltipShow = function(tt)
 				tt:AddLine(BANKITEMS_VERSIONTEXT)
 				local total = 0
-				local realm = "|"..strtrim(GetCVar("realmName"))
+				local realm = "|"..strtrim(GetRealmName())
 				local t = newTable()
 				for key, value in pairs(BankItems_Save) do
 					if type(value) == "table" and strfind(key, realm, 1, true) and (BankItems_Save.ShowOppositeFaction or value.faction == selfPlayer.faction) and value.money then
@@ -2663,7 +2663,7 @@ end
 
 function BankItems_SaveGuildFaction()
 	if IsInGuild() and GetGuildInfo("player") then
-		local selfGuildRealm = strtrim(GetCVar("realmName"))
+		local selfGuildRealm = strtrim(GetRealmName())
 		local selfGuildName = GetGuildInfo("player").."|"..selfGuildRealm
 		if BankItems_SaveGuild[selfGuildName] then
 			BankItems_SaveGuild[selfGuildName].faction = UnitFactionGroup("player")
@@ -4333,7 +4333,7 @@ function BankItems_SaveGuildBankItems()
 		local name, icon, isViewable, canDeposit, numWithdrawals, remainingWithdrawals
 		local numTabs = GetNumGuildBankTabs()
 
-		local selfGuildRealm = strtrim(GetCVar("realmName"))
+		local selfGuildRealm = strtrim(GetRealmName())
 		local selfGuildName = GetGuildInfo("player").."|"..selfGuildRealm
 		if not BankItems_SaveGuild[selfGuildName] then
 			BankItems_SaveGuild[selfGuildName] = newTable()
@@ -4380,7 +4380,7 @@ function BankItems_SaveGuildBankTabs()
 		local name, icon, isViewable, canDeposit, numWithdrawals, remainingWithdrawals
 		local numTabs = GetNumGuildBankTabs()
 
-		local selfGuildRealm = strtrim(GetCVar("realmName"))
+		local selfGuildRealm = strtrim(GetRealmName())
 		local selfGuildName = GetGuildInfo("player").."|"..selfGuildRealm
 		if not BankItems_SaveGuild[selfGuildName] then
 			BankItems_SaveGuild[selfGuildName] = newTable()
@@ -4413,7 +4413,7 @@ end
 
 function BankItems_SaveGuildBankMoney()
 	if isGuildBankOpen then
-		local selfGuildRealm = strtrim(GetCVar("realmName"))
+		local selfGuildRealm = strtrim(GetRealmName())
 		local selfGuildName = GetGuildInfo("player").."|"..selfGuildRealm
 		if not BankItems_SaveGuild[selfGuildName] then
 			BankItems_SaveGuild[selfGuildName] = newTable()
@@ -4430,7 +4430,7 @@ end
 
 function BankItems_SaveGuildBankTabard()
 	if isGuildBankOpen then
-		local selfGuildRealm = strtrim(GetCVar("realmName"))
+		local selfGuildRealm = strtrim(GetRealmName())
 		local selfGuildName = GetGuildInfo("player").."|"..selfGuildRealm
 		if not BankItems_SaveGuild[selfGuildName] then
 			BankItems_SaveGuild[selfGuildName] = newTable()
