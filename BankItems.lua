@@ -3,7 +3,7 @@
 	17th October 2014
 
 	Author: Xinhuan @ US Frostmourne Alliance
-	Fixes: by many addon Fans.	 
+	Fixes: by many addon Fans.
 	*****************************************************************
 	Description:
 		Type /bi or /bankitems to see what is currently in your
@@ -12,7 +12,7 @@
 		An addon that remembers the contents of your bank, bags,
 		mail, equipped, currency, AH, void storage and display
 		them anywhere in the world.
-		
+
 		Also able to remember/display the banks of any character
 		on the same account on any server, as well as searching
 		and exporting lists of bag/bank items out.
@@ -21,12 +21,12 @@
 		if you are able to view them. Use /bigb to see them. Note
 		that Guild Banks are a shared repository and changes can
 		occur to it by other members of your guild.
-		
+
 
 	- Curse: http://www.curse.com/addons/wow/bank-items
 	- Project site: http://www.wowace.com/addons/bank-items/
 	- GitHub: https://github.com/JoseJimeniz/BankItems
-	
+
 
 	Plugins:
 		These plugins allow clicking on the panel/plugin icon to
@@ -564,8 +564,15 @@ function BankItems_Button_OnEnter(self)
 	if t then
 		BankItems_Quantity = t.count or 1
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetHyperlink(t.link)
-		BankItems_AddEnhTooltip(t.link, BankItems_Quantity)
+		local link = t.link
+		if link:find("battlepet") then
+			local _, speciesID, level, breedQuality, maxHealth, power, speed  = strsplit(":", link)
+			local name = string.gsub(string.gsub(link, "^(.*)%[", ""), "%](.*)$", "")
+			BattlePetToolTip_Show(tonumber(speciesID), tonumber(level), tonumber(breedQuality), tonumber(maxHealth), tonumber(power), tonumber(speed), name)
+		else
+			GameTooltip:SetHyperlink(link)
+		end
+		BankItems_AddEnhTooltip(link, BankItems_Quantity)
 		if IsControlKeyDown() then ShowInspectCursor() end
 	end
 end
@@ -598,7 +605,7 @@ function BankItems_Bag_OnEnter(self)
 	elseif id == 105 then
 		GameTooltip:SetText(REAGENT_BANK)
 	elseif bankPlayer[format("Bag%d", id)] then
-		GameTooltip:SetHyperlink(bankPlayer[format("Bag%d", id)].link)
+		GameTooltip:SetHyperlink(bankPlayer[format("Bag%d", id)].link)--bag item. not need to check battlepet link.
 		BankItems_AddEnhTooltip(bankPlayer[format("Bag%d", id)].link, 1)
 	end
 end
@@ -638,7 +645,7 @@ function BankItems_Bag_OnClick(self, button)
 	-- Generate the frame
 	local frame = bagFrame
 	local size = theBag.size
-	
+
 	-- Rest of this code is copied from ContainerFrame.lua, modified slightly for size/links
 	local name = frame:GetName();
 	local bgTextureTop = _G[name.."BackgroundTop"];
@@ -676,7 +683,7 @@ function BankItems_Bag_OnClick(self, button)
 		else
 			bgTexture1Slot:Hide();
 			bgTextureTop:Show();
-	
+
 			-- Not the backpack
 			-- Set whether or not its a bank bag
 			local bagTextureSuffix = "";
@@ -685,7 +692,7 @@ function BankItems_Bag_OnClick(self, button)
 			elseif ( bagID == KEYRING_CONTAINER ) then
 				bagTextureSuffix = "-Keyring";
 			end
-			
+
 			-- Set textures
 			bgTextureTop:SetTexture("Interface\\ContainerFrame\\UI-Bag-Components"..bagTextureSuffix);
 			for i=1, MAX_BG_TEXTURES do
@@ -694,8 +701,8 @@ function BankItems_Bag_OnClick(self, button)
 			end
 			bgTextureBottom:SetTexture("Interface\\ContainerFrame\\UI-Bag-Components"..bagTextureSuffix);
 			-- Hide the moneyframe since its not the backpack
-			--_G[name.."MoneyFrame"]:Hide();	
-			
+			--_G[name.."MoneyFrame"]:Hide();
+
 			local bgTextureCount, height;
 			local rowHeight = 41;
 			-- Subtract one, since the top texture contains one row already
@@ -723,7 +730,7 @@ function BankItems_Bag_OnClick(self, button)
 			end
 			-- Calculate the number of background textures we're going to need
 			bgTextureCount = ceil(remainingRows/ROWS_IN_BG_TEXTURE);
-			
+
 			local middleBgHeight = 0;
 			-- If one row only special case
 			if ( rows == 1 ) then
@@ -760,15 +767,15 @@ function BankItems_Bag_OnClick(self, button)
 				bgTextureBottom:SetPoint("TOP", bgTextureMiddle:GetName(), "BOTTOM", 0, 0);
 				bgTextureBottom:Show();
 			end
-				
+
 			-- Set the frame height
-			frame:SetHeight(bgTextureTop:GetHeight()+bgTextureBottom:GetHeight()+middleBgHeight);	
+			frame:SetHeight(bgTextureTop:GetHeight()+bgTextureBottom:GetHeight()+middleBgHeight);
 		end
 	end
 
 	if (size == 1) then
 		-- Halloween gag gift
-		frame:SetHeight(70);	
+		frame:SetHeight(70);
 		frame:SetWidth(99);
 		_G[frame:GetName().."Name"]:SetText("");
 		local itemButton = _G[name.."Item1"];
@@ -791,12 +798,12 @@ function BankItems_Bag_OnClick(self, button)
 				else
 					itemButton:SetPoint("BOTTOMRIGHT", name, "BOTTOMRIGHT", -12, 9);
 				end
-				
+
 			else
 				if ( mod((i-1), columns) == 0 ) then
-					itemButton:SetPoint("BOTTOMRIGHT", name.."Item"..(i - columns), "TOPRIGHT", 0, 4);	
+					itemButton:SetPoint("BOTTOMRIGHT", name.."Item"..(i - columns), "TOPRIGHT", 0, 4);
 				else
-					itemButton:SetPoint("BOTTOMRIGHT", name.."Item"..(i - 1), "BOTTOMLEFT", -5, 0);	
+					itemButton:SetPoint("BOTTOMRIGHT", name.."Item"..(i - 1), "BOTTOMLEFT", -5, 0);
 				end
 			end
 			itemButton:Show();
@@ -876,20 +883,27 @@ function BankItems_BagItem_OnEnter(self)
 	end
 	local item = bankPlayer[format("Bag%d", bagID)][itemID]
 	if item then
+		local link = item.link
 		BankItems_Quantity = item.count or 1
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		if type(item.link) == "number" then
+		if type(link) == "number" then
 			GameTooltip:SetText(L["Money (cumulative)"])
-			SetTooltipMoney(GameTooltip, item.link)
+			SetTooltipMoney(GameTooltip, link)
 			SetMoneyFrameColor("GameTooltipMoneyFrame", HIGHLIGHT_FONT_COLOR.r, HIGHLIGHT_FONT_COLOR.g, HIGHLIGHT_FONT_COLOR.b)
 		else
-			GameTooltip:SetHyperlink(item.link)
-			GameTooltip.BankItemsIsCurrency = strmatch(item.link, "(currency:%d+)")
+			if link:find("battlepet") then
+				local _, speciesID, level, breedQuality, maxHealth, power, speed  = strsplit(":", link)
+				local name = string.gsub(string.gsub(link, "^(.*)%[", ""), "%](.*)$", "")
+				BattlePetToolTip_Show(tonumber(speciesID), tonumber(level), tonumber(breedQuality), tonumber(maxHealth), tonumber(power), tonumber(speed), name)
+			else
+				GameTooltip:SetHyperlink(link)
+			end
+			GameTooltip.BankItemsIsCurrency = strmatch(link, "(currency:%d+)")
 			if GameTooltip.BankItemsIsCurrency then
 				BankItems_AddTooltipData(GameTooltip)
 				GameTooltip.BankItemsIsCurrency = nil
 			end
-			BankItems_AddEnhTooltip(item.link, BankItems_Quantity)
+			BankItems_AddEnhTooltip(link, BankItems_Quantity)
 			if item.expiry then
 				local t = SecondsToTime(item.expiry - time())
 				if t == "" then GameTooltip:AddLine(ERR_MAIL_ATTACHMENT_EXPIRED, 0.2890625, 0.6953125, 0.8359375)
@@ -984,6 +998,7 @@ end
 function BankItems_Button_OnLeave(self)
 	ResetCursor()
 	GameTooltip:Hide()
+	BattlePetTooltip:Hide()
 end
 
 function BankItems_Frame_OnShow(self)
@@ -1081,15 +1096,15 @@ function BankItems_Frame_OnEvent(self, event, ...)
 	elseif event == "KNOWN_CURRENCY_TYPES_UPDATE" or event == "CURRENCY_DISPLAY_UPDATE" then
 		BankItems_SaveCurrency()
 		BankItems_Generate_SelfItemCache()
-	
+
 	elseif event == "VOID_STORAGE_CONTENTS_UPDATE" or event == "VOID_TRANSFER_DONE" or event == "VOID_STORAGE_UPDATE" or event == "VOID_STORAGE_OPEN" then
 		isVoidOpen = true
 		BankItems_SaveVoidStorage()
 		BankItems_Generate_SelfItemCache()
-	
+
 	elseif event == "VOID_STORAGE_CLOSE" then
 		isVoidOpen = false
-	
+
 	elseif event == "AUCTION_OWNED_LIST_UPDATE" or event == "AUCTION_HOUSE_SHOW" then
 		BankItems_SaveAuctions()
 		BankItems_Generate_SelfItemCache()
@@ -1243,8 +1258,15 @@ function BankItems_GuildBankItem_OnEnter(self)
 	if item then
 		BankItems_Quantity = item.count or 1
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		GameTooltip:SetHyperlink(item.link)
-		BankItems_AddEnhTooltip(item.link, BankItems_Quantity)
+		local link = item.link
+		if link:find("battlepet") then--6.0 build converts battlepet to normal link, but I leave this code for future use.
+			local _, speciesID, level, breedQuality, maxHealth, power, speed  = strsplit(":", link)
+			local name = string.gsub(string.gsub(link, "^(.*)%[", ""), "%](.*)$", "")
+			BattlePetToolTip_Show(tonumber(speciesID), tonumber(level), tonumber(breedQuality), tonumber(maxHealth), tonumber(power), tonumber(speed), name)
+		else
+			GameTooltip:SetHyperlink(link)
+		end
+		BankItems_AddEnhTooltip(link, BankItems_Quantity)
 		if IsControlKeyDown() then
 			ShowInspectCursor()
 		end
@@ -1457,24 +1479,10 @@ function BankItems_CreateFrames()
 	BagButtonAr[103]:SetPoint("TOPLEFT", BagButtonAr[100], "TOPRIGHT", 4, 0)
 	BagButtonAr[101]:SetPoint("TOPLEFT", BagButtonAr[103], "TOPRIGHT", 4, 0)
 
-	
-	-- Create the Money frame
-	BankItems_MoneyFrame = CreateFrame("Frame", "BankItems_MoneyFrame", BankItems_Frame, "SmallMoneyFrameTemplate")
-	BankItems_MoneyFrame:SetPoint("BOTTOMRIGHT", -14, 20)
-	BankItems_MoneyFrame:UnregisterAllEvents()
-	BankItems_MoneyFrame:SetScript("OnEvent", nil)
-	BankItems_MoneyFrame:SetScript("OnShow", nil)
-	BankItems_MoneyFrame.small = 1
-	BankItems_MoneyFrame.moneyType = "PLAYER"
-	BankItems_MoneyFrame.info = {
-		collapse = 1,
-		canPickup = 1,
-		showSmallerCoins = "Backpack"
-	}
 
 	-- Create the Money Total frame
 	BankItems_MoneyFrameTotal = CreateFrame("Frame", "BankItems_MoneyFrameTotal", BankItems_Frame, "SmallMoneyFrameTemplate")
-	BankItems_MoneyFrameTotal:SetPoint("BOTTOMLEFT", 38, 20)
+	BankItems_MoneyFrameTotal:SetPoint("BOTTOMRIGHT", -30, 20)
 	BankItems_MoneyFrameTotal:UnregisterAllEvents()
 	BankItems_MoneyFrameTotal:SetScript("OnEvent", nil)
 	BankItems_MoneyFrameTotal:SetScript("OnShow", nil)
@@ -1535,6 +1543,13 @@ function BankItems_CreateFrames()
 			BagContainerAr[i][j] = CreateFrame("Button", name.."Item"..j, BagContainerAr[i], "ItemButtonTemplate")
 			--BagContainerAr[i][j]:SetID(j)
 			BagContainerAr[i][j].count = _G[name.."Item"..j.."Count"]
+			if i == 102 then -- currency bag
+				BagContainerAr[i][j].count:SetFontObject(TextStatusBarText)
+				BagContainerAr[i][j].count:SetPoint("BOTTOMRIGHT", 0, 0)
+				BagContainerAr[i][j].count:SetJustifyH("LEFT")
+				BagContainerAr[i][j].count:SetWidth(BagContainerAr[i][j]:GetWidth())
+				BagContainerAr[i][j].count:SetNonSpaceWrap(true)
+			end
 			BagContainerAr[i][j].texture = _G[name.."Item"..j.."IconTexture"]
 		end
 		BagContainerAr[i].PortraitButton = CreateFrame("Button", name.."PortraitButton", BagContainerAr[i])
@@ -1544,7 +1559,21 @@ function BankItems_CreateFrames()
 		BagContainerAr[i].CloseButton = CreateFrame("Button", name.."CloseButton", BagContainerAr[i], "UIPanelCloseButton")
 		BagContainerAr[i].CloseButton:SetPoint("TOPRIGHT", 0, -2)
 	end
-	
+
+	-- Create the Money frame
+	BankItems_MoneyFrame = CreateFrame("Frame", "BankItems_MoneyFrame", BankItems_ContainerFrame0, "SmallMoneyFrameTemplate")
+	BankItems_MoneyFrame:SetPoint("BOTTOMRIGHT", -2, 11)
+	BankItems_MoneyFrame:UnregisterAllEvents()
+	BankItems_MoneyFrame:SetScript("OnEvent", nil)
+	BankItems_MoneyFrame:SetScript("OnShow", nil)
+	BankItems_MoneyFrame.small = 1
+	BankItems_MoneyFrame.moneyType = "PLAYER"
+	BankItems_MoneyFrame.info = {
+		collapse = 1,
+		canPickup = 1,
+		showSmallerCoins = "Backpack"
+	}
+
 	-- Create the Show All Realms checkbox
 	BankItems_ShowAllRealms_Check = CreateFrame("CheckButton", "BankItems_ShowAllRealms_Check", BankItems_Frame, "UICheckButtonTemplate")
 	BankItems_ShowAllRealms_Check:SetPoint("BOTTOMLEFT", 30, 40)
@@ -2786,7 +2815,7 @@ function BankItems_SaveItems()
 				selfPlayer[num] = delTable(selfPlayer[num])
 			end
 		end;
-		
+
 		--Read the contents of each bank bag (bagId = 5..11)
 		--ITEM_INVENTORY_BANK_BAG_OFFSET+1 = 5
 		--ITEM_INVENTORY_BANK_BAG_OFFSET+NUM_BANKBAGSLOTS = 11
@@ -2816,9 +2845,9 @@ function BankItems_SaveItems()
 			end
 		end
 	end;
-	
+
 	BankItems_SaveReagentBank();
-	
+
 	if BankItems_Frame:IsVisible() and bankPlayer == selfPlayer then
 		BankItems_PopulateFrame()
 		for i = 5, 11 do
@@ -2985,6 +3014,7 @@ end
 function BankItems_SaveCurrency()
 	local name, isHeader, isExpanded, isUnused, isWatched, count, icon
 	local j = 0
+	local itemPointer
 
 	-- Save currency items as bag 102
 	selfPlayer.Bag102 = selfPlayer.Bag102 or newTable()
@@ -3027,8 +3057,8 @@ function BankItems_SaveVoidStorage()
 	selfPlayer.Bag104 = selfPlayer.Bag104 or newTable();
 --	if selfPlayer.Bag104 then delTable(selfPlayer.Bag104) end
 --	selfPlayer.Bag104 = newTable()
-		
-	selfPlayer.Bag104.icon = ICON_VoidStorage; 
+
+	selfPlayer.Bag104.icon = ICON_VoidStorage;
 
 	--for each void storage tab
 	for k = 1, 2 do
@@ -3090,7 +3120,7 @@ function BankItems_SaveReagentBank()
 	for i = #selfPlayer.Bag105, j + 1, -1 do
 		delTable(tremove(selfPlayer.Bag105))
 	end;
-	
+
 	selfPlayer.Bag105.size = min(max(4, j + j % 2), reagentBankPageSize);
 	if bankPlayer == selfPlayer and BagContainerAr[105] and BagContainerAr[105]:IsVisible() then
 		BagContainerAr[105]:Hide()
@@ -3340,20 +3370,28 @@ function BankItems_PopulateBag(bagID)
 				end
 			end
 			if theBag[idx] then
+				local link = theBag[idx].link
 				if bagID == 102 then
 					button.texture:SetTexture(theBag[idx].icon)
-				elseif type(theBag[idx].link) == "number" then
+				elseif type(link) == "number" then
 					--button.texture:SetTexture(theBag[idx].icon)
-					button.texture:SetTexture(GetCoinIcon(theBag[idx].link))
+					button.texture:SetTexture(GetCoinIcon(link))
 				else
-					local quality = select(3, GetItemInfo(theBag[idx].link))
+					local quality
+					if link:find("battlepet") then
+						local _, speciesID, level, breedQuality, maxHealth, power, speed, battlePetID = strsplit(":", link)
+						quality = tonumber(breedQuality)
+						button.texture:SetTexture("Interface\\ICONS\\INV_Crate_02.blp")
+					else
+						quality = select(3, GetItemInfo(link))
+						button.texture:SetTexture(GetItemIcon(link))
+					end
 					if quality and (quality >= LE_ITEM_QUALITY_COMMON and BAG_ITEM_QUALITY_COLORS[quality]) then
 						button.IconBorder:Show()
 						button.IconBorder:SetVertexColor(BAG_ITEM_QUALITY_COLORS[quality].r, BAG_ITEM_QUALITY_COLORS[quality].g, BAG_ITEM_QUALITY_COLORS[quality].b)
 					else
 						button.IconBorder:Hide()
 					end
-					button.texture:SetTexture(GetItemIcon(theBag[idx].link))
 				end
 				if theBag[idx].count then
 					button.count:Show()
@@ -3363,9 +3401,9 @@ function BankItems_PopulateBag(bagID)
 				end
 				if filterSearchText == "" or filterSearchText == SEARCH then
 					button.searchOverlay:Hide()
-				elseif type(theBag[idx].link) == "string" then
-					local itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(theBag[idx].link)
-					local temp = strmatch(theBag[idx].link, "%[(.*)%]")
+				elseif type(link) == "string" then
+					local itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(link)
+					local temp = strmatch(link, "%[(.*)%]")
 					if strfind(strlower(temp), filterSearchText, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(strlower(_G[itemEquipLoc]), filterSearchText, 1, true)) then
 						button.searchOverlay:Hide()
 					else
@@ -3903,7 +3941,7 @@ function BankItems_Search(searchText)
 					name = gsub(who, "|", L[" of "])
 				end
 				totalCount = totalCount + counttable.count
-				
+
 				baginfos[1][2] = counttable.bank
 				baginfos[2][2] = counttable.inv
 				baginfos[3][2] = counttable.equipped
@@ -4251,7 +4289,7 @@ function BankItems_Generate_SelfItemCache()
 			if bagNum == 101 or bagNum == 103 or bagNum == 104 or (bagNum == 105) then
 				realSize = #theBag
 			end
-			
+
 			--print("Generating cache for: "..format("Bag%d", bagNum));
 			--print("bag size: "..format("%d", realSize or 0));
 			for bagItem = 1, realSize do
@@ -4301,7 +4339,7 @@ function BankItems_Generate_GuildItemCache()
 
 	for key, bankPlayer in pairs(BankItems_SaveGuild) do
 		local _, realm = strsplit("|", key)
-		if realm == selfPlayerRealm and bankPlayer.track and (BankItems_Save.ShowAllRealms or (BankItems_Save.ShowOppositeFaction or bankPlayer.faction == selfPlayer.faction)) then
+		if bankPlayer.track and (BankItems_Save.ShowAllRealms or (realm == selfPlayerRealm and (BankItems_Save.ShowOppositeFaction or bankPlayer.faction == selfPlayer.faction))) then
 			BankItems_GFactionCache[key] = bankPlayer.faction
 			for tab = 1, MAX_GUILDBANK_TABS do
 				if bankPlayer[tab] and bankPlayer[tab].seen then
@@ -4348,16 +4386,16 @@ function BankItems_AddTooltipData(self, ...)
 		BankItems_TooltipCache[item] = newTable()
 
 		-- Check if the item is to be ignored because its unstackable and soulbound
-		if BankItems_Save.TTSoulbound then
-			local secondLine = _G[self:GetName().."TextLeft2"]:GetText()
-			local thirdLine = _G[self:GetName().."TextLeft3"]:GetText()
-			local fourthLine = _G[self:GetName().."TextLeft4"]:GetText()	-- fix for unstackable soulbound items
-			local fifthLine = _G[self:GetName().."TextLeft5"]:GetText()	-- fix for unstackable soulbound items
-			local sixthLine = _G[self:GetName().."TextLeft6"]:GetText()	-- fix for unstackable soulbound items
-			local itemStack = select(8, GetItemInfo(item))
-			if itemStack == 1 and (ignoreTooltipsTypes[secondLine] or ignoreTooltipsTypes[thirdLine] or ignoreTooltipsTypes[fourthLine] or ignoreTooltipsTypes[fifthLine] or ignoreTooltipsTypes[sixthLine]) then	-- fix for unstackable soulbound items
-				self.BankItemsDone = true
-				return
+		local itemStack = select(8, GetItemInfo(item))
+		if itemStack == 1 then
+			if BankItems_Save.TTSoulbound then
+				for i = 1, self:NumLines() do
+					local text = _G[self:GetName().."TextLeft"..i]:GetText()
+					if ignoreTooltipsTypes[text] then
+						self.BankItemsDone = true
+						return
+					end
+				end
 			end
 		end
 
@@ -4413,7 +4451,7 @@ function BankItems_AddTooltipData(self, ...)
 					name = name.."*"
 				end
 				totalCount = totalCount + counttable.count
-				
+
 				baginfos[1][2] = counttable.bank
 				baginfos[2][2] = counttable.inv
 				baginfos[3][2] = counttable.equipped
@@ -4830,7 +4868,12 @@ function BankItems_PopulateGuildTabs(guildName)
 	local selfGuild = BankItems_SaveGuild[guildName]
 	for i = 1, MAX_GUILDBANK_TABS do
 		if selfGuild[i] then
-			GBTabFrameAr[i].button.texture:SetTexture(selfGuild[i].icon)
+			local icon = selfGuild[i].icon
+			if tonumber(icon) then
+				GBTabFrameAr[i].button.texture:SetToFileData(icon)
+			else
+				GBTabFrameAr[i].button.texture:SetTexture(icon)
+			end
 			GBTabFrameAr[i]:Show()
 		else
 			GBTabFrameAr[i]:Hide()
