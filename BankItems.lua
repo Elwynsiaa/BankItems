@@ -1495,7 +1495,7 @@ function BankItems_CreateFrames()
 	BankItems_MoneyFrameTotal:CreateFontString("BankItems_TotalMoneyText", "BACKGROUND", "GameFontHighlightSmall")
 	BankItems_TotalMoneyText:SetText("("..L["Total"]..")")
 	BankItems_TotalMoneyText:SetJustifyH("LEFT")
-	BankItems_TotalMoneyText:SetPoint("LEFT", "BankItems_MoneyFrameTotal", "LEFT", -20, 0)
+	BankItems_TotalMoneyText:SetPoint("RIGHT", "BankItems_MoneyFrameTotal", "LEFT", -3, 0)
 
 	-- Create the 14 bags
 	for _, i in ipairs(BAGNUMBERS) do
