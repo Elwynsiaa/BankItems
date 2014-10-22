@@ -1482,7 +1482,7 @@ function BankItems_CreateFrames()
 
 	-- Create the Money Total frame
 	BankItems_MoneyFrameTotal = CreateFrame("Frame", "BankItems_MoneyFrameTotal", BankItems_Frame, "SmallMoneyFrameTemplate")
-	BankItems_MoneyFrameTotal:SetPoint("BOTTOMRIGHT", -30, 20)
+	BankItems_MoneyFrameTotal:SetPoint("BOTTOMRIGHT", -8, 21)
 	BankItems_MoneyFrameTotal:UnregisterAllEvents()
 	BankItems_MoneyFrameTotal:SetScript("OnEvent", nil)
 	BankItems_MoneyFrameTotal:SetScript("OnShow", nil)
@@ -1495,7 +1495,7 @@ function BankItems_CreateFrames()
 	BankItems_MoneyFrameTotal:CreateFontString("BankItems_TotalMoneyText", "BACKGROUND", "GameFontHighlightSmall")
 	BankItems_TotalMoneyText:SetText("("..L["Total"]..")")
 	BankItems_TotalMoneyText:SetJustifyH("LEFT")
-	BankItems_TotalMoneyText:SetPoint("LEFT", "BankItems_MoneyFrameTotalCopperButton", "RIGHT", 2, 1)
+	BankItems_TotalMoneyText:SetPoint("LEFT", "BankItems_MoneyFrameTotal", "LEFT", -20, 0)
 
 	-- Create the 14 bags
 	for _, i in ipairs(BAGNUMBERS) do
