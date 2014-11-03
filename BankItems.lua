@@ -2919,10 +2919,10 @@ function BankItems_UpgradeDataToPanda()
 	BankItems_Save.Upgraded = 5
 end
 
-function BankItems_SlashHandler(msg)
+function BankItems_SlashHandler(message)
 	BankItems_CreateFrames()
-
-	msg = strtrim(strlower(msg or ""))
+	message = strtrim(message or "") -- need original case message data for some commands
+	local msg = strlower(message)
 	local allBags
 
 	if msg == "showbutton" then
@@ -2976,26 +2976,27 @@ function BankItems_SlashHandler(msg)
 		allBags = BankItems_Save.Behavior
 	else
 		-- Open the bank of specified character
+		local p1, p2, p3, p4
 		if strfind(msg, "open (.*)") then
-			local selfPlayerRealm = strtrim(GetRealmName())
-			local p1, p2 = strmatch(msg, "open (.)(.*)")
-			if not p1 or not p2 then return end  -- names are at least 2 chars long
-			local playerName = strupper(p1)..p2.."|"..selfPlayerRealm
+			p1, p2 = strmatch(msg, "open (.)(.*)")
+		else
+			p1, p2 = strmatch(msg, "(.)(.*)")
+		end
+		if p1 and p2 ~= "" then -- names are at least 2 chars long, second () set returns "" if p1 isn't nil
+			message = message:gsub("||","-") -- character name given with char|realm format used by BankItems - using message since realm names can have more than one capital letter
+			p3 = strfind(msg, p1)
+			p4 = strfind(message, "-") -- character name given with realm
+			local playerName = strupper(p1)..p2
+			if p4 then -- realm name given
+				p1, p2 = strmatch(strsub(message, p4+1), "(.)(.*)") -- correct first letter of realm name not being capitalized but won't work if past the first case mistake
+				playerName = strsub(playerName, 1, p4-p3).."|"..strupper(p1)..p2
+			else
+				playerName = playerName.."|"..selfPlayerRealm
+			end
 			if BankItems_Save[playerName] then
 				ShowUIPanel(BankItems_Frame)
 				BankItems_UserDropdown_OnClick(nil, playerName)
-			end
-			return
-		else
-			local selfPlayerRealm = strtrim(GetRealmName())
-			local p1, p2 = strmatch(msg, "(.)(.*)")
-			if p1 and p2 then  -- names are at least 2 chars long
-				local playerName = strupper(p1)..p2.."|"..selfPlayerRealm
-				if BankItems_Save[playerName] then
-					ShowUIPanel(BankItems_Frame)
-					BankItems_UserDropdown_OnClick(nil, playerName)
-					return
-				end
+				return
 			end
 		end
 
@@ -3590,7 +3591,7 @@ function BankItems_SaveReagentBank()
 end;
 
 function BankItems_SaveAuctions()
-	local name, texture, count, quality, canUse, level, levelColHeader, minBid, minIncrement, buyoutPrice, bidAmount, highBidder, owner, saleStatus, itemId, hasAllInfo
+	local name, texture, count, quality, canUse, level, levelColHeader, minBid, minIncrement, buyoutPrice, bidAmount, highBidder, bidderFullName, owner, ownerFullName, saleStatus, itemId, hasAllInfo
 	local itemPointer
 	local numBatchAuctions, totalAuctions = GetNumAuctionItems("owner")
 	local j = 0
@@ -3601,7 +3602,7 @@ function BankItems_SaveAuctions()
 	selfPlayer.Bag103.time = time()
 
 	for i = 1, totalAuctions do
-		name, texture, count, quality, canUse, level, levelColHeader, minBid, minIncrement, buyoutPrice, bidAmount, highBidder, owner, saleStatus, itemId, hasAllInfo = GetAuctionItemInfo("owner", i)
+		name, texture, count, quality, canUse, level, levelColHeader, minBid, minIncrement, buyoutPrice, bidAmount, highBidder, bidderFullName, owner, ownerFullName, saleStatus, itemId, hasAllInfo = GetAuctionItemInfo("owner", i)
 		if name and saleStatus ~= 1 then
 			j = j + 1
 			selfPlayer.Bag103[j] = selfPlayer.Bag103[j] or newTable()
@@ -4636,10 +4637,12 @@ function BankItems_DisplaySearch()
 end
 
 function BankItems_Hook_SendMail(recipient, subject, body)
+	local subCount = 0
 	-- Capitalize the first letter, lower the rest
 	recipient = string.upper(strsub(recipient, 1, 1))..strsub(recipient, 2)
-
-	if BankItems_Save[recipient.."|"..selfPlayerRealm] then
+	recipient, subCount = recipient:gsub("-","|",1) --mail sent to character on another realm
+	if subCount == 0 then recipient = recipient.."|"..selfPlayerRealm end --mail sent to character on own realm
+	if BankItems_Save[recipient] then --realm is already formatted above
 		-- Target recipient exists in our database, cache some data to be saved later if mail sending is successful
 		mailItem.recipient = recipient
 		for i = 1, ATTACHMENTS_MAX_SEND do
@@ -4663,7 +4666,7 @@ end
 hooksecurefunc("SendMail", BankItems_Hook_SendMail)
 
 function BankItems_Frame_MailSendSuccess()
-	local targetPlayer = BankItems_Save[mailItem.recipient.."|"..selfPlayerRealm]
+	local targetPlayer = BankItems_Save[mailItem.recipient]
 	targetPlayer.Bag101 = targetPlayer.Bag101 or newTable()
 	local targetBag = targetPlayer.Bag101
 	targetBag.icon = ICON_Mailbox
@@ -4707,8 +4710,11 @@ end
 
 local BankItems_Orig_ReturnInboxItem = ReturnInboxItem
 function ReturnInboxItem(index, ...)
+	local subCount = 0
 	local _, _, recipient, _, money, CODAmount, _, hasItem = GetInboxHeaderInfo(index)
-	if recipient and BankItems_Save[recipient.."|"..selfPlayerRealm] then
+	if recipient then recipient, subCount = recipient:gsub("-","|",1) end --mail sent to character on connected realm
+	if recipient and subCount == 0 then recipient = recipient.."|"..selfPlayerRealm end --mail sent to character on own realm
+	if recipient and BankItems_Save[recipient] then --realm is already formatted above
 		-- Target recipient exists in our database, set some data to be saved
 		mailItem.recipient = recipient
 		for i = 1, ATTACHMENTS_MAX_SEND do
