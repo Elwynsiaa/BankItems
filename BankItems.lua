@@ -354,6 +354,13 @@ Xinhuan's Note:
 -- UPDATED: Changed layout of additional buttons.
 -- REMOVED: Support for oGlow (glowing is now built into WoW)
 
+-- 3 November 2014
+-- UPDATED: Use large reagent and guild frames to show those banks
+-- ADDED: Alt and Ctrl clicking the LDB feed can now show Guild and Reagent banks
+-- ADDED: Crafting from reagent bank will now track inventory decreases
+-- ADDED: slash commands now support characters on other realms (character-realm)
+-- FIXED: Mailing across realm (character-realm) will track inventory correctly
+
 BankItems_Save           = {}		-- table, SavedVariable, can't be local
 BankItems_SaveGuild      = {}		-- table, another SavedVariable
 local bankPlayer         = nil		-- table reference
@@ -3138,6 +3145,10 @@ function BankItems_Initialize2()
 			OnClick = function(clickedframe, button)
 				if IsShiftKeyDown() then
 					BankItems_DisplayGuildBank()
+				elseif IsAltKeyDown() then
+					BankItems_DisplayReagentBank()
+				elseif IsControlKeyDown() then
+					BankItems_DisplayVoidStorage()
 				else
 					BankItems_SlashHandler()
 				end
@@ -3160,8 +3171,10 @@ function BankItems_Initialize2()
 				delTable(t)
 				tt:AddLine(" ")
 				tt:AddDoubleLine("|cffffff00"..L["Total"], "|cffffffff"..BankItems_GetCoinTextureString(total))
-				tt:AddLine(L["|cffeda55fClick|r to toggle BankItems"])
-				tt:AddLine(L["|cffeda55fShift-Click|r to toggle BankItems Guild Bank"])
+				tt:AddLine(L["|cffeda55fClick|r to toggle BankItems"]);
+				tt:AddLine(string.format(L["|cffeda55fShift-Click|r to toggle BankItems %s"], GUILD_BANK));
+				tt:AddLine(string.format(L["|cffeda55fCtrl-Click|r to toggle BankItems %s"], VOID_STORAGE));
+				tt:AddLine(string.format(L["|cffeda55fAlt-Click|r to toggle BankItems %s"], REAGENT_BANK));
 			end,
 		})
 	end
