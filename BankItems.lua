@@ -1345,10 +1345,12 @@ function BankItems_RBFrame_OnShow()
 	BankItems_RBFrame:SetUserPlaced(nil)	-- Temporary
 	BankItems_PopulateReagentBank()
 	PlaySound("igMainMenuOpen")
+	BagButtonAr[105].HighlightTexture:Show()
 end
 
 function BankItems_RBFrame_OnHide()
 	PlaySound("igMainMenuClose")
+	BagButtonAr[105].HighlightTexture:Hide()
 end
 
 function BankItems_ReagentBankItem_OnEnter(self)
@@ -1378,10 +1380,12 @@ function BankItems_VoidFrame_OnShow()
 	BankItems_VoidFrame:SetUserPlaced(nil)	-- Temporary
 	BankItems_PopulateVoidStorage(BankItems_VoidFrame.currentTab)
 	PlaySound("UI_EtherealWindow_Open")
+	BagButtonAr[104].HighlightTexture:Show()
 end
 
 function BankItems_VoidFrame_OnHide()
 	PlaySound("UI_EtherealWindow_Close")
+	BagButtonAr[104].HighlightTexture:Hide()
 end
 
 function BankItems_VoidTabButton_OnClick(self, button)
