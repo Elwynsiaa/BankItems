@@ -1390,7 +1390,6 @@ end
 
 function BankItems_VoidTabButton_OnClick(self, button)
 	BankItems_PopulateVoidStorage(self:GetID())
-	BankItems_FilterVoidStorage()
 end
 
 function BankItems_VoidStorageItem_OnEnter(self)
@@ -1586,6 +1585,7 @@ function BankItems_CreateFrames()
 		BagButtonAr[i] = CreateFrame("Button", "BankItems_Bag"..i, BankItems_Frame, "ItemButtonTemplate")
 		BagButtonAr[i]:SetID(i)
 		BagButtonAr[i].isBag = 1
+		BagButtonAr[i].showOverlay = false
 		BagButtonAr[i].HighlightTexture = BagButtonAr[i]:CreateTexture(nil, "OVERLAY")
 		BagButtonAr[i].HighlightTexture:Hide()
 		BagButtonAr[i].HighlightTexture:SetAllPoints(BagButtonAr[i])
@@ -3775,62 +3775,7 @@ function BankItems_PopulateFrame()
 		end
 		BagButtonAr[i]:Show()
 	end
-	if not BankItems_Save.reagentBags then
-		local ShowOverlay105= true
-		BagButtonAr[105].searchOverlay:Hide()
-		for num = 1, NUM_REAGENTBANKGENERIC_SLOTS do --Reagent Bank Frame
-			if bankPlayer.Bag105[num] then
-				local itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(bankPlayer.Bag105[num].link)
-				local temp = BankItems_SpecialCharactersLocalization(strlower(strmatch(bankPlayer.Bag105[num].link, "%[(.*)%]")))
-
-				local filterlocalized=BankItems_SpecialCharactersLocalization(filterSearchText)	
-				if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(strlower(_G[itemEquipLoc])), filterlocalized, 1, true)) then
-					BagButtonAr[105].searchOverlay:Hide()
-					ShowOverlay105=false
-				end
-			else
-				BagButtonAr[105].searchOverlay:Hide()
-			end
-		end
-		if ShowOverlay105 then
-			BagButtonAr[105].searchOverlay:Show()
-		end
-	end
-	if not BankItems_Save.voidBags then
-		if bankPlayer.Bag104 then
-			local ShowOverlay104= true
-			for num = 1, 80 do --Void Storage Frame
-				if bankPlayer.Bag104[num] then
-					local itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(bankPlayer.Bag104[num].link)
-					local temp = BankItems_SpecialCharactersLocalization(strlower(strmatch(bankPlayer.Bag104[num].link, "%[(.*)%]")))
-
-					local filterlocalized=BankItems_SpecialCharactersLocalization(filterSearchText)	
-					if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(strlower(_G[itemEquipLoc])), filterlocalized, 1, true)) then
-						BagButtonAr[104].searchOverlay:Hide()
-						ShowOverlay104=false
-					end
-				else
-					BagButtonAr[104].searchOverlay:Hide()
-				end
-			end
-			if ShowOverlay104 then
-				BagButtonAr[104].searchOverlay:Show()
-			end
-		else
-			BagButtonAr[104].searchOverlay:Show()
-		end
-	end
-	for _, i in ipairs(BAGNUMBERS) do
-		if filterSearchText == "" or filterSearchText == SEARCH then
-			BagButtonAr[i].searchOverlay:Hide()
-		else
-			theBag = bankPlayer[format("Bag%d", i)]
-			BagButtonAr[i].searchOverlay:Show()
-			if theBag and theBag.size and (bag ~=104 or BankItems_Save.voidBags) and (bag ~=105 or BankItems_Save.reagentBags) then
-				BankItemsShowSearchOverlayBag(i)
-			end	
-		end	
-	end
+	BankItems_FilterBags()
 	
 	-- Equipped items
 	BagButtonAr[100].icon:SetTexture(ICON_Equipped_Items)
@@ -3994,77 +3939,16 @@ function SetItemSearch(text, ...)
 	return Orig_SetItemSearch(text, ...)
 end
 
-
---Remove spanish and french accents to make filter not accent sensitive like Blizzard UI search and filters
+--Remove accents to make filter not accent sensitive like Blizzard UI search and filters
+local accentedChars = {"à","á","â","ã","ä","å","æ","ç","è","é","ê","ë","ì","í","î","ï","ñ","ò","ó","ô","õ","ö","ø","ù","ú","û","ü","ý","ÿ","œ","š","ž","ƒ"}
+local standardChars = {"a","a","a","a","a","a","ae","c","e","e","e","e","i","i","i","i","n","o","o","o","o","o","o","u","u","u","u","y","y","oe","s","z","f"}
 function BankItems_SpecialCharactersLocalization(text)
-	if (GetLocale() == "frFR") then
-		text = string.gsub(text, "â", "a") 
-		text = string.gsub(text, "à", "a") 
-		
-		text = string.gsub(text, "é", "e") 
-		text = string.gsub(text, "è", "e") 
-		text = string.gsub(text, "ê", "e") 
-		
-		text = string.gsub(text, "ï", "i") 
-		text = string.gsub(text, "î", "i") 
-		
-		text = string.gsub(text, "ô", "o") 
-		
-		text = string.gsub(text, "ù", "u") 
-		text = string.gsub(text, "û", "u") 
-		text = string.gsub(text, "ü", "u")
-		
-		text = string.gsub(text, "ÿ","y")  
-
-		return text
-	elseif (GetLocale() == "esES" or GetLocale() == "esMX") then	
-		text = string.gsub(text, "á", "a") 
-		text = string.gsub(text, "é", "e") 
-		text = string.gsub(text, "í", "i") 
-		text = string.gsub(text, "ó", "o") 
-		text = string.gsub(text, "ú", "u") 
-		text = string.gsub(text, "ü", "u") 
-
-		text = string.gsub(text, "ñ", "n")
-		return text
-	else
-		return text
-	end
-end
-
-function BankItems_FilterVoidStorage()
-	if filterSearchText == "" or filterSearchText == SEARCH then
-		BagButtonAr[104].searchOverlay:Hide()
-	elseif bankPlayer.Bag104 then
-		local current = BankItems_VoidFrame.currentTab or 1
-		local showOverlay104= true
-		BagButtonAr[104].searchOverlay:Hide()
-		for tab = 1, VOID_STORAGE_PAGES do
-			for num = ((tab-1)*VOID_STORAGE_MAX + 1) , ((tab-1)*VOID_STORAGE_MAX + VOID_STORAGE_MAX) do
-				if bankPlayer.Bag104[num] then
-					local itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(bankPlayer.Bag104[num].link)
-					local temp = BankItems_SpecialCharactersLocalization(strlower(strmatch(bankPlayer.Bag104[num].link, "%[(.*)%]")))
-					local filterlocalized=BankItems_SpecialCharactersLocalization(filterSearchText)
-					if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(strlower(_G[itemEquipLoc])), filterlocalized, 1, true)) then
-						if  tab== current then
-							VoidButtonAr[num - ((tab-1) * VOID_STORAGE_MAX)].searchOverlay:Hide()
-						end
-						BagButtonAr[104].searchOverlay:Hide()
-						showOverlay104=false
-					elseif tab == current then
-						VoidButtonAr[num - ((tab-1) * VOID_STORAGE_MAX)].searchOverlay:Show()
-					end
-				elseif tab == current then
-					VoidButtonAr[num - ((tab-1) * VOID_STORAGE_MAX)].searchOverlay:Hide()
-				end
-			end
+	for char = 1, #accentedChars do
+		if strfind(text, accentedChars[char]) then
+			text = gsub(text, accentedChars[char], standardChars[char])
 		end
-		if showOverlay104 then
-			BagButtonAr[104].searchOverlay:Show()
-		end
-	else
-		BagButtonAr[104].searchOverlay:Show()
 	end
+	return text
 end
 
 function BankItems_FilterBags()
@@ -4088,13 +3972,15 @@ function BankItems_FilterBags()
 				end
 			end
 			BagButtonAr[bagID].searchOverlay:Hide()
+			BagButtonAr[bagID].showOverlay = false
 		end
 	else
+		local filterlocalized=BankItems_SpecialCharactersLocalization(filterSearchText)
 		for num = 1, NUM_BANKGENERIC_SLOTS do
 			if bankPlayer[num] then
 				local itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(bankPlayer[num].link)
-				local temp = strmatch(bankPlayer[num].link, "%[(.*)%]")
-				if strfind(strlower(temp), filterSearchText, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(strlower(_G[itemEquipLoc]), filterSearchText, 1, true)) then
+				local temp = BankItems_SpecialCharactersLocalization(strmatch(bankPlayer[num].link, "%[(.*)%]"))
+				if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(strlower(_G[itemEquipLoc])), filterlocalized, 1, true)) then
 					ItemButtonAr[num].searchOverlay:Hide()
 				else
 					ItemButtonAr[num].searchOverlay:Show()
@@ -4102,16 +3988,16 @@ function BankItems_FilterBags()
 			end
 		end
 		if not BankItems_Save.reagentBags then
-			local showOverlay105= true
+			BagButtonAr[105].showOverlay = true
 			BagButtonAr[105].searchOverlay:Hide()
 			for num = 1, NUM_REAGENTBANKGENERIC_SLOTS do --Reagent Bank Frame
 				if bankPlayer.Bag105[num] then
 					local itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(bankPlayer.Bag105[num].link)
-					local temp = strmatch(bankPlayer.Bag105[num].link, "%[(.*)%]")
-					if strfind(strlower(temp), filterSearchText, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(strlower(_G[itemEquipLoc]), filterSearchText, 1, true)) then
+					local temp = BankItems_SpecialCharactersLocalization(strmatch(bankPlayer.Bag105[num].link, "%[(.*)%]"))
+					if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(strlower(_G[itemEquipLoc])), filterlocalized, 1, true)) then
 						RBButtonAr[num].searchOverlay:Hide()
 						BagButtonAr[105].searchOverlay:Hide()
-						showOverlay105=false
+						BagButtonAr[105].showOverlay = false
 					else
 						RBButtonAr[num].searchOverlay:Show()
 					end
@@ -4119,17 +4005,45 @@ function BankItems_FilterBags()
 					RBButtonAr[num].searchOverlay:Hide()
 				end
 			end
-			if showOverlay105 then
+			if BagButtonAr[105].showOverlay then
 				BagButtonAr[105].searchOverlay:Show()
 			end
 		end
 		if not BankItems_Save.voidBags then
-			BankItems_FilterVoidStorage()
+			if bankPlayer.Bag104 then
+				local current = BankItems_VoidFrame.currentTab or 1
+				BagButtonAr[104].showOverlay = true
+				BagButtonAr[104].searchOverlay:Hide()
+				for tab = 1, VOID_STORAGE_PAGES do
+					for num = ((tab-1)*VOID_STORAGE_MAX + 1) , ((tab-1)*VOID_STORAGE_MAX + VOID_STORAGE_MAX) do
+						if bankPlayer.Bag104[num] then
+							local itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(bankPlayer.Bag104[num].link)
+							local temp = BankItems_SpecialCharactersLocalization(strlower(strmatch(bankPlayer.Bag104[num].link, "%[(.*)%]")))
+							if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(strlower(_G[itemEquipLoc])), filterlocalized, 1, true)) then
+								if  tab == current then
+									VoidButtonAr[num - ((tab-1) * VOID_STORAGE_MAX)].searchOverlay:Hide()
+								end
+								BagButtonAr[104].searchOverlay:Hide()
+								BagButtonAr[104].showOverlay = false
+							elseif tab == current then
+								VoidButtonAr[num - ((tab-1) * VOID_STORAGE_MAX)].searchOverlay:Show()
+							end
+						elseif tab == current then
+							VoidButtonAr[num - ((tab-1) * VOID_STORAGE_MAX)].searchOverlay:Hide()
+						end
+					end
+				end
+				if BagButtonAr[104].showOverlay then
+					BagButtonAr[104].searchOverlay:Show()
+				end
+			else
+				BagButtonAr[104].searchOverlay:Show()
+			end
 		end
 		for _, bagID in ipairs(BAGNUMBERS) do
 			local theBag = bankPlayer[format("Bag%d", bagID)]
 			if theBag and (bagID ~= 105 or BankItems_Save.reagentBags) and (bagID ~= 104 or BankItems_Save.voidBags) then --skip Reagent and Void Storage bags unless option to show as a bag is set
-				local showOverlay= true
+				BagButtonAr[bagID].showOverlay = true
 				for bagItem = 1, theBag.size do
 					local button = BagContainerAr[bagID][bagItem]
 					local idx = theBag.size - (bagItem - 1)
@@ -4137,19 +4051,21 @@ function BankItems_FilterBags()
 						idx = idx + (mailPage - 1) * 18
 					elseif (bagID == 103) then  -- Adjust for page number
 						idx = idx + (AHPage - 1) * 18
+					elseif bagID == 104 then -- Adjust for page number
+						idx = idx + (voidPage - 1) * voidPageSize
+						idx = slotAdjust[104][idx]
 					elseif (bagID == 105) then  -- Adjust for page number
-						idx = idx + (reagentBankPage  - 1) * 18
+						idx = idx + (reagentBankPage - 1) * reagentBankPageSize
 						idx = slotAdjust[105][idx]
 					end
 					if theBag[idx] then
 						if type(theBag[idx].link) == "string" then
 							local itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(theBag[idx].link)
 							local temp = BankItems_SpecialCharactersLocalization(strlower(strmatch(theBag[idx].link, "%[(.*)%]")))
-							local filterlocalized=BankItems_SpecialCharactersLocalization(filterSearchText)
 							if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(strlower(_G[itemEquipLoc])), filterlocalized, 1, true)) then
 								button.searchOverlay:Hide()
 								BagButtonAr[bagID].searchOverlay:Hide()
-								showOverlay=false
+								BagButtonAr[bagID].showOverlay = false
 							else
 								button.searchOverlay:Show()
 							end
@@ -4160,48 +4076,12 @@ function BankItems_FilterBags()
 						button.searchOverlay:Hide()
 					end
 				end
-				
-				if bagID==101 or bagID==102 or bagID==103 or bagID==104 or bagID==105 then
-					BankItemsShowSearchOverlayBag(bagID)
-				elseif showOverlay then
+				if BagButtonAr[bagID].showOverlay then
 					BagButtonAr[bagID].searchOverlay:Show()
 				end
-
 			elseif (bagID ~= 105 or BankItems_Save.reagentBags) and (bagID ~= 104 or BankItems_Save.voidBags) then
 				BagButtonAr[bagID].searchOverlay:Show()
 			end
-		end
-	end
-end
-
-function BankItemsShowSearchOverlayBag(bagID)
-	local theBag = bankPlayer[format("Bag%d", bagID)]
-	local showOverlayBag= true
-	if filterSearchText == "" or filterSearchText == SEARCH then
-		BagButtonAr[i].searchOverlay:Hide()
-	else
-		local realSize = theBag.size
-		if bagID == 101 then
-			realSize = #theBag
-		elseif bagID == 104 or bagID == 105 then
-			realSize = theBag.realSize or #theBag
-		end
-		for bagItem = 1, realSize do
-			local button = BagContainerAr[bagID][bagItem]
-			local idx = realSize- (bagItem - 1)
-			if theBag[idx] then
-				if type(theBag[idx].link) == "string" then
-					local itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(theBag[idx].link)
-					local temp = strmatch(theBag[idx].link, "%[(.*)%]")
-					if strfind(strlower(temp), filterSearchText, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(strlower(_G[itemEquipLoc]), filterSearchText, 1, true)) then
-						BagButtonAr[bagID].searchOverlay:Hide()
-						showOverlayBag=false
-					end
-				end
-			end
-		end
-		if showOverlayBag then
-			BagButtonAr[bagID].searchOverlay:Show()
 		end
 	end
 end
@@ -5345,6 +5225,14 @@ function BankItems_Hooktooltip(tooltip)
 	tooltip.SetHyperlink = function(self, ...)
 		e(self, ...)
 		tooltip.BankItemsIsCurrency = strmatch(..., "(currency:%d+)")
+		BankItems_AddTooltipData(self)
+		tooltip.BankItemsIsCurrency = nil
+	end
+	
+	local f = tooltip.SetCurrencyTokenByID
+	tooltip.SetCurrencyTokenByID = function(self, ...)
+		f(self, ...)
+		tooltip.BankItemsIsCurrency = "currency:"..(...)
 		BankItems_AddTooltipData(self)
 		tooltip.BankItemsIsCurrency = nil
 	end
