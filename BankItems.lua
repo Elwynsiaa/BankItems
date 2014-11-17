@@ -1907,7 +1907,7 @@ function BankItems_CreateFrames()
 	BankItems_GBFrame.titlebg = BankItems_GBFrame:CreateTexture(nil, "OVERLAY")
 	BankItems_GBFrame.titlebg:SetWidth(10)
 	BankItems_GBFrame.titlebg:SetHeight(18)
-	BankItems_GBFrame.titlebg:SetPoint("TOP", 106, -43)
+	BankItems_GBFrame.titlebg:SetPoint("TOP", 61, -43)
 	BankItems_GBFrame.titlebg:SetTexture("Interface\\GuildBankFrame\\UI-TabNameBorder")
 	BankItems_GBFrame.titlebg:SetTexCoord(0.0625, 0.546875, 0, 0.5625)
 
@@ -1997,7 +1997,7 @@ function BankItems_CreateFrames()
 		canPickup = 0,
 		showSmallerCoins = "Backpack"
 	}
-
+	
 	-- Create the tabs
 	for i = 1, MAX_GUILDBANK_TABS do
 		GBTabFrameAr[i] = CreateFrame("Frame", nil, BankItems_GBFrame)
@@ -2025,6 +2025,10 @@ function BankItems_CreateFrames()
 		GBTabFrameAr[i].button:SetPushedTexture("Interface\\Buttons\\UI-Quickslot-Depress")
 		GBTabFrameAr[i].button:SetCheckedTexture("Interface\\Buttons\\CheckButtonHilight")
 		GBTabFrameAr[i].button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
+		GBTabFrameAr[i].searchOverlay = GBTabFrameAr[i].button:CreateTexture(nil, "OVERLAY")
+		GBTabFrameAr[i].searchOverlay:SetAllPoints()
+		GBTabFrameAr[i].searchOverlay:SetTexture(0,0,0,0.8)
+		GBTabFrameAr[i].showOverlay = false
 		if i == 1 then
 			GBTabFrameAr[i]:SetPoint("TOPLEFT", BankItems_GBFrame, "TOPRIGHT", -1, -32)
 		else
@@ -2118,7 +2122,15 @@ function BankItems_CreateFrames()
 		BankItems_GenerateGuildExportText()
 		BankItems_ExportFrame:Show()
 	end)
-
+	
+	-- Create the quick search textbox
+	BankItems_GBFrame.Search = CreateFrame("EditBox", "BankItems_GBFrame_SearchBox", BankItems_GBFrame, "BagSearchBoxTemplate")
+	BankItems_GBFrame.Search:SetMaxLetters(15)
+	BankItems_GBFrame.Search:SetWidth(130)
+	BankItems_GBFrame.Search:SetHeight(20)
+	BankItems_GBFrame.Search:SetPoint("TOPRIGHT", -15, -43)
+	tinsert(ITEM_SEARCHBAR_LIST, "BankItems_GBFrame_SearchBox")
+	
 	-- Create the tabard frame
 	BankItems_GBEmblemFrame = CreateFrame("Frame", "BankItems_GBEmblemFrame", BankItems_GBFrame)
 	BankItems_GBEmblemFrame:SetWidth(80)
@@ -2430,6 +2442,10 @@ function BankItems_CreateFrames()
 		VoidTabFrameAr[i].button:SetPushedTexture("Interface\\Buttons\\UI-Quickslot-Depress")
 		VoidTabFrameAr[i].button:SetCheckedTexture("Interface\\Buttons\\CheckButtonHilight")
 		VoidTabFrameAr[i].button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
+		VoidTabFrameAr[i].searchOverlay = VoidTabFrameAr[i].button:CreateTexture(nil, "OVERLAY")
+		VoidTabFrameAr[i].searchOverlay:SetAllPoints()
+		VoidTabFrameAr[i].searchOverlay:SetTexture(0,0,0,0.8)
+		VoidTabFrameAr[i].showOverlay = false
 		if i == 1 then
 			VoidTabFrameAr[i]:SetPoint("TOPLEFT", BankItems_VoidFrame, "TOPRIGHT", -1, -32)
 			VoidTabFrameAr[i].button.texture:SetTexture("Interface\\Icons\\INV_Enchant_EssenceCosmicGreater")
@@ -3964,6 +3980,9 @@ function BankItems_FilterBags()
 		for num = 1, VOID_STORAGE_MAX do --void storage
 			VoidButtonAr[num].searchOverlay:Hide()
 		end
+		for num = 1, 98 do --guild bank
+			GBButtonAr[num].searchOverlay:Hide()
+		end
 		for _, bagID in ipairs(BAGNUMBERS) do
 			local theBag = bankPlayer[format("Bag%d", bagID)]
 			if theBag and (bagID ~= 105 or BankItems_Save.reagentBags) and (bagID ~= 104 or BankItems_Save.voidBags) then --skip Reagent and Void Storage bags unless option to show as a bag is set
@@ -3974,11 +3993,19 @@ function BankItems_FilterBags()
 			BagButtonAr[bagID].searchOverlay:Hide()
 			BagButtonAr[bagID].showOverlay = false
 		end
+		for num = 1, VOID_STORAGE_PAGES do
+			VoidTabFrameAr[num].showOverlay = false
+			VoidTabFrameAr[num].searchOverlay:Hide()
+		end
+		for num = 1, 8 do
+			GBTabFrameAr[num].showOverlay = false
+			GBTabFrameAr[num].searchOverlay:Hide()
+		end
 	else
 		local filterlocalized=BankItems_SpecialCharactersLocalization(filterSearchText)
 		for num = 1, NUM_BANKGENERIC_SLOTS do
 			if bankPlayer[num] then
-				local itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(bankPlayer[num].link)
+				local itemName, _, _, _, _, _, _, _, itemEquipLoc  = GetItemInfo(bankPlayer[num].link)
 				local temp = BankItems_SpecialCharactersLocalization(strmatch(bankPlayer[num].link, "%[(.*)%]"))
 				if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(strlower(_G[itemEquipLoc])), filterlocalized, 1, true)) then
 					ItemButtonAr[num].searchOverlay:Hide()
@@ -3992,7 +4019,7 @@ function BankItems_FilterBags()
 			BagButtonAr[105].searchOverlay:Hide()
 			for num = 1, NUM_REAGENTBANKGENERIC_SLOTS do --Reagent Bank Frame
 				if bankPlayer.Bag105[num] then
-					local itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(bankPlayer.Bag105[num].link)
+					local itemName, _, _, _, _, _, _, _, itemEquipLoc  = GetItemInfo(bankPlayer.Bag105[num].link)
 					local temp = BankItems_SpecialCharactersLocalization(strmatch(bankPlayer.Bag105[num].link, "%[(.*)%]"))
 					if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(strlower(_G[itemEquipLoc])), filterlocalized, 1, true)) then
 						RBButtonAr[num].searchOverlay:Hide()
@@ -4015,9 +4042,11 @@ function BankItems_FilterBags()
 				BagButtonAr[104].showOverlay = true
 				BagButtonAr[104].searchOverlay:Hide()
 				for tab = 1, VOID_STORAGE_PAGES do
+					VoidTabFrameAr[tab].showOverlay = true
+					VoidTabFrameAr[tab].searchOverlay:Hide()
 					for num = ((tab-1)*VOID_STORAGE_MAX + 1) , ((tab-1)*VOID_STORAGE_MAX + VOID_STORAGE_MAX) do
 						if bankPlayer.Bag104[num] then
-							local itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(bankPlayer.Bag104[num].link)
+							local itemName, _, _, _, _, _, _, _, itemEquipLoc = GetItemInfo(bankPlayer.Bag104[num].link)
 							local temp = BankItems_SpecialCharactersLocalization(strlower(strmatch(bankPlayer.Bag104[num].link, "%[(.*)%]")))
 							if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(strlower(_G[itemEquipLoc])), filterlocalized, 1, true)) then
 								if  tab == current then
@@ -4025,6 +4054,7 @@ function BankItems_FilterBags()
 								end
 								BagButtonAr[104].searchOverlay:Hide()
 								BagButtonAr[104].showOverlay = false
+								VoidTabFrameAr[tab].showOverlay = false
 							elseif tab == current then
 								VoidButtonAr[num - ((tab-1) * VOID_STORAGE_MAX)].searchOverlay:Show()
 							end
@@ -4032,12 +4062,55 @@ function BankItems_FilterBags()
 							VoidButtonAr[num - ((tab-1) * VOID_STORAGE_MAX)].searchOverlay:Hide()
 						end
 					end
+					if VoidTabFrameAr[tab].showOverlay then
+						VoidTabFrameAr[tab].searchOverlay:Show()
+					end
 				end
 				if BagButtonAr[104].showOverlay then
 					BagButtonAr[104].searchOverlay:Show()
 				end
 			else
+				for num = 1, VOID_STORAGE_PAGES do
+					VoidTabFrameAr[num].showOverlay = true
+					VoidTabFrameAr[num].searchOverlay:Show()
+				end
 				BagButtonAr[104].searchOverlay:Show()
+			end
+		end
+		if BankItems_GBFrame:IsVisible() then
+			if BankItems_GuildDropdown.selectedValue then
+				local selfGuild = BankItems_SaveGuild[BankItems_GuildDropdown.selectedValue]
+				local current = BankItems_GBFrame.currentTab or 1
+				for tab = 1, 8 do
+					GBTabFrameAr[tab].showOverlay = true
+					GBTabFrameAr[tab].searchOverlay:Hide()
+					if selfGuild[tab] and selfGuild[tab].seen then
+						for num = 1 , 98 do
+							if selfGuild[tab][num] then
+								local itemName, _, _, _, _, _, _, _, itemEquipLoc = GetItemInfo(selfGuild[tab][num].link)
+								local temp = BankItems_SpecialCharactersLocalization(strlower(strmatch(selfGuild[tab][num].link, "%[(.*)%]")))
+								if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(strlower(_G[itemEquipLoc])), filterlocalized, 1, true)) then
+									if tab == current then
+										GBButtonAr[num].searchOverlay:Hide()
+									end
+									GBTabFrameAr[tab].showOverlay = false
+								elseif tab == current then
+									GBButtonAr[num].searchOverlay:Show()
+								end
+							elseif tab == current then
+								GBButtonAr[num].searchOverlay:Hide()
+							end
+						end
+					end
+					if GBTabFrameAr[tab].showOverlay then
+						GBTabFrameAr[tab].searchOverlay:Show()
+					end
+				end
+			else
+				for num = 1, 8 do
+					GBTabFrameAr[num].showOverlay = true
+					GBTabFrameAr[num].searchOverlay:Show()
+				end
 			end
 		end
 		for _, bagID in ipairs(BAGNUMBERS) do
@@ -4060,7 +4133,7 @@ function BankItems_FilterBags()
 					end
 					if theBag[idx] then
 						if type(theBag[idx].link) == "string" then
-							local itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(theBag[idx].link)
+							local itemName, _, _, _, _, _, _, _, itemEquipLoc  = GetItemInfo(theBag[idx].link)
 							local temp = BankItems_SpecialCharactersLocalization(strlower(strmatch(theBag[idx].link, "%[(.*)%]")))
 							if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(strlower(_G[itemEquipLoc])), filterlocalized, 1, true)) then
 								button.searchOverlay:Hide()
@@ -5470,6 +5543,7 @@ end
 function BankItems_PopulateGuildBank(guildName, tab)
 	local selfGuild = BankItems_SaveGuild[guildName]
 	tab = tab or 1
+	BankItems_GBFrame.currentTab = tab
 	if selfGuild[tab] then
 		-- Tab exists
 		if selfGuild[tab].seen then
@@ -5504,6 +5578,7 @@ function BankItems_PopulateGuildBank(guildName, tab)
 				end
 				GBButtonAr[i]:Show()
 			end
+			BankItems_FilterBags()
 		else
 			-- Tab hasn't been seen before, but exists
 			BankItems_GBFrame.title:SetText(selfGuild[tab].name.." |cFFFFFFFF"..L["(Not seen before)"])
@@ -5517,7 +5592,6 @@ function BankItems_PopulateGuildBank(guildName, tab)
 			end
 		end
 		BankItems_GBFrame.titlebg:SetWidth(BankItems_GBFrame.title:GetWidth()+20)
-		BankItems_GBFrame.currentTab = tab
 		for i = 1, MAX_GUILDBANK_TABS do
 			if i == tab then
 				GBTabFrameAr[i].button:SetChecked(1)
@@ -5789,6 +5863,7 @@ end
 function BankItems_PopulateVoidStorage(tab)
 	if BankItems_Save.voidBags then return end
 	tab = tab or 1
+	BankItems_VoidFrame.currentTab = tab
 	local slotOffset = (tab - 1) * 80
 	if bankPlayer.Bag104 then
 		-- Void Storage has been seen before
@@ -5829,7 +5904,6 @@ function BankItems_PopulateVoidStorage(tab)
 		BankItems_VoidFrame.infotext:Show()
 		BankItems_VoidFrame.StorageFrame:Hide() --hide frame containing all the void buttons
 	end
-	BankItems_VoidFrame.currentTab = tab
 	for i = 1, 2 do
 		if i == tab then
 			VoidTabFrameAr[i].button:SetChecked(1)
