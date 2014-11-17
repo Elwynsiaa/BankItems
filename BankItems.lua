@@ -475,6 +475,7 @@ local GetGuildBankTabInfo, GetGuildBankItemInfo, GetGuildBankItemLink = GetGuild
 local GetInboxHeaderInfo, GetInboxItem, GetInboxItemLink = GetInboxHeaderInfo, GetInboxItem, GetInboxItemLink
 local GetItemIcon = GetItemIcon
 local GetItemInfo = GetItemInfo
+local GetPetInfoBySpeciesID = C_PetJournal.GetPetInfoBySpeciesID;
 
 -- Localize some frame references
 local BankItems_Frame
@@ -3048,6 +3049,15 @@ function BankItems_SlashHandler(message)
 
 	if BankItems_Frame:IsVisible() then
 		HideUIPanel(BankItems_Frame)
+		if BankItems_GBFrame:IsVisible() then
+			HideUIPanel(BankItems_GBFrame)
+		end
+		if BankItems_VoidFrame:IsVisible() then
+			HideUIPanel(BankItems_VoidFrame)
+		end
+		if BankItems_RBFrame:IsVisible()  then
+			HideUIPanel(BankItems_RBFrame)
+		end
 	else
 		ShowUIPanel(BankItems_Frame)
 		if allBags == 3 then
@@ -3737,14 +3747,22 @@ function BankItems_PopulateFrame()
 	-- 28 bank slots (NUM_BANKGENERIC_SLOTS == 28)
 	for i = 1, NUM_BANKGENERIC_SLOTS do
 		if bankPlayer[i] then
-			local quality = select(3, GetItemInfo(bankPlayer[i].link))
+			local quality
+			if bankPlayer[i].link:find("battlepet") then
+				local _, speciesID, _, breedQuality, _, _, _, _ = strsplit(":", bankPlayer[i].link)
+				local _, peticon, _ = GetPetInfoBySpeciesID(speciesID);
+				quality = tonumber(breedQuality)
+				ItemButtonAr[i].icon:SetTexture(peticon)
+			else
+				quality = select(3, GetItemInfo(bankPlayer[i].link))
+				ItemButtonAr[i].icon:SetTexture(GetItemIcon(bankPlayer[i].link))
+			end
 			if quality and (quality >= LE_ITEM_QUALITY_COMMON and BAG_ITEM_QUALITY_COLORS[quality]) then
 				ItemButtonAr[i].IconBorder:Show()
 				ItemButtonAr[i].IconBorder:SetVertexColor(BAG_ITEM_QUALITY_COLORS[quality].r, BAG_ITEM_QUALITY_COLORS[quality].g, BAG_ITEM_QUALITY_COLORS[quality].b)
 			else
 				ItemButtonAr[i].IconBorder:Hide()
 			end
-			ItemButtonAr[i].icon:SetTexture(GetItemIcon(bankPlayer[i].link))
 			if bankPlayer[i].count then
 				ItemButtonAr[i].Count:Show()
 				ItemButtonAr[i].Count:SetText(bankPlayer[i].count)
@@ -3895,9 +3913,10 @@ function BankItems_PopulateBag(bagID)
 				else
 					local quality
 					if link:find("battlepet") then
-						local _, speciesID, level, breedQuality, maxHealth, power, speed, battlePetID = strsplit(":", link)
+						local _, speciesID, _, breedQuality, _, _, _, _ = strsplit(":", link)
+						local _, peticon, _ = GetPetInfoBySpeciesID(speciesID);
 						quality = tonumber(breedQuality)
-						button.icon:SetTexture("Interface\\ICONS\\INV_Crate_02.blp")
+						button.icon:SetTexture(peticon)
 					else
 						quality = select(3, GetItemInfo(link))
 						button.icon:SetTexture(GetItemIcon(link))
@@ -3920,7 +3939,7 @@ function BankItems_PopulateBag(bagID)
 				elseif type(link) == "string" then
 					local itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(link)
 					local temp = BankItems_SpecialCharactersLocalization(strlower(strmatch(link, "%[(.*)%]")))
-					local filterlocalized=BankItems_SpecialCharactersLocalization(filterSearchText)
+					local filterlocalized=BankItems_SpecialCharactersLocalization(strlower(filterSearchText))
 					if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(strlower(_G[itemEquipLoc])), filterlocalized, 1, true)) then
 						button.searchOverlay:Hide()
 					else
@@ -4002,11 +4021,11 @@ function BankItems_FilterBags()
 			GBTabFrameAr[num].searchOverlay:Hide()
 		end
 	else
-		local filterlocalized=BankItems_SpecialCharactersLocalization(filterSearchText)
+		local filterlocalized=BankItems_SpecialCharactersLocalization(strlower(filterSearchText))
 		for num = 1, NUM_BANKGENERIC_SLOTS do
 			if bankPlayer[num] then
 				local itemName, _, _, _, _, _, _, _, itemEquipLoc  = GetItemInfo(bankPlayer[num].link)
-				local temp = BankItems_SpecialCharactersLocalization(strmatch(bankPlayer[num].link, "%[(.*)%]"))
+				local temp = BankItems_SpecialCharactersLocalization(strlower(strmatch(bankPlayer[num].link, "%[(.*)%]")))
 				if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(strlower(_G[itemEquipLoc])), filterlocalized, 1, true)) then
 					ItemButtonAr[num].searchOverlay:Hide()
 				else
@@ -4020,7 +4039,7 @@ function BankItems_FilterBags()
 			for num = 1, NUM_REAGENTBANKGENERIC_SLOTS do --Reagent Bank Frame
 				if bankPlayer.Bag105[num] then
 					local itemName, _, _, _, _, _, _, _, itemEquipLoc  = GetItemInfo(bankPlayer.Bag105[num].link)
-					local temp = BankItems_SpecialCharactersLocalization(strmatch(bankPlayer.Bag105[num].link, "%[(.*)%]"))
+					local temp = BankItems_SpecialCharactersLocalization(strlower(strmatch(bankPlayer.Bag105[num].link, "%[(.*)%]")))
 					if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(strlower(_G[itemEquipLoc])), filterlocalized, 1, true)) then
 						RBButtonAr[num].searchOverlay:Hide()
 						BagButtonAr[105].searchOverlay:Hide()
@@ -4503,6 +4522,13 @@ function BankItems_GenerateExportText()
 						line = line + 1
 						t[line] = format("%s%d %s", prefix, theBag[bagItem].count or 1, BankItems_ParseLink(theBag[bagItem].link))
 					end
+				end
+				if type(theBag.link) == "string" then
+					if BankItems_Save.ExportPrefix then
+						prefix = L["Equipped"]..": "
+					end
+					line = line + 1
+					t[line] = format("%s%d %s", prefix, 1, BankItems_ParseLink(theBag.link))
 				end
 			end
 		end
