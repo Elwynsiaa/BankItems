@@ -3968,7 +3968,7 @@ function BankItems_SpecialCharactersLocalization(text)
 end
 
 function BankItems_FilterBags()
-	if not BankItems_Frame:IsVisible() and not BankItems_RBFrame:IsVisible() and not BankItems_VoidFrame:IsVisible() then return end
+	if not BankItems_Frame:IsVisible() and not BankItems_RBFrame:IsVisible() and not BankItems_VoidFrame:IsVisible() and not BankItems_GBFrame:IsVisible() then return end
 
 	if filterSearchText == "" or filterSearchText == SEARCH then
 		for num = 1, NUM_BANKGENERIC_SLOTS do
