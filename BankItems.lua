@@ -1556,6 +1556,18 @@ function BankItems_CreateFrames()
 	-- Close Button (inherits OnClick script to HideUIPanel(this:GetParent()))
 	temp = CreateFrame("Button", "BankItems_CloseButton", BankItems_Frame, "UIPanelCloseButton")
 	temp:SetPoint("TOPRIGHT", 0, -8)
+	temp:SetScript("OnClick", function()
+		HideUIPanel(BankItems_Frame)
+		if BankItems_GBFrame:IsVisible() then
+			HideUIPanel(BankItems_GBFrame)
+		end
+		if BankItems_VoidFrame:IsVisible() then
+			HideUIPanel(BankItems_VoidFrame)
+		end
+		if BankItems_RBFrame:IsVisible()  then
+			HideUIPanel(BankItems_RBFrame)
+		end
+	end)
 
 	-- Options Button
 	temp = CreateFrame("Button", "BankItems_OptionsButton", BankItems_Frame, "GameMenuButtonTemplate")
