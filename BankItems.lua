@@ -5160,6 +5160,11 @@ function BankItems_AddTooltipData(self, ...)
 	if not BankItems_TooltipCache[item] then
 		BankItems_TooltipCache[item] = newTable()
 
+		if item == 6948 or item == 110560 then--Ignore Hearthstone and Garrison Hearthstone
+			self.BankItemsDone = true
+			return
+		end
+
 		local baginfos = {
 			{ L["Bank"] },
 			{ L["Bags"] },
