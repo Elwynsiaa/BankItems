@@ -5149,11 +5149,6 @@ function BankItems_Generate_GuildItemCache()
 	BankItems_TooltipCache = newTable()
 end
 
-local ignoreTooltipsTypes = {
-	[ITEM_BIND_QUEST] = true,
-	[ITEM_SOULBOUND] = true,
-	[ITEM_BIND_ON_PICKUP] = true,
-}
 function BankItems_AddTooltipData(self, ...)
 	if not BankItems_Save.TooltipInfo or self.BankItemsDone then return end
 
@@ -5164,20 +5159,6 @@ function BankItems_AddTooltipData(self, ...)
 
 	if not BankItems_TooltipCache[item] then
 		BankItems_TooltipCache[item] = newTable()
-
-		-- Check if the item is to be ignored because its unstackable and soulbound
-		local itemStack = select(8, GetItemInfo(item))
-		if itemStack == 1 then
-			if BankItems_Save.TTSoulbound then
-				for i = 1, self:NumLines() do
-					local text = _G[self:GetName().."TextLeft"..i]:GetText()
-					if ignoreTooltipsTypes[text] then
-						self.BankItemsDone = true
-						return
-					end
-				end
-			end
-		end
 
 		local baginfos = {
 			{ L["Bank"] },
