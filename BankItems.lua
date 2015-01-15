@@ -3631,7 +3631,7 @@ function BankItems_SaveReagentBank()
 	selfPlayer.Bag105.size = min(max(4, validCount + validCount % 2), reagentBankPageSize);
 	selfPlayer.Bag105.realSize = j
 	--make sure you don't get stuck on an unused page with no paging buttons
-	slot = max(ceil(j/selfPlayer.Bag105.size), 1)
+	local slot = max(ceil(j/selfPlayer.Bag105.size), 1)
 	if reagentBankPage > slot then
 		reagentBankPage = slot 
 	end
