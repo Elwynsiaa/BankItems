@@ -4790,7 +4790,6 @@ function BankItems_Search(searchText)
 						end
 						if type(theBag.link) == "string" then
 							temp = BankItems_SpecialCharactersLocalization(strlower(strmatch(theBag.link, "%[(.*)%]")))
-							prefix = "     "..L["Equipped"]..": "
 							if strfind(temp, searchText, 1, true) then
 								count = count + 1
 								if count == 1 then
