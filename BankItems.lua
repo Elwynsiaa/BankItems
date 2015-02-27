@@ -1576,7 +1576,7 @@ function BankItems_CreateFrames()
 	temp:SetPoint("TOPRIGHT", -20, -40)
 	temp:SetText(L["Options..."])
 	temp:SetScript("OnClick", function()
-		InterfaceOptionsFrame_OpenToCategory(BANKITEMS_VERSIONTEXT)
+		InterfaceOptionsFrame_OpenToCategory("BankItems")
 	end)
 
 	-- Create the 28 main bank buttons (NUM_BANKGENERIC_SLOTS == 28)
@@ -6313,7 +6313,7 @@ do
 	end)
 
 	-- Add to Blizzard Interface Options
-	BankItems_OptionsFrame.name = BANKITEMS_VERSIONTEXT
+	BankItems_OptionsFrame.name = "BankItems"
 	InterfaceOptions_AddCategory(BankItems_OptionsFrame)
 end
 
