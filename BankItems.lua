@@ -79,7 +79,7 @@ Xinhuan's Note:
 ]]
 
 --------------------
--- Patch Notes:
+--[[ Patch Notes:
 
 -- Updated to handle larger than 16 slot bags by Galmok@Stormrage-EU: Version 11000
 -- Removed double variable definitions (first defined in ContainerFrame.lua): Version 11001
@@ -360,6 +360,7 @@ Xinhuan's Note:
 -- ADDED: Crafting from reagent bank will now track inventory decreases
 -- ADDED: slash commands now support characters on other realms (character-realm)
 -- FIXED: Mailing across realm (character-realm) will track inventory correctly
+]]
 
 BankItems_Save           = {}		-- table, SavedVariable, can't be local
 BankItems_SaveGuild      = {}		-- table, another SavedVariable
@@ -369,8 +370,9 @@ local selfPlayer         = nil		-- table reference
 local selfPlayerName     = nil		-- string
 local selfPlayerRealm    = nil		-- string
 local isBankOpen         = false	-- boolean, whether the real bank is open
-local isVoidOpen         = false	-- boolean, whether void storage is open
+local isVoidOpen         = false	-- boolean, whether the real void storage is open
 local isGuildBankOpen    = false	-- boolean, whether the real guild bank is open
+local dontUpdateClosedBank = false	-- boolean, whether we should skip updating the closed bank's counts due to out-of-date data
 local mailPage           = 1		-- integer, current page of bag 101
 local AHPage             = 1		-- integer, current page of bag 103
 local voidPage           = 1		-- integer, current page of bag 104
@@ -379,10 +381,12 @@ local reagentBankPage    = 1		-- integer, current page of bag 105 (Reagent Bank)
 local reagentBankPageSize= 28		-- integer, size of pages for bag 105 (Reagent Bank)
 local BankItems_Quantity = 1		-- integer, used for hooking EnhTooltip data
 local bagsToUpdate       = {}		-- table, stores data about bags to update on next OnUpdate
+local bankSlotsToUpdate  = {}		-- table, stores data about bank slots to update on next OnUpdate
 local mailItem           = {}		-- table, stores data about the item to be mailed
 local sortedKeys         = {}		-- table, for sorted player drop-down menu
 local sortedGuildKeys    = {}		-- table, for sorted guild drop-down menu
 local info               = {}		-- table, for drop-down menu generation
+local CurrencyStringCache = {}		-- table, stores data of currency strings for currency names
 local BankItemsCFrames   = {		-- table, own bag position tracking
 	bags      = {},
 	bagsShown = 0,
@@ -465,16 +469,16 @@ local ICON_Equipped_Items = "Interface\\Icons\\INV_Shirt_White_01"
 -- Localize some globals
 local _G = getfenv(0)
 local pairs, ipairs = pairs, ipairs
-local tinsert, tremove = tinsert, tremove
+local tinsert, tremove, sort, wipe = tinsert, tremove, sort, wipe
 local gsub, strfind, strlower, strmatch, strsplit, strtrim = gsub, strfind, strlower, strmatch, strsplit, strtrim
 local format = format
 local GetContainerItemInfo, GetContainerNumSlots = GetContainerItemInfo, GetContainerNumSlots
 local GetInventoryItemLink, GetInventoryItemTexture, GetInventoryItemCount = GetInventoryItemLink, GetInventoryItemTexture, GetInventoryItemCount
+local GetCurrencyListInfo, GetCurrencyListLink, GetCurrencyListSize = GetCurrencyListInfo, GetCurrencyListLink, GetCurrencyListSize
 local GetMoney = GetMoney
 local GetGuildBankTabInfo, GetGuildBankItemInfo, GetGuildBankItemLink = GetGuildBankTabInfo, GetGuildBankItemInfo, GetGuildBankItemLink
 local GetInboxHeaderInfo, GetInboxItem, GetInboxItemLink = GetInboxHeaderInfo, GetInboxItem, GetInboxItemLink
-local GetItemIcon = GetItemIcon
-local GetItemInfo = GetItemInfo
+local GetItemIcon, GetItemInfo, GetItemCount = GetItemIcon, GetItemInfo, GetItemCount
 local GetPetInfoBySpeciesID = C_PetJournal.GetPetInfoBySpeciesID;
 
 -- Localize some frame references
@@ -560,7 +564,7 @@ local BankItems_ExportFrame_SearchAllRealms
 local BankItems_ExportFrame_ResetButton
 local BankItems_ExportFrame_Scroll
 local BankItems_ExportFrame_ScrollText
-
+local GetCurrencyString, UpdateClosedBankCounts, bankStackReduction
 
 -------------------------------------------------
 -- Constants for the keybindings menu
@@ -1082,7 +1086,7 @@ function BankItems_Frame_OnEvent(self, event, ...)
 	elseif event == "PLAYER_MONEY" then
 		BankItems_SaveMoney()
 
-	elseif event == "MINIMAP_ZONE_CHANGED" or strfind(event, "ZONE_CHANGED") then
+	elseif event == "MINIMAP_ZONE_CHANGED" or strfind(event, "ZONE_CHANGED") then --fires after PLAYER_ENTERING_WORLD at login
 		BankItems_SaveZone()
 
 	elseif event == "PLAYER_ENTERING_WORLD" then
@@ -1092,15 +1096,27 @@ function BankItems_Frame_OnEvent(self, event, ...)
 		BankItems_SaveFaction()
 		BankItems_Generate_SelfItemCache()
 
-	elseif event == "PLAYERBANKSLOTS_CHANGED" or event == "PLAYERBANKBAGSLOTS_CHANGED" then
-		BankItems_SaveItems()
-		BankItems_Generate_SelfItemCache()
-
-	elseif event== "PLAYERREAGENTBANKSLOTS_CHANGED" then --watch for reagent bank updates
+	elseif event == "PLAYERBANKSLOTS_CHANGED" or event == "PLAYERBANKBAGSLOTS_CHANGED" then --fires even when bank is closed
+		--"PLAYERBANKSLOTS_CHANGED" will fire when one of the main bank slots changes, an equipped bank bag is changed, or the combination of items an equipped bank bag changes (permutation doesn't matter)
+		if not isBankOpen then
+			--[[If multiple items are removed at once (e.g. crafting) the first frame should
+			have an event for each item removed. The first event for each item will give the
+			first bank slot	the item was removed from and the total count will already be fully
+			updated for the item when the event fires even if events for additional bank slots
+			for that item haven't fire yet. The additional bank slot events for each item
+			could be delayed a few seconds from the first event set.--]]
+			bankSlotsToUpdate[#bankSlotsToUpdate + 1] = tonumber(arg1)
+			BankItems_UpdateFrame:SetScript("OnUpdate", BankItems_UpdateFrame_OnUpdate)
+		else
+			BankItems_SaveItems()
+			BankItems_Generate_SelfItemCache()
+		end
+	elseif event == "PLAYERREAGENTBANKSLOTS_CHANGED" or event == "REAGENTBANK_UPDATE" then --watch for reagent bank updates
 		BankItems_SaveReagentBank() --bank doesn't need to be open to read reagent bank contents
 		BankItems_Generate_SelfItemCache()
 	elseif event == "BANKFRAME_OPENED" then
 		isBankOpen = true
+		dontUpdateClosedBank = false
 		BankItems_SaveItems()
 		BankItems_Generate_SelfItemCache()
 	elseif event == "BANKFRAME_CLOSED" then
@@ -1181,6 +1197,10 @@ function BankItems_UpdateFrame_OnUpdate(self, elapsed)
 	if bagsToUpdate.inv then
 		BankItems_SaveInvItems("inv")
 		bagsToUpdate.inv = nil
+	end
+	if #bankSlotsToUpdate > 0 then
+		UpdateClosedBankCounts(bankSlotsToUpdate)
+		wipe(bankSlotsToUpdate)
 	end
 	BankItems_Generate_SelfItemCache()
 	self:SetScript("OnUpdate", nil)
@@ -1447,6 +1467,7 @@ BankItems_Frame:RegisterEvent("BANKFRAME_CLOSED")
 BankItems_Frame:RegisterEvent("PLAYERBANKSLOTS_CHANGED")
 BankItems_Frame:RegisterEvent("PLAYERBANKBAGSLOTS_CHANGED")
 BankItems_Frame:RegisterEvent("PLAYERREAGENTBANKSLOTS_CHANGED") --watch for reagent bank updates
+BankItems_Frame:RegisterEvent("REAGENTBANK_UPDATE") --watch for reagent bank updates
 BankItems_Frame:RegisterEvent("BAG_UPDATE")
 BankItems_Frame:RegisterEvent("UNIT_INVENTORY_CHANGED")
 BankItems_Frame:RegisterEvent("MAIL_SHOW")
@@ -3680,6 +3701,180 @@ function BankItems_SaveAuctions()
 	end
 end
 
+function bankStackReduction(tab, reduction)
+	--[[crafting, etc. item removal order:
+	game will remove from the smallest stack found first and if there are multiple
+	equal sized stacks it will start with the first stack of that size found--]]
+	local sortTab = newTable()
+	for i = 1, #tab do
+		sortTab[i] = tab[i]
+	end
+	sort(sortTab)
+	for i = 1, #tab do
+		for j = 1, #tab do
+			if sortTab[i] == tab[j] then
+				sortTab[i] = tab[j] - reduction
+				if sortTab[i] < 0 then
+					reduction = reduction - tab[j]
+					tab[j] = 0
+				else
+					reduction = 0
+					tab[j] = sortTab[i]
+				end
+				sortTab[i] = -1 --index was used so no longer matching against it
+				break
+			end
+		end
+		if reduction == 0 then break end
+	end
+	delTable(sortTab)
+end
+
+function UpdateClosedBankCounts(slot) --update counts that may have changed from crafting and quest turn-ins which can now be taken directly from the bank
+	if dontUpdateClosedBank then return end
+	local data = newTable()
+	local itemsToCheck = newTable()
+	local targetItems = newTable()
+	local theBag
+	for i = 1, #slot do
+		if slot[i] <= NUM_BANKGENERIC_SLOTS then --the main bank changed
+			if selfPlayer[slot[i]] then
+				itemsToCheck[tonumber(strmatch(selfPlayer[slot[i]].link, "item:(%d+):"))] = true
+			end
+		else --an equipped bank bag changed
+			theBag = selfPlayer[format("Bag%d", slot[i] - 24)]
+			if theBag then
+				for bagItem = 1, theBag.size do
+					if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
+						itemsToCheck[tonumber(strmatch(theBag[bagItem].link, "item:(%d+):"))] = true
+					end
+				end
+			end
+		end
+	end
+	--get reagent bank counts
+	theBag = selfPlayer.Bag105
+	local realSize = theBag.realSize or #theBag
+	for bagItem = 1, realSize do
+		if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
+			local temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+):"))
+			if temp and itemsToCheck[temp] then
+				BankItems_Cache_ItemName(temp, theBag[bagItem].link)
+				data[temp] = data[temp] or newTable()
+				data[temp].reagentbank = (data[temp].reagentbank or 0) + (theBag[bagItem].count or 1)
+			end
+		end
+	end
+	--get bank counts
+	for num = 1, NUM_BANKGENERIC_SLOTS do --count main bank items
+		if selfPlayer[num] then
+			local temp = tonumber(strmatch(selfPlayer[num].link, "item:(%d+):"))
+			if temp and itemsToCheck[temp] then
+				data[temp] = data[temp] or newTable()
+				data[temp].bank = (data[temp].bank or 0) + (selfPlayer[num].count or 1)
+				data[temp].bankCounts = data[temp].bankCounts or newTable()
+				data[temp].bankCounts[#data[temp].bankCounts+1] = (selfPlayer[num].count or 1)
+			end
+		end
+	end
+	for bagNum = 5, 11 do --count equipped bank bag items
+		theBag = selfPlayer[format("Bag%d", bagNum)]
+		if theBag then
+			for bagItem = 1, theBag.size do
+				if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
+					local temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+):"))
+					if temp and itemsToCheck[temp] then
+						data[temp] = data[temp] or newTable()
+						data[temp].bank = (data[temp].bank or 0) + (theBag[bagItem].count or 1)
+						data[temp].bankCounts = data[temp].bankCounts or newTable()
+						data[temp].bankCounts[#data[temp].bankCounts+1] = (theBag[bagItem].count or 1)
+					end
+				end
+			end
+		end
+	end
+	--find the bank item(s) that changed and record the total difference in count
+	local itemCount = 0
+	for k,v in pairs(data) do
+		local totalBankCount = GetItemCount(k, true) - GetItemCount(k) - (data[k].reagentbank or 0) --GetItemCount(k, true) includes banks and GetItemCount(k) excludes banks
+		local bankDiff = data[k].bank - totalBankCount
+		if bankDiff > 0 then
+			itemCount = itemCount + 1
+			if itemCount > #slot then
+				--there shouldn't be more items changed than slots passed so bank data must be out-of-date
+				dontUpdateClosedBank = true
+				BankItems_Chat(L["%s data appears out-of-date. Please visit the %s on this character."]:format(BANK, BANK))
+				return
+			else
+				targetItems[k] = 1
+				bankStackReduction(data[k].bankCounts, bankDiff)
+			end
+		elseif bankDiff < 0 then
+			--item count has increased instead of decreased so bank data must be out-of-date
+			dontUpdateClosedBank = true
+			BankItems_Chat(L["%s data appears out-of-date. Please visit the %s on this character."]:format(BANK, BANK))
+			return
+		end
+	end
+	if itemCount == 0 then return end --counts already up-to-date
+
+	--adjust saved bank item counts
+	local foundCount = 1
+	for num = 1, NUM_BANKGENERIC_SLOTS do --adjust main bank items
+		if selfPlayer[num] then
+			local temp = tonumber(strmatch(selfPlayer[num].link, "item:(%d+):"))
+			if temp then
+				for k,v in pairs(targetItems) do
+					if temp == k then
+						selfPlayer[num].count = data[k].bankCounts[targetItems[k]]
+						if selfPlayer[num].count > 0 then
+							if selfPlayer[num].count == 1 then selfPlayer[num].count = nil end
+						else
+							selfPlayer[num] = delTable(selfPlayer[num]) --this stack of the item should be gone
+						end
+						targetItems[k] = targetItems[k] + 1
+					end
+				end
+			end
+		end
+	end
+	for bagNum = 5, 11 do --adjust equipped bank bag items
+		theBag = selfPlayer[format("Bag%d", bagNum)]
+		if theBag then
+			for bagItem = 1, theBag.size do
+				if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
+					local temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+):"))
+					if temp then
+						for k,v in pairs(targetItems) do
+							if temp == k then
+								theBag[bagItem].count = data[k].bankCounts[targetItems[k]]
+								if theBag[bagItem].count > 0 then
+									if theBag[bagItem].count == 1 then theBag[bagItem].count = nil end
+								else
+									theBag[bagItem] = delTable(theBag[bagItem]) --this stack of the item should be gone
+								end
+								targetItems[k] = targetItems[k] + 1
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+
+	if BankItems_Frame:IsVisible() and bankPlayer == selfPlayer then
+		BankItems_PopulateFrame()
+		for i = 5, 11 do
+			if BagContainerAr[i]:IsVisible() then
+				BankItems_PopulateBag(i)
+			end
+		end
+	end
+	delTable(data)
+	delTable(itemsToCheck)
+	delTable(targetItems)
+end
+
 function BankItems_OpenBagsByBehavior(bank, inv, equip, mail, currency, auction, void, reagent)
 	if inv then
 		for i = 0, 4 do
@@ -5104,6 +5299,14 @@ function BankItems_Generate_SelfItemCache()
 			end
 		end
 	end
+	if not isBankOpen then
+		for k, v in pairs(data) do
+			local bankCount = GetItemCount(k, true) - (data[k].inv or 0) - (data[k].reagentbank or 0) - (data[k].equipped or 0) --GetItemCount(k, true) can get an updated count of items without the bank open
+			data[k].count = data[k].count - (data[k].bank or 0) + bankCount
+			data[k].bank = bankCount
+			if data[k].bank == 0 then data[k].bank = nil end				
+		end
+	end
 	delTable(BankItems_SelfCache)
 	BankItems_SelfCache = data
 	delTable(BankItems_TooltipCache)
@@ -5277,6 +5480,18 @@ function BankItems_ClearTooltipData(self)
 	self.BankItemsDone = nil
 end
 
+function GetCurrencyString(name1)
+	if CurrencyStringCache[name1] then return CurrencyStringCache[name1] end
+	for i=1, GetCurrencyListSize() do
+		local name2 = GetCurrencyListInfo(i)
+		if name1 == name2 then
+			CurrencyStringCache[name1] = strmatch(GetCurrencyListLink(i), "(currency:%d+)")
+			return CurrencyStringCache[name1]
+		end
+	end
+	return nil
+end
+
 function BankItems_Hooktooltip(tooltip)
 	-- Use nonsecure hooks and upvalues for speed
 	local a = tooltip:GetScript("OnTooltipSetItem")
@@ -5332,6 +5547,22 @@ function BankItems_Hooktooltip(tooltip)
 		BankItems_AddTooltipData(self)
 		tooltip.BankItemsIsCurrency = nil
 	end
+	local g = tooltip.SetMerchantCostItem
+	tooltip.SetMerchantCostItem = function(self, ...)
+		g(self, ...)
+		local _, _, link, name = GetMerchantItemCostItem(...) --currencies currently return nil for the link
+		if not link then tooltip.BankItemsIsCurrency = GetCurrencyString(name) end
+		BankItems_AddTooltipData(self)
+		tooltip.BankItemsIsCurrency = nil
+	end
+	local h = tooltip.SetBackpackToken
+	tooltip.SetBackpackToken = function(self, ...)
+		h(self, ...)
+		tooltip.BankItemsIsCurrency = "currency:"..select(4,GetBackpackCurrencyInfo(...))
+		BankItems_AddTooltipData(self)
+		tooltip.BankItemsIsCurrency = nil
+	end
+	
 end
 
 function BankItems_HookTooltips()
