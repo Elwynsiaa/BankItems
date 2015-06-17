@@ -3733,20 +3733,21 @@ end
 function UpdateClosedBankCounts(slot) --update counts that may have changed from crafting and quest turn-ins which can now be taken directly from the bank
 	if dontUpdateClosedBank then return end
 	local data = newTable()
-	local itemsToCheck = newTable()
 	local targetItems = newTable()
-	local theBag
-	for i = 1, #slot do
+	local theBag, temp
+	for i = 1, #slot do --create data table keys for items needing to be checked based on slot table
 		if slot[i] <= NUM_BANKGENERIC_SLOTS then --the main bank changed
 			if selfPlayer[slot[i]] then
-				itemsToCheck[tonumber(strmatch(selfPlayer[slot[i]].link, "item:(%d+):"))] = true
+				temp = tonumber(strmatch(selfPlayer[slot[i]].link, "item:(%d+):"))
+				data[temp] = data[temp] or newTable()
 			end
 		else --an equipped bank bag changed
 			theBag = selfPlayer[format("Bag%d", slot[i] - 24)]
 			if theBag then
 				for bagItem = 1, theBag.size do
 					if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
-						itemsToCheck[tonumber(strmatch(theBag[bagItem].link, "item:(%d+):"))] = true
+						temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+):"))
+						data[temp] = data[temp] or newTable()
 					end
 				end
 			end
@@ -3757,10 +3758,9 @@ function UpdateClosedBankCounts(slot) --update counts that may have changed from
 	local realSize = theBag.realSize or #theBag
 	for bagItem = 1, realSize do
 		if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
-			local temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+):"))
-			if temp and itemsToCheck[temp] then
+			temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+):"))
+			if temp and data[temp] then
 				BankItems_Cache_ItemName(temp, theBag[bagItem].link)
-				data[temp] = data[temp] or newTable()
 				data[temp].reagentbank = (data[temp].reagentbank or 0) + (theBag[bagItem].count or 1)
 			end
 		end
@@ -3768,9 +3768,8 @@ function UpdateClosedBankCounts(slot) --update counts that may have changed from
 	--get bank counts
 	for num = 1, NUM_BANKGENERIC_SLOTS do --count main bank items
 		if selfPlayer[num] then
-			local temp = tonumber(strmatch(selfPlayer[num].link, "item:(%d+):"))
-			if temp and itemsToCheck[temp] then
-				data[temp] = data[temp] or newTable()
+			temp = tonumber(strmatch(selfPlayer[num].link, "item:(%d+):"))
+			if temp and data[temp] then
 				data[temp].bank = (data[temp].bank or 0) + (selfPlayer[num].count or 1)
 				data[temp].bankCounts = data[temp].bankCounts or newTable()
 				data[temp].bankCounts[#data[temp].bankCounts+1] = (selfPlayer[num].count or 1)
@@ -3779,12 +3778,17 @@ function UpdateClosedBankCounts(slot) --update counts that may have changed from
 	end
 	for bagNum = 5, 11 do --count equipped bank bag items
 		theBag = selfPlayer[format("Bag%d", bagNum)]
+		if type(theBag.link) == "string" then
+			temp = tonumber(strmatch(theBag.link, "item:(%d+):"))
+			if temp and data[temp] then
+				data[temp].bankbags = (data[temp].bankbags or 0) +  1 --the bank bag itself
+			end
+		end
 		if theBag then
 			for bagItem = 1, theBag.size do
 				if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
-					local temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+):"))
-					if temp and itemsToCheck[temp] then
-						data[temp] = data[temp] or newTable()
+					temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+):"))
+					if temp and data[temp] then
 						data[temp].bank = (data[temp].bank or 0) + (theBag[bagItem].count or 1)
 						data[temp].bankCounts = data[temp].bankCounts or newTable()
 						data[temp].bankCounts[#data[temp].bankCounts+1] = (theBag[bagItem].count or 1)
@@ -3794,10 +3798,10 @@ function UpdateClosedBankCounts(slot) --update counts that may have changed from
 		end
 	end
 	--find the bank item(s) that changed and record the total difference in count
-	local itemCount = 0
+	local itemCount, totalBankCount, bankDiff = 0, 0 , 0
 	for k,v in pairs(data) do
-		local totalBankCount = GetItemCount(k, true) - GetItemCount(k) - (data[k].reagentbank or 0) --GetItemCount(k, true) includes banks and GetItemCount(k) excludes banks
-		local bankDiff = data[k].bank - totalBankCount
+		totalBankCount = GetItemCount(k, true) - GetItemCount(k) - (data[k].reagentbank or 0) - (data[k].bankbags or 0) --GetItemCount(k, true) includes banks and GetItemCount(k) excludes banks
+		bankDiff = data[k].bank - totalBankCount
 		if bankDiff > 0 then
 			itemCount = itemCount + 1
 			if itemCount > #slot then
@@ -3822,7 +3826,7 @@ function UpdateClosedBankCounts(slot) --update counts that may have changed from
 	local foundCount = 1
 	for num = 1, NUM_BANKGENERIC_SLOTS do --adjust main bank items
 		if selfPlayer[num] then
-			local temp = tonumber(strmatch(selfPlayer[num].link, "item:(%d+):"))
+			temp = tonumber(strmatch(selfPlayer[num].link, "item:(%d+):"))
 			if temp then
 				for k,v in pairs(targetItems) do
 					if temp == k then
@@ -3843,7 +3847,7 @@ function UpdateClosedBankCounts(slot) --update counts that may have changed from
 		if theBag then
 			for bagItem = 1, theBag.size do
 				if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
-					local temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+):"))
+					temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+):"))
 					if temp then
 						for k,v in pairs(targetItems) do
 							if temp == k then
@@ -3871,7 +3875,6 @@ function UpdateClosedBankCounts(slot) --update counts that may have changed from
 		end
 	end
 	delTable(data)
-	delTable(itemsToCheck)
 	delTable(targetItems)
 end
 
@@ -5241,6 +5244,7 @@ function BankItems_Generate_SelfItemCache()
 	if not BankItems_Save.TooltipInfo then return end
 	local temp
 	local data = newTable()
+	local equippedBags = newTable()
 	local bankPlayer = selfPlayer
 	for num = 1, NUM_BANKGENERIC_SLOTS do
 		if bankPlayer[num] then
@@ -5263,7 +5267,12 @@ function BankItems_Generate_SelfItemCache()
 			elseif bagNum == 104 or bagNum == 105 then
 				realSize = theBag.realSize or #theBag
 			end
-
+			if type(theBag.link) == "string" then
+				temp = tonumber(strmatch(theBag.link, "item:(%d+):"))
+				if temp then
+					equippedBags[temp] = (equippedBags[temp] or 0) +  1 --equipped bag count
+				end
+			end
 			--print("Generating cache for: "..format("Bag%d", bagNum));
 			--print("bag size: "..format("%d", realSize or 0));
 			for bagItem = 1, realSize do
@@ -5301,12 +5310,13 @@ function BankItems_Generate_SelfItemCache()
 	end
 	if not isBankOpen then
 		for k, v in pairs(data) do
-			local bankCount = GetItemCount(k, true) - (data[k].inv or 0) - (data[k].reagentbank or 0) - (data[k].equipped or 0) --GetItemCount(k, true) can get an updated count of items without the bank open
+			local bankCount = GetItemCount(k, true) - (data[k].inv or 0) - (data[k].reagentbank or 0) - (data[k].equipped or 0) - (equippedBags[k] or 0) --GetItemCount(k, true) can get an updated count of items without the bank open
 			data[k].count = data[k].count - (data[k].bank or 0) + bankCount
 			data[k].bank = bankCount
-			if data[k].bank == 0 then data[k].bank = nil end				
+			if data[k].bank == 0 then data[k].bank = nil end
 		end
 	end
+	delTable(equippedBags)
 	delTable(BankItems_SelfCache)
 	BankItems_SelfCache = data
 	delTable(BankItems_TooltipCache)
@@ -5382,7 +5392,7 @@ function BankItems_AddTooltipData(self, ...)
 		if BankItems_SelfCache[item] then
 			local text
 			local counttable = BankItems_SelfCache[item]
-			totalCount = totalCount + counttable.count
+			totalCount = totalCount + (counttable.count or 0)
 
 			baginfos[1][2] = counttable.bank
 			baginfos[2][2] = counttable.inv
