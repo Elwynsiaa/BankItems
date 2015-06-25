@@ -412,7 +412,8 @@ local L = BANKITEMS_LOCALIZATION  -- Localization table
 L[" of "] = " "..L["of"].." "
 
 -- Some constants
-local BANKITEMS_VERSIONTEXT	= "BankItems v"..GetAddOnMetadata("BankItems", "Version")
+local BANKITEMS_VERSION = GetAddOnMetadata("BankItems", "Version")
+local BANKITEMS_VERSIONTEXT	= "BankItems v"..BANKITEMS_VERSION
 local BANKITEMS_BOTTOM_SCREEN_LIMIT	= 80 -- Pixels from bottom not to overlap BankItem bags
 local BANKITEMS_UCFA = updateContainerFrameAnchors	-- Remember Blizzard's UCFA for NON-SAFE replacement
 local BAGNUMBERS = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 100, 101, 102, 103, 104, 105} -- List of bag numbers used internally by BankItems
@@ -575,7 +576,15 @@ BINDING_NAME_TOGGLEBANKITEMSALL		= L["Toggle BankItems and all Bags"]
 BINDING_NAME_TOGGLEBANKITEMSBANK	= L["Toggle BankItems and all Bank Bags"]
 BINDING_NAME_TOGGLEBANKITEMSGUILDBANK	= L["Toggle BankItems Guild Bank"]
 
-
+-------------------------------------------------
+local function GameTooltipSetHyperlink(tab)
+	--new value for character specializationID added after character level value 
+	local noError = pcall(GameTooltip.SetHyperlink, GameTooltip, tab.link) --show tooltip or catch errors from outdated item link format
+	if not noError then --update item link then show tooltip
+		tab.link =  gsub(tab.link, "(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-):","%1:0:") --just set new value to 0 for now to avoid errors
+		GameTooltip:SetHyperlink(tab.link)
+	end	
+end
 -------------------------------------------------
 -- OnFoo scripts of the various widgets
 
@@ -586,6 +595,7 @@ end
 
 function BankItems_Button_OnEnter(self)
 	local t = bankPlayer[self:GetID()]
+	local noError
 	if t then
 		BankItems_Quantity = t.count or 1
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -595,7 +605,7 @@ function BankItems_Button_OnEnter(self)
 			local name = string.gsub(string.gsub(link, "^(.*)%[", ""), "%](.*)$", "")
 			BattlePetToolTip_Show(tonumber(speciesID), tonumber(level), tonumber(breedQuality), tonumber(maxHealth), tonumber(power), tonumber(speed), name)
 		else
-			GameTooltip:SetHyperlink(link)
+			GameTooltipSetHyperlink(t)
 		end
 		BankItems_AddEnhTooltip(link, BankItems_Quantity)
 		if IsControlKeyDown() then ShowInspectCursor() end
@@ -630,7 +640,7 @@ function BankItems_Bag_OnEnter(self)
 	elseif id == 105 then
 		GameTooltip:SetText(REAGENT_BANK)
 	elseif bankPlayer[format("Bag%d", id)] then
-		GameTooltip:SetHyperlink(bankPlayer[format("Bag%d", id)].link)--bag item. not need to check battlepet link.
+		GameTooltipSetHyperlink(bankPlayer[format("Bag%d", id)])--bag item. not need to check battlepet link.
 		BankItems_AddEnhTooltip(bankPlayer[format("Bag%d", id)].link, 1)
 	end
 end
@@ -902,6 +912,7 @@ end
 function BankItems_BagItem_OnEnter(self)
 	local bagID = self:GetParent():GetID()
 	local itemID = self:GetID()
+	local noError
 	if bagID == 101 then
 		itemID = itemID + (mailPage - 1) * 18
 	elseif bagID == 103 then
@@ -928,7 +939,7 @@ function BankItems_BagItem_OnEnter(self)
 				local name = string.gsub(string.gsub(link, "^(.*)%[", ""), "%](.*)$", "")
 				BattlePetToolTip_Show(tonumber(speciesID), tonumber(level), tonumber(breedQuality), tonumber(maxHealth), tonumber(power), tonumber(speed), name)
 			else
-				GameTooltip:SetHyperlink(link)
+				GameTooltipSetHyperlink(item)
 			end
 			GameTooltip.BankItemsIsCurrency = strmatch(link, "(currency:%d+)")
 			if GameTooltip.BankItemsIsCurrency then
@@ -1017,7 +1028,7 @@ function BankItems_BagPortrait_OnEnter(self)
 	elseif bagNum == 105 then
 		GameTooltip:SetText(REAGENT_BANK)
 	elseif bankPlayer[format("Bag%d", bagNum)].link then
-		GameTooltip:SetHyperlink(bankPlayer[format("Bag%d", bagNum)].link)
+		GameTooltipSetHyperlink(bankPlayer[format("Bag%d", bagNum)])
 		BankItems_AddEnhTooltip(bankPlayer[format("Bag%d", bagNum)].link, 1)
 	end
 end
@@ -1166,6 +1177,7 @@ function BankItems_Frame_OnEvent(self, event, ...)
 	elseif event == "ADDON_LOADED" and arg1 == "BankItems" then
 		BankItems_UpgradeDataToTBC()
 		BankItems_UpgradeDataTo24001()
+		
 		BankItems_UpgradeDataToWrath()
 		BankItems_UpgradeDataToCata()
 		BankItems_UpgradeDataToPanda()
@@ -1218,7 +1230,7 @@ function BankItems_SpecialOnEnter_Handler(self,item) --handles OnEnter functions
 			local name = string.gsub(string.gsub(link, "^(.*)%[", ""), "%](.*)$", "")
 			BattlePetToolTip_Show(tonumber(speciesID), tonumber(level), tonumber(breedQuality), tonumber(maxHealth), tonumber(power), tonumber(speed), name)
 		else
-			GameTooltip:SetHyperlink(link)
+			GameTooltipSetHyperlink(item)
 		end
 		BankItems_AddEnhTooltip(link, BankItems_Quantity)
 		if IsControlKeyDown() then
@@ -3109,6 +3121,8 @@ function BankItems_Initialize()
 	selfPlayerName = UnitName("player").."|"..selfPlayerRealm
 	BankItems_Save[selfPlayerName] = BankItems_Save[selfPlayerName] or newTable()
 	selfPlayer = BankItems_Save[selfPlayerName]
+	selfPlayer.TOC = TOC --track TOC version for last save
+	selfPlayer.Ver = BANKITEMS_VERSION --track addon version for last save
 end
 
 function BankItems_Initialize2()
@@ -3356,6 +3370,8 @@ function BankItems_SaveItems()
 				end
 			end
 		end
+		selfPlayer.bankTOC = TOC --track TOC version for last bank save
+		selfPlayer.bankVer = BANKITEMS_VERSION --track addon version for last bank save
 	end;
 
 	BankItems_SaveReagentBank();
@@ -3521,6 +3537,8 @@ function BankItems_SaveMailbox()
 		BagContainerAr[101]:Hide()
 		BagButtonAr[101]:Click()
 	end
+	selfPlayer.Bag101.TOC = TOC --track TOC version for last mail save
+	selfPlayer.Bag101.Ver = BANKITEMS_VERSION --track addon version for last mail save
 end
 
 function BankItems_SaveCurrency()
@@ -3611,6 +3629,8 @@ function BankItems_SaveVoidStorage()
 			BagButtonAr[104]:Click()
 		end
 	end
+	selfPlayer.Bag104.TOC = TOC --track TOC version for last void storage save
+	selfPlayer.Bag104.Ver = BANKITEMS_VERSION --track addon version for last void storage save
 end
 
 function BankItems_SaveReagentBank()
@@ -3699,6 +3719,8 @@ function BankItems_SaveAuctions()
 		BagContainerAr[103]:Hide()
 		BagButtonAr[103]:Click()
 	end
+	selfPlayer.Bag103.TOC = TOC --track TOC version for last auction save
+	selfPlayer.Bag103.Ver = BANKITEMS_VERSION --track addon version for last auction save
 end
 
 function bankStackReduction(tab, reduction)
@@ -5676,6 +5698,8 @@ function BankItems_SaveGuildBankItems()
 		if BankItems_GBFrame:IsVisible() and BankItems_GuildDropdown.selectedValue == selfGuildName and BankItems_GBFrame.currentTab == i then
 			BankItems_PopulateGuildBank(BankItems_GuildDropdown.selectedValue, BankItems_GBFrame.currentTab)
 		end
+		selfGuild.TOC = TOC --track TOC version for last guild bank save
+		selfGuild.Ver = BANKITEMS_VERSION --track addon version for last guild bank save
 	end
 end
 
