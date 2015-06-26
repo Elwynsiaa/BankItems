@@ -3761,7 +3761,7 @@ function UpdateClosedBankCounts(slot) --update counts that may have changed from
 		if slot[i] <= NUM_BANKGENERIC_SLOTS then --the main bank changed
 			if selfPlayer[slot[i]] then
 				temp = tonumber(strmatch(selfPlayer[slot[i]].link, "item:(%d+):"))
-				data[temp] = data[temp] or newTable()
+				if temp then data[temp] = data[temp] or newTable() end
 			end
 		else --an equipped bank bag changed
 			theBag = selfPlayer[format("Bag%d", slot[i] - 24)]
@@ -3769,7 +3769,7 @@ function UpdateClosedBankCounts(slot) --update counts that may have changed from
 				for bagItem = 1, theBag.size do
 					if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
 						temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+):"))
-						data[temp] = data[temp] or newTable()
+						if temp then data[temp] = data[temp] or newTable() end
 					end
 				end
 			end
