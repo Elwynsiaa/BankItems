@@ -5389,7 +5389,11 @@ function BankItems_AddTooltipData(self, ...)
 	local _, item = self:GetItem()
 	item = item and tonumber(item:match("item:(%d+):"))
 	if not item then item = self.BankItemsIsCurrency end
-	if not item then return end
+	if item == 0 then --tooltip item returned item id as 0 so check passed args for a valid link
+		_, item = ...
+		item = item and tonumber(item:match("item:(%d+):"))
+	end
+	if not item or item == 0 then return end --if no link or a link from item id 0 was passed then stop function
 
 	if not BankItems_TooltipCache[item] then
 		BankItems_TooltipCache[item] = newTable()
@@ -5559,7 +5563,7 @@ function BankItems_Hooktooltip(tooltip)
 	tooltip.SetCurrencyToken = function(self, ...)
 		d(self, ...)
 		local link = GetCurrencyListLink(...)
-		tooltip.BankItemsIsCurrency = strmatch(link, "(currency:%d+)")
+		if link then tooltip.BankItemsIsCurrency = strmatch(link, "(currency:%d+)") end
 		BankItems_AddTooltipData(self)
 		tooltip.BankItemsIsCurrency = nil
 	end
@@ -5591,6 +5595,50 @@ function BankItems_Hooktooltip(tooltip)
 	tooltip.SetBackpackToken = function(self, ...)
 		h(self, ...)
 		tooltip.BankItemsIsCurrency = "currency:"..select(4,GetBackpackCurrencyInfo(...))
+		BankItems_AddTooltipData(self)
+		tooltip.BankItemsIsCurrency = nil
+	end
+	local i = tooltip.SetTradeSkillItem
+	tooltip.SetTradeSkillItem = function(self, ...)
+		i(self, ...)
+		local arg1, arg2 = ...
+		local link
+		if arg2 then
+			link = GetTradeSkillReagentItemLink(arg1, arg2)
+		else
+			link = GetTradeSkillItemLink(arg1)
+		end
+		if link then tooltip.BankItemsIsCurrency = strmatch(link, "(currency:%d+)") end
+		BankItems_AddTooltipData(self, nil, link)
+		tooltip.BankItemsIsCurrency = nil
+	end
+	local j = tooltip.SetQuestLogItem
+	tooltip.SetQuestLogItem = function(self, ...)
+		j(self, ...)
+		local link = GetQuestLogItemLink(...)
+		if link then tooltip.BankItemsIsCurrency = strmatch(link, "(currency:%d+)") end
+		BankItems_AddTooltipData(self, nil, link)
+		tooltip.BankItemsIsCurrency = nil
+	end
+	local k = tooltip.SetQuestItem
+	tooltip.SetQuestItem = function(self, ...)
+		k(self, ...)
+		local link = GetQuestItemLink(...)
+		if link then tooltip.BankItemsIsCurrency = strmatch(link, "(currency:%d+)") end
+		BankItems_AddTooltipData(self, nil, link)
+		tooltip.BankItemsIsCurrency = nil
+	end
+	local l = tooltip.SetQuestLogCurrency
+	tooltip.SetQuestLogCurrency = function(self, ...)
+		l(self, ...)
+		tooltip.BankItemsIsCurrency = GetCurrencyString(_G[tooltip:GetName().."TextLeft1"]:GetText())
+		BankItems_AddTooltipData(self)
+		tooltip.BankItemsIsCurrency = nil
+	end
+	local m = tooltip.SetQuestCurrency
+	tooltip.SetQuestCurrency = function(self, ...)
+		m(self, ...)
+		tooltip.BankItemsIsCurrency = GetCurrencyString(_G[tooltip:GetName().."TextLeft1"]:GetText())
 		BankItems_AddTooltipData(self)
 		tooltip.BankItemsIsCurrency = nil
 	end
