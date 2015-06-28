@@ -5571,8 +5571,9 @@ function BankItems_Hooktooltip(tooltip)
 	local e = tooltip.SetHyperlink
 	tooltip.SetHyperlink = function(self, ...)
 		e(self, ...)
-		tooltip.BankItemsIsCurrency = strmatch(..., "(currency:%d+)")
-		BankItems_AddTooltipData(self)
+		local link = ...
+		if link then tooltip.BankItemsIsCurrency = strmatch(link, "(currency:%d+)") end
+		BankItems_AddTooltipData(self, nil, link)
 		tooltip.BankItemsIsCurrency = nil
 	end
 	
@@ -5642,7 +5643,17 @@ function BankItems_Hooktooltip(tooltip)
 		BankItems_AddTooltipData(self)
 		tooltip.BankItemsIsCurrency = nil
 	end
-	
+	local n = tooltip.SetGuildBankItem
+	tooltip.SetGuildBankItem = function(self, ...)
+		local speciesID, level, breedQuality, maxHealth, power, speed, name =  n(self, ...)
+		local link = GetGuildBankItemLink(...)
+		if link then tooltip.BankItemsIsCurrency = strmatch(link, "(currency:%d+)") end
+		BankItems_AddTooltipData(self, nil, link)
+		tooltip.BankItemsIsCurrency = nil
+		return speciesID, level, breedQuality, maxHealth, power, speed, name
+	end
+	--The following GameTooltip functions can return values when called so be careful with hooking: SetGuildBankItem, SetAuctionItem, SetAuctionSellItem, SetInventoryItem, SetBagItem, SetInboxItem, SetSendMailItem, SetTradeTargetItem, SetTradePlayerItem
+	--All return information for battle pets and most return information for cooldowns. SetInventoryItem and SetBagItem also return information for non-battlepet items such as whether the item exists at the target location and repair costs.
 end
 
 function BankItems_HookTooltips()
@@ -5735,6 +5746,30 @@ function BankItems_SaveGuildBankItems()
 						selfGuild[i][j] = selfGuild[i][j] or newTable()
 						local _, count = GetGuildBankItemInfo(i, j)
 						selfGuild[i][j].count = count and count > 1 and count or nil
+						if strmatch(itemLink, "item:82800:") then --if generic caged pet is given then convert to battlepet link
+							local speciesID, level, breedQuality, maxHealth, power, speed, name = GameTooltip:SetGuildBankItem(i,j) --if a caged battlepet item is found this function doesn't appear to modify the tooltip itself but does return data about the caged pet to be further processed by calling functions
+							if speciesID and speciesID > 0 then
+								local linkColor
+								if breedQuality == 3 then
+									linkColor = "|cff0070dd|H"
+								elseif breedQuality == 2 then
+									linkColor = "|cff1eff00|H"	
+								elseif breedQuality == 1 then --I don't think cage pets can have a quality lower than 2 but support it to be safe
+									linkColor = "|cffffffff|H"	
+								else
+									linkColor = "|cff9d9d9d|H"
+								end
+								itemLink = strjoin(":",linkColor.."battlepet",speciesID,level,breedQuality,maxHealth,power,speed,"0000000000000000|h["..name.."]|h|r")
+								selfGuild[i][j].icon = GetGuildBankItemInfo(i,j) --store the icon since GetItemIcon won't work with battlepet links
+								selfGuild[i][j].quality = breedQuality --store the icon since GetItemInfo won't work with battlepet links
+							else
+								selfGuild[i][j].icon = nil
+								selfGuild[i][j].quality = nil
+							end
+						else
+							selfGuild[i][j].icon = nil
+							selfGuild[i][j].quality = nil
+						end
 						selfGuild[i][j].link = itemLink
 					else
 						selfGuild[i][j] = delTable(selfGuild[i][j])
@@ -5892,14 +5927,14 @@ function BankItems_PopulateGuildBank(guildName, tab)
 			for i = 1, 98 do
 				if selfGuild[tab][i] then
 					-- Item exists
-					local quality = select(3, GetItemInfo(selfGuild[tab][i].link))
+					local quality = selfGuild[tab][i].quality or select(3, GetItemInfo(selfGuild[tab][i].link)) --use stored battlepet quality or get the item quality
 					if quality and (quality >= LE_ITEM_QUALITY_COMMON and BAG_ITEM_QUALITY_COLORS[quality]) then
 						GBButtonAr[i].IconBorder:Show()
 						GBButtonAr[i].IconBorder:SetVertexColor(BAG_ITEM_QUALITY_COLORS[quality].r, BAG_ITEM_QUALITY_COLORS[quality].g, BAG_ITEM_QUALITY_COLORS[quality].b)
 					else
 						GBButtonAr[i].IconBorder:Hide()
 					end
-					GBButtonAr[i].icon:SetTexture(GetItemIcon(selfGuild[tab][i].link))
+					GBButtonAr[i].icon:SetTexture(selfGuild[tab][i].icon or GetItemIcon(selfGuild[tab][i].link)) --use stored battlepet icon or get the item icon
 					if selfGuild[tab][i].count then
 						GBButtonAr[i].Count:Show()
 						GBButtonAr[i].Count:SetText(selfGuild[tab][i].count)
