@@ -384,6 +384,8 @@ local bagsToUpdate       = {}		-- table, stores data about bags to update on nex
 local bankSlotsToUpdate  = {}		-- table, stores data about bank slots to update on next OnUpdate
 local mailItem           = {}		-- table, stores data about the item to be mailed
 local sortedKeys         = {}		-- table, for sorted player drop-down menu
+local sortedDelUserKeys  = {}		-- table, for sorted player deletion drop-down menu
+local sortedDelGuildKeys = {}		-- table, for sorted guild deletion drop-down menu
 local sortedGuildKeys    = {}		-- table, for sorted guild drop-down menu
 local info               = {}		-- table, for drop-down menu generation
 local CurrencyStringCache = {}		-- table, stores data of currency strings for currency names
@@ -527,6 +529,8 @@ local BankItems_MoneyFrameTotal
 local BankItems_ShowAllRealms_Check
 local BankItems_ShowOppositeFaction_Check
 local BankItems_UserDropdown
+local BankItems_DelUserDropdown
+local BankItems_DelGuildDropdown
 local BankItems_ExportButton
 local BankItems_SearchButton
 local BankItems_SearchBox
@@ -1099,16 +1103,14 @@ function BankItems_Frame_OnEvent(self, event, ...)
 	elseif event == "PLAYER_MONEY" then
 		BankItems_SaveMoney()
 
-	elseif event == "MINIMAP_ZONE_CHANGED" or strfind(event, "ZONE_CHANGED") then --fires after PLAYER_ENTERING_WORLD at login
+	elseif event == "MINIMAP_ZONE_CHANGED" or strfind(event, "ZONE_CHANGED") then
 		BankItems_SaveZone()
-
 	elseif event == "PLAYER_ENTERING_WORLD" then
 		BankItems_SaveInvItems()
 		BankItems_SaveMoney()
 		BankItems_SaveZone()
 		BankItems_SaveFaction()
 		BankItems_Generate_SelfItemCache()
-
 	elseif event == "PLAYERBANKSLOTS_CHANGED" or event == "PLAYERBANKBAGSLOTS_CHANGED" then --fires even when bank is closed
 		--"PLAYERBANKSLOTS_CHANGED" will fire when one of the main bank slots changes, an equipped bank bag is changed, or the combination of items an equipped bank bag changes (permutation doesn't matter)
 		if not isBankOpen then
@@ -1116,7 +1118,7 @@ function BankItems_Frame_OnEvent(self, event, ...)
 			have an event for each item removed. The first event for each item will give the
 			first bank slot	the item was removed from and the total count will already be fully
 			updated for the item when the event fires even if events for additional bank slots
-			for that item haven't fire yet. The additional bank slot events for each item
+			for that item haven't fired yet. The additional bank slot events for each item
 			could be delayed a few seconds from the first event set.--]]
 			bankSlotsToUpdate[#bankSlotsToUpdate + 1] = tonumber(arg1)
 			BankItems_UpdateFrame:SetScript("OnUpdate", BankItems_UpdateFrame_OnUpdate)
@@ -1780,9 +1782,9 @@ function BankItems_CreateFrames()
 			BlizzardOptionsPanel_CheckButton_Enable(BankItems_ShowOppositeFaction_Check)
 			BlizzardOptionsPanel_CheckButton_Enable(BankItems_ShowOppositeFaction_GBCheck)
 		end
-		BankItems_UserDropdownGenerateKeys()
+		BankItems_UserDropdownGenerateKeys(sortedKeys, BankItems_Save)
 		BankItems_UpdateMoney()
-		BankItems_GuildDropdownGenerateKeys()
+		BankItems_UserDropdownGenerateKeys(sortedGuildKeys, BankItems_SaveGuild)
 		CloseDropDownMenus()
 		BankItems_ShowAllRealms_GBCheck:SetChecked(BankItems_Save.ShowAllRealms)
 		BankItems_Generate_ItemCache()
@@ -1804,9 +1806,9 @@ function BankItems_CreateFrames()
 		else
 			PlaySound("igMainMenuOptionCheckBoxOn")
 		end
-		BankItems_UserDropdownGenerateKeys()
+		BankItems_UserDropdownGenerateKeys(sortedKeys, BankItems_Save)
 		BankItems_UpdateMoney()
-		BankItems_GuildDropdownGenerateKeys()
+		BankItems_UserDropdownGenerateKeys(sortedGuildKeys, BankItems_SaveGuild)
 		CloseDropDownMenus()
 		BankItems_ShowOppositeFaction_GBCheck:SetChecked(BankItems_Save.ShowOppositeFaction)
 		BankItems_Generate_ItemCache()
@@ -2115,9 +2117,9 @@ function BankItems_CreateFrames()
 			BlizzardOptionsPanel_CheckButton_Enable(BankItems_ShowOppositeFaction_Check)
 			BlizzardOptionsPanel_CheckButton_Enable(BankItems_ShowOppositeFaction_GBCheck)
 		end
-		BankItems_UserDropdownGenerateKeys()
+		BankItems_UserDropdownGenerateKeys(sortedKeys, BankItems_Save)
 		BankItems_UpdateMoney()
-		BankItems_GuildDropdownGenerateKeys()
+		BankItems_UserDropdownGenerateKeys(sortedGuildKeys, BankItems_SaveGuild)
 		CloseDropDownMenus()
 		BankItems_ShowAllRealms_Check:SetChecked(BankItems_Save.ShowAllRealms)
 	end)
@@ -2137,9 +2139,9 @@ function BankItems_CreateFrames()
 		else
 			PlaySound("igMainMenuOptionCheckBoxOn")
 		end
-		BankItems_UserDropdownGenerateKeys()
+		BankItems_UserDropdownGenerateKeys(sortedKeys, BankItems_Save)
 		BankItems_UpdateMoney()
-		BankItems_GuildDropdownGenerateKeys()
+		BankItems_UserDropdownGenerateKeys(sortedGuildKeys, BankItems_SaveGuild)
 		CloseDropDownMenus()
 		BankItems_ShowOppositeFaction_Check:SetChecked(BankItems_Save.ShowOppositeFaction)
 		BankItems_Generate_ItemCache()
@@ -2627,12 +2629,12 @@ function BankItems_CreateFrames()
 	-- Initial player to display self and own guild
 	BankItems_SetPlayer(selfPlayerName)
 
-	BankItems_UserDropdownGenerateKeys()
+	BankItems_UserDropdownGenerateKeys(sortedKeys, BankItems_Save)
 	BankItems_UserDropdown.initialize = BankItems_UserDropdown_Initialize
 	BankItems_UserDropdown.selectedValue = selfPlayerName
 	BankItems_UserDropdownText:SetText(gsub(selfPlayerName, "|", L[" of "]))
 
-	BankItems_GuildDropdownGenerateKeys()
+	BankItems_UserDropdownGenerateKeys(sortedGuildKeys, BankItems_SaveGuild)
 	BankItems_GuildDropdown.initialize = BankItems_GuildDropdown_Initialize
 
 	for i = 1, MAX_GUILDBANK_TABS do
@@ -3269,9 +3271,25 @@ function BankItems_SetPlayer(playerName)
 	AHPage = 1
 	voidPage = 1
 	reagentBankPage = 1
+	local validCount = 0
+	for i = 1, (VOID_STORAGE_PAGES*VOID_STORAGE_MAX) do
+		slotAdjust[104][i] = nil
+		if bankPlayer.Bag104 and bankPlayer.Bag104[i] then
+			validCount = validCount + 1
+			slotAdjust[104][validCount] = i
+		end
+	end
+	validCount = 0
+	for i = 1, NUM_REAGENTBANKGENERIC_SLOTS do
+		slotAdjust[105][i] = nil
+		if bankPlayer.Bag105 and bankPlayer.Bag105[i] then
+			validCount = validCount + 1
+			slotAdjust[105][validCount] = i
+		end
+	end
 end
 
-function BankItems_DelPlayer(playerName)
+function BankItems_DelPlayer(playerName, dropdownUsed)
 	-- Need to check selfPlayer reference
 	if selfPlayer == BankItems_Save[playerName] then
 		-- Deleting yourself
@@ -3281,9 +3299,11 @@ function BankItems_DelPlayer(playerName)
 		-- Create new table and reassign references to it
 		BankItems_Save[selfPlayerName] = newTable()
 		selfPlayer = BankItems_Save[selfPlayerName]
-		bankPlayer = selfPlayer
-		bankPlayerName = selfPlayerName
-
+		if not dropdownUsed or bankPlayerName == selfPlayerName then
+			bankPlayer = selfPlayer
+			bankPlayerName = selfPlayerName
+		end
+		
 		-- Save data about self again
 		if isBankOpen then
 			BankItems_SaveItems()
@@ -3299,7 +3319,8 @@ function BankItems_DelPlayer(playerName)
 	else
 		-- Deleting someone else
 		BankItems_Save[playerName] = delTable(BankItems_Save[playerName])
-		BankItems_UserDropdownGenerateKeys()
+		BankItems_UserDropdownGenerateKeys(sortedKeys, BankItems_Save)
+		BankItems_UserDropdownGenerateKeys(sortedDelUserKeys, BankItems_Save, true)
 	end
 end
 
@@ -4577,19 +4598,23 @@ function BankItems_UserDropdown_Sort(a, b)
 	end
 end
 
-function BankItems_UserDropdownGenerateKeys()
-	for k, v in pairs(sortedKeys) do
-		sortedKeys[k] = nil
+function BankItems_UserDropdownGenerateKeys(sortTable, saveTable, showAll)
+	--reuse function for multiple dropdowns by passing table references
+	--pass true for showAll on the deletion dropdowns to ignore faction/realm filtering
+	sortTable = sortTable or sortedKeys
+	saveTable = saveTable or BankItems_Save
+	for k, v in pairs(sortTable) do
+		sortTable[k] = nil
 	end
-	for key, value in pairs(BankItems_Save) do
+	for key, value in pairs(saveTable) do
 		if type(value) == "table" and key ~= "Behavior" and key ~= "Behavior2" then
 			local _, realm = strsplit("|", key)
-			if BankItems_Save.ShowAllRealms or (realm == selfPlayerRealm and (BankItems_Save.ShowOppositeFaction or value.faction == selfPlayer.faction)) then
-				tinsert(sortedKeys, key)
+			if showAll or BankItems_Save.ShowAllRealms or (realm == selfPlayerRealm and (BankItems_Save.ShowOppositeFaction or value.faction == selfPlayer.faction)) then
+				tinsert(sortTable, key)
 			end
 		end
 	end
-	table.sort(sortedKeys, BankItems_UserDropdown_Sort)
+	table.sort(sortTable, BankItems_UserDropdown_Sort)
 end
 
 function BankItems_UserDropdown_OnClick(button, playerName, text)
@@ -4600,22 +4625,6 @@ function BankItems_UserDropdown_OnClick(button, playerName, text)
 	BankItems_SetPlayer(playerName)
 
 	BankItems_Frame_OnHide()
-	local validCount = 0
-	for i = 1, (VOID_STORAGE_PAGES*VOID_STORAGE_MAX) do
-		slotAdjust[104][i] = nil
-		if bankPlayer.Bag104 and bankPlayer.Bag104[i] then
-			validCount = validCount + 1
-			slotAdjust[104][validCount] = i
-		end
-	end
-	validCount = 0
-	for i = 1, NUM_REAGENTBANKGENERIC_SLOTS do
-		slotAdjust[105][i] = nil
-		if bankPlayer.Bag105 and bankPlayer.Bag105[i] then
-			validCount = validCount + 1
-			slotAdjust[105][validCount] = i
-		end
-	end
 	BankItems_PopulateFrame()
 	if not BankItems_Save.voidBags and BankItems_VoidFrame and BankItems_VoidFrame:IsVisible() then --update Void Storage Frame on character change if not displayed as a bag
 		BankItems_PopulateVoidStorage(BankItems_VoidFrame.currentTab)
@@ -5404,23 +5413,19 @@ end
 
 function BankItems_AddTooltipData(self, ...)
 	if not BankItems_Save.TooltipInfo or self.BankItemsDone then return end
-
 	local _, item = self:GetItem()
-	item = item and tonumber(item:match("item:(%d+):"))
-	if not item then item = self.BankItemsIsCurrency end
-	if item == 0 then --tooltip item returned item id as 0 so check passed args for a valid link
-		_, item = ...
-		item = item and tonumber(item:match("item:(%d+):"))
+	item = item and tonumber(item:match("item:(%d+)"))
+	if not item or item == 0 then --tooltip item not found or returned item id as 0 so check BankItems_Link assigned by hooks
+		item = self.BankItems_Link
+		item = item and (tonumber(item:match("item:(%d+)")) or item:match("(currency:%d+)"))
 	end
 	if not item or item == 0 then return end --if no link or a link from item id 0 was passed then stop function
-
+	if item == 6948 or item == 110560 then--Ignore Hearthstone and Garrison Hearthstone
+		self.BankItemsDone = true
+		return
+	end
 	if not BankItems_TooltipCache[item] then
 		BankItems_TooltipCache[item] = newTable()
-
-		if item == 6948 or item == 110560 then--Ignore Hearthstone and Garrison Hearthstone
-			self.BankItemsDone = true
-			return
-		end
 
 		local baginfos = {
 			{ L["Bank"] },
@@ -5535,6 +5540,10 @@ function BankItems_ClearTooltipData(self)
 	self.BankItemsDone = nil
 end
 
+function BankItems_HideTooltip(self)
+	self.BankItems_Link = nil
+end
+
 function GetCurrencyString(name1)
 	if CurrencyStringCache[name1] then return CurrencyStringCache[name1] end
 	for i=1, GetCurrencyListSize() do
@@ -5568,117 +5577,105 @@ function BankItems_Hooktooltip(tooltip)
 	else
 		tooltip:SetScript("OnTooltipCleared", BankItems_ClearTooltipData)
 	end
-
-	-- Hook some functions...
-	local c = tooltip.SetCurrencyByID
-	tooltip.SetCurrencyByID = function(self, ...)
-		c(self, ...)
-		tooltip.BankItemsIsCurrency = "currency:"..(...)
-		BankItems_AddTooltipData(self)
-		tooltip.BankItemsIsCurrency = nil
-	end
-
-	local d = tooltip.SetCurrencyToken
-	tooltip.SetCurrencyToken = function(self, ...)
-		d(self, ...)
-		local link = GetCurrencyListLink(...)
-		if link then tooltip.BankItemsIsCurrency = strmatch(link, "(currency:%d+)") end
-		BankItems_AddTooltipData(self)
-		tooltip.BankItemsIsCurrency = nil
-	end
-
-	local e = tooltip.SetHyperlink
-	tooltip.SetHyperlink = function(self, ...)
-		e(self, ...)
-		local link = ...
-		if link then tooltip.BankItemsIsCurrency = strmatch(link, "(currency:%d+)") end
-		BankItems_AddTooltipData(self, nil, link)
-		tooltip.BankItemsIsCurrency = nil
+	local c = tooltip:GetScript("OnHide")
+	if c then
+		tooltip:SetScript("OnHide", function(self, ...)
+			--have to nil the link data or unhooked items that don't work with GameTooltip:GetItem() will show the last used items counts
+			--can't nil this at OnTooltipCleared since recipes can clear the tooltip multiple times while being set to a tooltip the first time after client load
+			self.BankItems_Link = nil
+			return c(self, ...)
+		end)
+	else
+		tooltip:SetScript("OnHide", BankItems_HideTooltip)
 	end
 	
-	local f = tooltip.SetCurrencyTokenByID
-	tooltip.SetCurrencyTokenByID = function(self, ...)
+	-- Hook some functions...
+	local d = tooltip.SetCurrencyByID
+	tooltip.SetCurrencyByID = function(self, ...)
+		self.BankItems_Link = "currency:"..(...)
+		d(self, ...)
+		BankItems_AddTooltipData(self) --currency tooltip functions typically don't trigger OnTooltipSetItem so call BankItems_AddTooltipData function
+	end
+
+	local e = tooltip.SetCurrencyToken
+	tooltip.SetCurrencyToken = function(self, ...)
+		self.BankItems_Link = GetCurrencyListLink(...)
+		e(self, ...)
+		BankItems_AddTooltipData(self) --currency tooltip functions typically don't trigger OnTooltipSetItem so call BankItems_AddTooltipData function
+	end
+
+	local f = tooltip.SetHyperlink
+	tooltip.SetHyperlink = function(self, ...)
+		self.BankItems_Link = ...
 		f(self, ...)
-		tooltip.BankItemsIsCurrency = "currency:"..(...)
-		BankItems_AddTooltipData(self)
-		tooltip.BankItemsIsCurrency = nil
 	end
-	local g = tooltip.SetMerchantCostItem
-	tooltip.SetMerchantCostItem = function(self, ...)
+	
+	local g = tooltip.SetCurrencyTokenByID
+	tooltip.SetCurrencyTokenByID = function(self, ...)
+		self.BankItems_Link = "currency:"..(...)
 		g(self, ...)
+		BankItems_AddTooltipData(self) --currency tooltip functions typically don't trigger OnTooltipSetItem so call BankItems_AddTooltipData function
+	end
+	local h = tooltip.SetMerchantCostItem
+	tooltip.SetMerchantCostItem = function(self, ...)
 		local _, _, link, name = GetMerchantItemCostItem(...) --currencies currently return nil for the link
-		if not link then tooltip.BankItemsIsCurrency = GetCurrencyString(name) end
-		BankItems_AddTooltipData(self)
-		tooltip.BankItemsIsCurrency = nil
-	end
-	local h = tooltip.SetBackpackToken
-	tooltip.SetBackpackToken = function(self, ...)
+		self.BankItems_Link = link or GetCurrencyString(name)
 		h(self, ...)
-		tooltip.BankItemsIsCurrency = "currency:"..select(4,GetBackpackCurrencyInfo(...))
-		BankItems_AddTooltipData(self)
-		tooltip.BankItemsIsCurrency = nil
+		BankItems_AddTooltipData(self) --currency tooltip functions typically don't trigger OnTooltipSetItem so call BankItems_AddTooltipData function
 	end
-	local i = tooltip.SetTradeSkillItem
-	tooltip.SetTradeSkillItem = function(self, ...)
+	local i = tooltip.SetBackpackToken
+	tooltip.SetBackpackToken = function(self, ...)
+		self.BankItems_Link = "currency:"..select(4,GetBackpackCurrencyInfo(...))
 		i(self, ...)
+		BankItems_AddTooltipData(self) --currency tooltip functions typically don't trigger OnTooltipSetItem so call BankItems_AddTooltipData function
+	end
+	local j = tooltip.SetTradeSkillItem
+	tooltip.SetTradeSkillItem = function(self, ...)
 		local arg1, arg2 = ...
-		local link
 		if arg2 then
-			link = GetTradeSkillReagentItemLink(arg1, arg2)
+			self.BankItems_Link = GetTradeSkillReagentItemLink(arg1, arg2)
 		else
-			link = GetTradeSkillItemLink(arg1)
+			self.BankItems_Link = GetTradeSkillItemLink(arg1)
 		end
-		if link then tooltip.BankItemsIsCurrency = strmatch(link, "(currency:%d+)") end
-		BankItems_AddTooltipData(self, nil, link)
-		tooltip.BankItemsIsCurrency = nil
-	end
-	local j = tooltip.SetQuestLogItem
-	tooltip.SetQuestLogItem = function(self, ...)
 		j(self, ...)
-		local link = GetQuestLogItemLink(...)
-		if link then tooltip.BankItemsIsCurrency = strmatch(link, "(currency:%d+)") end
-		BankItems_AddTooltipData(self, nil, link)
-		tooltip.BankItemsIsCurrency = nil
 	end
-	local k = tooltip.SetQuestItem
-	tooltip.SetQuestItem = function(self, ...)
+	local k = tooltip.SetQuestLogItem
+	tooltip.SetQuestLogItem = function(self, ...)
+		self.BankItems_Link = GetQuestLogItemLink(...)
 		k(self, ...)
-		local link = GetQuestItemLink(...)
-		if link then tooltip.BankItemsIsCurrency = strmatch(link, "(currency:%d+)") end
-		BankItems_AddTooltipData(self, nil, link)
-		tooltip.BankItemsIsCurrency = nil
 	end
-	local l = tooltip.SetQuestLogCurrency
-	tooltip.SetQuestLogCurrency = function(self, ...)
+	local l = tooltip.SetQuestItem
+	tooltip.SetQuestItem = function(self, ...)
+		self.BankItems_Link = GetQuestItemLink(...)
 		l(self, ...)
-		tooltip.BankItemsIsCurrency = GetCurrencyString(_G[tooltip:GetName().."TextLeft1"]:GetText())
-		BankItems_AddTooltipData(self)
-		tooltip.BankItemsIsCurrency = nil
 	end
-	local m = tooltip.SetQuestCurrency
-	tooltip.SetQuestCurrency = function(self, ...)
+	local m = tooltip.SetQuestLogCurrency
+	tooltip.SetQuestLogCurrency = function(self, ...)
+		local _, index = ...
+		self.BankItems_Link = GetCurrencyString(GetQuestLogRewardCurrencyInfo(index))
 		m(self, ...)
-		tooltip.BankItemsIsCurrency = GetCurrencyString(_G[tooltip:GetName().."TextLeft1"]:GetText())
-		BankItems_AddTooltipData(self)
-		tooltip.BankItemsIsCurrency = nil
+		BankItems_AddTooltipData(self) --currency tooltip functions typically don't trigger OnTooltipSetItem so call BankItems_AddTooltipData function
 	end
-	local n = tooltip.SetGuildBankItem
+	local n = tooltip.SetQuestCurrency
+	tooltip.SetQuestCurrency = function(self, ...)
+		self.BankItems_Link = GetCurrencyString(GetQuestCurrencyInfo(...))
+		n(self, ...)
+		BankItems_AddTooltipData(self) --currency tooltip functions typically don't trigger OnTooltipSetItem so call BankItems_AddTooltipData function
+	end
+	local o = tooltip.SetGuildBankItem
 	tooltip.SetGuildBankItem = function(self, ...)
-		local speciesID, level, breedQuality, maxHealth, power, speed, name =  n(self, ...)
-		BankItems_AddTooltipData(self, nil, GetGuildBankItemLink(...))
-		return speciesID, level, breedQuality, maxHealth, power, speed, name
+		self.BankItems_Link = GetGuildBankItemLink(...)
+		return o(self, ...)
 	end
-	local o = tooltip.SetAuctionItem
+	local p = tooltip.SetAuctionItem
 	tooltip.SetAuctionItem = function(self, ...)
-		local hasCooldown, speciesID, level, breedQuality, maxHealth, power, speed, name =  o(self, ...)
-		BankItems_AddTooltipData(self, nil, GetAuctionItemLink(...))
-		return hasCooldown, speciesID, level, breedQuality, maxHealth, power, speed, name
+		self.BankItems_Link = GetAuctionItemLink(...)
+		return p(self, ...)
 	end
-	local p = tooltip.SetInboxItem
+	local q = tooltip.SetInboxItem
 	tooltip.SetInboxItem = function(self, ...)
-		local hasCooldown, speciesID, level, breedQuality, maxHealth, power, speed, name =  p(self, ...)
-		BankItems_AddTooltipData(self, nil, GetInboxItemLink(...))
-		return hasCooldown, speciesID, level, breedQuality, maxHealth, power, speed, name
+		self.BankItems_Link = GetInboxItemLink(...)
+		return q(self, ...)
 	end
 	--The following GameTooltip functions can return values when called so be careful with hooking: SetGuildBankItem, SetAuctionItem, SetAuctionSellItem, SetInventoryItem, SetBagItem, SetInboxItem, SetSendMailItem, SetTradeTargetItem, SetTradePlayerItem
 	--All return information for battle pets and most return information for cooldowns. SetInventoryItem and SetBagItem also return information for non-battlepet items such as whether the item exists at the target location and repair costs.
@@ -5754,7 +5751,8 @@ function BankItems_SaveGuildBankItems()
 		local selfGuild = BankItems_SaveGuild[selfGuildName]
 		selfGuild.numTabs = numTabs
 		selfGuild.faction = UnitFactionGroup("player")
-		BankItems_GuildDropdownGenerateKeys()
+		BankItems_UserDropdownGenerateKeys(sortedGuildKeys, BankItems_SaveGuild)
+		BankItems_UserDropdownGenerateKeys(sortedDelGuildKeys, BankItems_SaveGuild, true)
 
 		local i = GetCurrentGuildBankTab()
 		if i <= numTabs then
@@ -5815,7 +5813,8 @@ function BankItems_SaveGuildBankTabs()
 		local selfGuildName = GetGuildInfo("player").."|"..selfGuildRealm
 		if not BankItems_SaveGuild[selfGuildName] then
 			BankItems_SaveGuild[selfGuildName] = newTable()
-			BankItems_GuildDropdownGenerateKeys()
+			BankItems_UserDropdownGenerateKeys(sortedGuildKeys, BankItems_SaveGuild)
+			BankItems_UserDropdownGenerateKeys(sortedDelGuildKeys, BankItems_SaveGuild, true)
 		end
 		local selfGuild = BankItems_SaveGuild[selfGuildName]
 		selfGuild.numTabs = numTabs
@@ -5848,7 +5847,8 @@ function BankItems_SaveGuildBankMoney()
 		local selfGuildName = GetGuildInfo("player").."|"..selfGuildRealm
 		if not BankItems_SaveGuild[selfGuildName] then
 			BankItems_SaveGuild[selfGuildName] = newTable()
-			BankItems_GuildDropdownGenerateKeys()
+			BankItems_UserDropdownGenerateKeys(sortedGuildKeys, BankItems_SaveGuild)
+			BankItems_UserDropdownGenerateKeys(sortedDelGuildKeys, BankItems_SaveGuild, true)
 		end
 		BankItems_SaveGuild[selfGuildName].money = GetGuildBankMoney()
 
@@ -5865,7 +5865,8 @@ function BankItems_SaveGuildBankTabard()
 		local selfGuildName = GetGuildInfo("player").."|"..selfGuildRealm
 		if not BankItems_SaveGuild[selfGuildName] then
 			BankItems_SaveGuild[selfGuildName] = newTable()
-			BankItems_GuildDropdownGenerateKeys()
+			BankItems_UserDropdownGenerateKeys(sortedGuildKeys, BankItems_SaveGuild)
+			BankItems_UserDropdownGenerateKeys(sortedDelGuildKeys, BankItems_SaveGuild, true)
 		end
 
 		local tabardBackgroundUpper, tabardBackgroundLower, tabardEmblemUpper, tabardEmblemLower, tabardBorderUpper, tabardBorderLower = GetGuildTabardFileNames()
@@ -5886,22 +5887,6 @@ function BankItems_SaveGuildBankTabard()
 	if BankItems_GBFrame:IsVisible() and BankItems_GuildDropdown.selectedValue == selfGuildName then
 		BankItems_PopulateGuildTabard(selfGuildName)
 	end
-end
-
-function BankItems_GuildDropdownGenerateKeys()
-	for k, v in pairs(sortedGuildKeys) do
-		sortedGuildKeys[k] = nil
-	end
-	for key, value in pairs(BankItems_SaveGuild) do
-		if type(value) == "table" then
-			local _, realm = strsplit("|", key)
-			if BankItems_Save.ShowAllRealms or (realm == selfPlayerRealm and (BankItems_Save.ShowOppositeFaction or value.faction == selfPlayer.faction)) then
-				tinsert(sortedGuildKeys, key)
-			end
-		end
-	end
-	-- Reuse user sort function, it has the same functionality
-	table.sort(sortedGuildKeys, BankItems_UserDropdown_Sort)
 end
 
 function BankItems_GuildDropdown_Initialize()
@@ -6142,7 +6127,8 @@ function BankItems_GBSlashHandler(msg)
 		local playerName = BankItems_GuildDropdown.selectedValue
 		if BankItems_GBFrame:IsVisible() and playerName then
 			BankItems_SaveGuild[playerName] = delTable(BankItems_SaveGuild[playerName])
-			BankItems_GuildDropdownGenerateKeys()
+			BankItems_UserDropdownGenerateKeys(sortedGuildKeys, BankItems_SaveGuild)
+			BankItems_UserDropdownGenerateKeys(sortedDelGuildKeys, BankItems_SaveGuild, true)
 			BankItems_GuildDropdown.selectedValue = nil
 			BankItems_GBFrame_OnShow()
 			BankItems_Generate_GuildItemCache()
@@ -6688,7 +6674,26 @@ do
 			updateContainerFrameAnchors()
 		end
 	end)
-
+	
+	-- Data Deletion dropdowns
+	BankItems_DelUserDropdown = CreateFrame("Frame", "BankItems_DelUserDropdown", BankItems_OptionsFrame, "UIDropDownMenuTemplate")
+	BankItems_DelUserDropdown:SetPoint("TOPLEFT", 5, -477)
+	BankItems_DelUserDropdown:SetHitRectInsets(16, 16, 0, 0)
+	UIDropDownMenu_SetWidth(BankItems_DelUserDropdown, 320)
+	UIDropDownMenu_EnableDropDown(BankItems_DelUserDropdown)
+	BankItems_DelUserDropdown:CreateFontString("BankItems_DelUserDropdownLabel", "BACKGROUND", "GameFontNormalSmall")
+	BankItems_DelUserDropdownLabel:SetPoint("BOTTOMLEFT", BankItems_DelUserDropdown, "TOPLEFT", 21, 1)
+	BankItems_DelUserDropdownLabel:SetText(L["Delete a Character:"]) --new text string to localize
+	
+	BankItems_DelGuildDropdown = CreateFrame("Frame", "BankItems_DelGuildDropdown", BankItems_OptionsFrame, "UIDropDownMenuTemplate")
+	BankItems_DelGuildDropdown:SetPoint("TOPLEFT", 5, -522)
+	BankItems_DelGuildDropdown:SetHitRectInsets(16, 16, 0, 0)
+	UIDropDownMenu_SetWidth(BankItems_DelGuildDropdown, 320)
+	UIDropDownMenu_EnableDropDown(BankItems_DelGuildDropdown)
+	BankItems_DelGuildDropdown:CreateFontString("BankItems_DelGuildDropdownLabel", "BACKGROUND", "GameFontNormalSmall")
+	BankItems_DelGuildDropdownLabel:SetPoint("BOTTOMLEFT", BankItems_DelGuildDropdown, "TOPLEFT", 21, 1)
+	BankItems_DelGuildDropdownLabel:SetText(L["Delete a Guild:"]) --new text string to localize
+	
 	-- Add to Blizzard Interface Options
 	BankItems_OptionsFrame.name = "BankItems"
 	InterfaceOptions_AddCategory(BankItems_OptionsFrame)
@@ -6778,6 +6783,10 @@ function BankItems_Options_Init(self, event)
 	BankItems_BehaviorDropDown.initialize = BankItems_BehaviorDropDown_Initialize
 	BankItems_BehaviorDropDownText:SetText(L["Open BankItems and..."])
 	BankItems_GTTDropDown.initialize = BankItems_GuildTTDropdown_Initialize
+	BankItems_DelUserDropdown.initialize = BankItems_DelUserDropdown_Initialize
+	BankItems_DelUserDropdownText:SetText(L["Delete Data for..."])
+	BankItems_DelGuildDropdown.initialize = BankItems_DelGuildDropdown_Initialize
+	BankItems_DelGuildDropdownText:SetText(L["Delete Data for..."])
 	if BankItems_Save.TooltipInfo then
 		BankItems_HookTooltips()
 	else
@@ -6835,6 +6844,124 @@ function BankItems_GuildTTDropdown_OnClick(button, guildName, text)
 	BankItems_GTTDropDownText:SetFormattedText(L["%d guild bank(s) selected"], n)
 end
 
+function BankItems_DelUserDropdown_Initialize()
+	for _, key in ipairs(sortedKeys) do
+		local f = BankItems_Save[key].faction
+		if f == "Alliance" then f = FACTION_ALLIANCE
+		elseif f == "Horde" then f = FACTION_HORDE
+		else f = UNKNOWN
+		end
+		info.text = gsub(key, "|", L[" of "]).." ("..f..")"
+		info.arg1 = key
+		info.arg2 = gsub(key, "|", L[" of "])
+		info.func = BankItems_DelUserDropdown_OnClick
+		info.notCheckable = true
+		info.keepShownOnClick = nil
+		UIDropDownMenu_AddButton(info)
+	end
+end
+
+function BankItems_DelGuildDropdown_Initialize()
+	for _, key in ipairs(sortedDelGuildKeys) do
+		local f = BankItems_SaveGuild[key].faction
+		if f == "Alliance" then f = FACTION_ALLIANCE
+		elseif f == "Horde" then f = FACTION_HORDE
+		else f = UNKNOWN
+		end
+		info.text = gsub(key, "(.*)|", "<%1>"..L[" of "]).." ("..f..")"
+		info.arg1 = key
+		info.arg2 = gsub(key, "(.*)|", "<%1>"..L[" of "])
+		info.func = BankItems_DelGuildDropdown_OnClick
+		info.notCheckable = true
+		info.keepShownOnClick = nil
+		UIDropDownMenu_AddButton(info)
+	end
+end
+
+local popupArgs = {name = "", text = "", delType = ""}
+StaticPopupDialogs["BankItems_Delete_Character_Or_Guild"] = {
+	text = CONFIRM_COMPACT_UNIT_FRAME_PROFILE_DELETION, --"Are you sure you want to permanently delete |cffffffff%s|r?"
+	button1 = YES, button2 = NO,
+	OnAccept = function(self, data)
+		--print(data.name, data.text, data.delType)
+		if data.delType == "player" then
+			if bankPlayerName == data.name then
+				BankItems_DelPlayer(data.name, true)
+				if BankItems_Frame:IsVisible() then
+					BankItems_UserDropdown_OnClick(nil, selfPlayerName)
+				else
+					BankItems_SetPlayer(selfPlayerName)
+					data.text = data.text or gsub(selfPlayerName, "|", L[" of "])
+					BankItems_UserDropdownText:SetText(data.text)
+					BankItems_UserDropdown.selectedValue = selfPlayerName
+				end
+			else
+				BankItems_DelPlayer(data.name, true)
+			end
+			if bankPlayerName == selfPlayerName then
+				BankItems_Generate_SelfItemCache()
+			else
+				BankItems_Generate_ItemCache()
+			end
+		elseif data.delType == "guild" then
+			local playerName = BankItems_DelGuildDropdown.selectedValue
+			if data.name then
+				BankItems_SaveGuild[data.name] = delTable(BankItems_SaveGuild[data.name])
+				BankItems_UserDropdownGenerateKeys(sortedGuildKeys, BankItems_SaveGuild)
+				BankItems_UserDropdownGenerateKeys(sortedDelGuildKeys, BankItems_SaveGuild, true)
+				if BankItems_GuildDropdown.selectedValue == data.name then
+					if #sortedDelGuildKeys > 0 then
+						local text = gsub(sortedDelGuildKeys[1], "(.*)|", "<%1>"..L[" of "])
+						BankItems_GuildDropdownText:SetText(text)
+						BankItems_GuildDropdown.selectedValue = sortedDelGuildKeys[1]
+					else
+						BankItems_GuildDropdownText:SetText("")
+						BankItems_GuildDropdown.selectedValue = nil
+					end
+					BankItems_GBFrame.currentTab = nil
+				end
+				if BankItems_GBFrame:IsVisible() then
+					BankItems_GBFrame_OnShow()
+				end
+				BankItems_Generate_GuildItemCache()
+			end
+		end
+		data.name, data.text, data.delType = "", "", ""
+	end,
+	timeout = 30, whileDead = true, hideOnEscape = true,
+	preferredIndex = STATICPOPUPS_NUMDIALOGS,
+}
+
+function BankItems_DelUserDropdown_OnClick(button, playerName, text)
+	text = text or gsub(playerName, "|", L[" of "])
+	CloseDropDownMenus()
+	
+	local popup = StaticPopup_Show("BankItems_Delete_Character_Or_Guild", text, nil, popupArgs)
+	if popup then
+		popupArgs.name = playerName
+		popupArgs.text = text
+		popupArgs.delType =  "player"
+	end
+	
+	BankItems_DelUserDropdownText:SetText(L["Delete Data for..."])
+	BankItems_DelUserDropdown.selectedValue = nil
+end
+
+function BankItems_DelGuildDropdown_OnClick(button, guildName, text)
+	text = text or gsub(guildName, "(.*)|", "<%1>"..L[" of "])
+	CloseDropDownMenus()
+	
+	local popup = StaticPopup_Show("BankItems_Delete_Character_Or_Guild", text, nil, popupArgs)
+	if popup then
+		popupArgs.name = guildName
+		popupArgs.text = text
+		popupArgs.delType =  "guild"
+	end
+	
+	BankItems_DelGuildDropdownText:SetText(L["Delete Data for..."])
+	BankItems_DelGuildDropdown.selectedValue = nil
+end
+
 function BankItems_Options_OnShow()
 	BankItems_OptionsFrame_LockWindow:SetChecked(BankItems_Save.LockWindow)
 	BankItems_OptionsFrame_MinimapButton:SetChecked(BankItems_Save.ButtonShown)
@@ -6853,6 +6980,12 @@ function BankItems_Options_OnShow()
 	end
 	BankItems_GTTDropDownText:SetFormattedText(L["%d guild bank(s) selected"], n)
 	BankItems_OptionsFrame_TTSoulbound:SetChecked(BankItems_Save.TTSoulbound)
+	if #sortedDelUserKeys == 0 then
+		BankItems_UserDropdownGenerateKeys(sortedDelUserKeys, BankItems_Save, true)
+	end
+	if #sortedDelGuildKeys == 0 then
+		BankItems_UserDropdownGenerateKeys(sortedDelGuildKeys, BankItems_SaveGuild, true)
+	end
 end
 
 BankItems_OptionsFrame:RegisterEvent("VARIABLES_LOADED")
