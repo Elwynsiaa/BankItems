@@ -370,7 +370,7 @@ local selfPlayer         = nil		-- table reference
 local selfPlayerName     = nil		-- string
 local selfPlayerRealm    = nil		-- string
 local isBankOpen         = false	-- boolean, whether the real bank is open
-local isVoidOpen         = false	-- boolean, whether the real void storage is open
+local isVoidReadable         = false	-- boolean, whether the real void storage is open
 local isGuildBankOpen    = false	-- boolean, whether the real guild bank is open
 local dontUpdateClosedBank = false	-- boolean, whether we should skip updating the closed bank's counts due to out-of-date data
 local mailPage           = 1		-- integer, current page of bag 101
@@ -389,6 +389,7 @@ local sortedDelGuildKeys = {}		-- table, for sorted guild deletion drop-down men
 local sortedGuildKeys    = {}		-- table, for sorted guild drop-down menu
 local info               = {}		-- table, for drop-down menu generation
 local CurrencyStringCache = {}		-- table, stores data of currency strings for currency names
+local BankItemsMouseover = nil		-- frame reference, current button with mouseover
 local BankItemsCFrames   = {		-- table, own bag position tracking
 	bags      = {},
 	bagsShown = 0,
@@ -477,6 +478,7 @@ local gsub, strfind, strlower, strmatch, strsplit, strtrim = gsub, strfind, strl
 local format = format
 local GetContainerItemInfo, GetContainerNumSlots = GetContainerItemInfo, GetContainerNumSlots
 local GetInventoryItemLink, GetInventoryItemTexture, GetInventoryItemCount = GetInventoryItemLink, GetInventoryItemTexture, GetInventoryItemCount
+local GetVoidItemInfo, GetVoidItemHyperlinkString = GetVoidItemInfo, GetVoidItemHyperlinkString
 local GetCurrencyListInfo, GetCurrencyListLink, GetCurrencyListSize = GetCurrencyListInfo, GetCurrencyListLink, GetCurrencyListSize
 local GetMoney = GetMoney
 local GetGuildBankTabInfo, GetGuildBankItemInfo, GetGuildBankItemLink = GetGuildBankTabInfo, GetGuildBankItemInfo, GetGuildBankItemLink
@@ -485,6 +487,7 @@ local GetMerchantItemCostItem, GetBackpackCurrencyInfo, GetAuctionItemLink = Get
 local GetTradeSkillReagentItemLink, GetTradeSkillItemLink, GetQuestLogItemLink, GetQuestItemLink = GetTradeSkillReagentItemLink, GetTradeSkillItemLink, GetQuestLogItemLink, GetQuestItemLink
 local GetItemIcon, GetItemInfo, GetItemCount = GetItemIcon, GetItemInfo, GetItemCount
 local GetPetInfoBySpeciesID = C_PetJournal.GetPetInfoBySpeciesID
+local ShowInspectCursor, ResetCursor, GetMouseFocus, IsControlKeyDown = ShowInspectCursor, ResetCursor, GetMouseFocus, IsControlKeyDown
 
 -- Localize some frame references
 local BankItems_Frame
@@ -557,7 +560,8 @@ local BankItems_OptionsFrame_VoidBag
 local BankItems_OptionsFrame_ReagentBag
 local BankItems_OptionsFrame_TooltipInfo
 local BankItems_GTTDropDown
-local BankItems_OptionsFrame_TTSoulbound
+--local BankItems_OptionsFrame_TTSoulbound --option no longer used
+local BankItems_OptionsFrame_TTUnique
 local BankItems_BehaviorDropDown
 local BankItems_ButtonRadiusSlider
 local BankItems_ButtonPosSlider
@@ -571,7 +575,8 @@ local BankItems_ExportFrame_SearchAllRealms
 local BankItems_ExportFrame_ResetButton
 local BankItems_ExportFrame_Scroll
 local BankItems_ExportFrame_ScrollText
-local GetCurrencyString, UpdateClosedBankCounts, bankStackReduction
+local GetCurrencyString, UpdateClosedBankCounts, bankStackReduction, BankItems_Frame_CursorUpdate
+local voidVersionChecked, AdjustExpiredMail
 
 -------------------------------------------------
 -- Constants for the keybindings menu
@@ -583,24 +588,67 @@ BINDING_NAME_TOGGLEBANKITEMSBANK	= L["Toggle BankItems and all Bank Bags"]
 BINDING_NAME_TOGGLEBANKITEMSGUILDBANK	= L["Toggle BankItems Guild Bank"]
 
 -------------------------------------------------
-local function GameTooltipSetHyperlink(tab)
+--[[local function GameTooltipSetHyperlink(tab)
 	--new value for character specializationID added after character level value 
-	local noError = pcall(GameTooltip.SetHyperlink, GameTooltip, tab.link) --show tooltip or catch errors from outdated item link format
+	--local noError = pcall(GameTooltip.SetHyperlink, GameTooltip, tab.link) --show tooltip or catch errors from outdated item link format
 	if not noError then --update item link then show tooltip
 		tab.link =  gsub(tab.link, "(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-):","%1:0:") --just set new value to 0 for now to avoid errors
 		GameTooltip:SetHyperlink(tab.link)
 	end	
+end]]
+local function VersionComparison(minVers, compVer)
+	if not compVer then return true end
+	local a,b,c,d = strsplit(".", minVers)
+	local e,f,g,h = strsplit(".", compVer)
+	a, b, c, d = tonumber(a), tonumber(b), tonumber(c), tonumber(d) --must convert to numbers or else something like "2" < "10" will return false
+	e, f, g, h = tonumber(e), tonumber(f), tonumber(g), tonumber(h)
+	if e < a then
+		return true
+	elseif e == a then
+		if f < b then
+			return true
+		elseif f == b then
+			if g < c then
+				return true
+			elseif g == c then
+				if h < d then
+					return true
+				else
+					return nil
+				end
+			else
+				return nil
+			end
+		else
+			return nil
+		end
+	else
+		return nil
+	end
 end
--------------------------------------------------
--- OnFoo scripts of the various widgets
 
+-------------------------------------------------
+-- OnFoo scripts of the various widget
 function BankItems_Generic_OnEnter(self)
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 	GameTooltip:SetText(self.tooltiptext, nil, nil, nil, nil, 1)
 end
 
+function BankItems_Frame_CursorUpdate(self, elapsed)
+	--run this from one of the main frames OnUpdate scripts instead of having it run on every visible button
+	--BankItemsMouseover contains the button that triggered the last OnEnter function or nil if not over a button
+	if BankItemsMouseover then
+		if IsControlKeyDown() and BankItemsMouseover.IconBorder and BankItemsMouseover.IconBorder:IsShown() then
+			ShowInspectCursor()
+		else
+			ResetCursor()
+		end
+	end
+end
+
 function BankItems_Button_OnEnter(self)
 	local t = bankPlayer[self:GetID()]
+	BankItemsMouseover = self
 	if t then
 		BankItems_Quantity = t.count or 1
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -611,10 +659,10 @@ function BankItems_Button_OnEnter(self)
 			GameTooltip:SetOwner(BattlePetTooltip, "ANCHOR_NONE")
 			GameTooltip:SetPoint("TOPLEFT", BattlePetTooltip, "BOTTOMLEFT")
 		else
-			GameTooltipSetHyperlink(t)
+			GameTooltip:SetHyperlink(link)
 		end
 		BankItems_AddEnhTooltip(link, BankItems_Quantity)
-		if IsControlKeyDown() then ShowInspectCursor() end
+		if IsControlKeyDown() then ShowInspectCursor() end	
 	end
 end
 
@@ -630,6 +678,7 @@ end
 
 function BankItems_Bag_OnEnter(self)
 	local id = self:GetID()
+	BankItemsMouseover = self
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 	if id == 0 then
 		GameTooltip:SetText(BACKPACK_TOOLTIP)
@@ -646,7 +695,7 @@ function BankItems_Bag_OnEnter(self)
 	elseif id == 105 then
 		GameTooltip:SetText(REAGENT_BANK)
 	elseif bankPlayer[format("Bag%d", id)] then
-		GameTooltipSetHyperlink(bankPlayer[format("Bag%d", id)])--bag item. not need to check battlepet link.
+		GameTooltip:SetHyperlink(bankPlayer[format("Bag%d", id)].link)--bag item. not need to check battlepet link.
 		BankItems_AddEnhTooltip(bankPlayer[format("Bag%d", id)].link, 1)
 	end
 end
@@ -899,6 +948,17 @@ function BankItems_Bag_OnShow(self)
 	elseif BankItems_Save.BagParent == 2 then
 		ContainerFrame1.bagsShown = ContainerFrame1.bagsShown + 1
 	end
+	if self:GetID() == 104 then
+		if not voidVersionChecked then
+			if bankPlayer.Bag104 then
+				bankPlayer.Bag104.outOfDate = VersionComparison("6.2.0.1", bankPlayer.Bag104.Ver)
+			end
+			voidVersionChecked = true
+			if bankPlayer.Bag104.outOfDate then
+				BankItems_Chat(L["%s data appears out-of-date. Please visit the %s on this character."]:format(VOID_STORAGE, VOID_STORAGE))
+			end
+		end
+	end
 end
 
 function BankItems_Bag_OnHide(self)
@@ -917,6 +977,7 @@ end
 
 function BankItems_BagItem_OnEnter(self)
 	local bagID = self:GetParent():GetID()
+	BankItemsMouseover = self
 	local itemID = self:GetID()
 	if bagID == 101 then
 		itemID = itemID + (mailPage - 1) * 18
@@ -945,17 +1006,17 @@ function BankItems_BagItem_OnEnter(self)
 				GameTooltip:SetOwner(BattlePetTooltip, "ANCHOR_NONE")
 				GameTooltip:SetPoint("TOPLEFT", BattlePetTooltip, "BOTTOMLEFT")
 			else
-				GameTooltipSetHyperlink(item)
+				GameTooltip:SetHyperlink(link)
 			end
-			GameTooltip.BankItemsIsCurrency = strmatch(link, "(currency:%d+)")
+			--[[GameTooltip.BankItemsIsCurrency = strmatch(link, "(currency:%d+)")
 			if GameTooltip.BankItemsIsCurrency then
 				BankItems_AddTooltipData(GameTooltip)
 				GameTooltip.BankItemsIsCurrency = nil
-			end
+			end]]--deprecated
 			BankItems_AddEnhTooltip(link, BankItems_Quantity)
 			if item.expiry then
 				local t = SecondsToTime(item.expiry - time())
-				if t == "" then GameTooltip:AddLine(ERR_MAIL_ATTACHMENT_EXPIRED, 0.2890625, 0.6953125, 0.8359375)
+				if t == "" then	GameTooltip:AddLine(ERR_MAIL_ATTACHMENT_EXPIRED, 0.2890625, 0.6953125, 0.8359375)
 				elseif item.deleted then GameTooltip:AddLine(TIME_UNTIL_DELETED..": "..t, 0.2890625, 0.6953125, 0.8359375)
 				elseif item.returned then GameTooltip:AddLine(TIME_UNTIL_RETURNED..": "..t, 0.2890625, 0.6953125, 0.8359375)
 				end
@@ -971,9 +1032,7 @@ function BankItems_BagItem_OnEnter(self)
 				end
 			end
 		end
-		if IsControlKeyDown() then
-			ShowInspectCursor()
-		end
+		if IsControlKeyDown() then ShowInspectCursor() end
 		GameTooltip:Show()
 	elseif bagID == 100 then
 		if itemID == 18 then
@@ -1034,7 +1093,7 @@ function BankItems_BagPortrait_OnEnter(self)
 	elseif bagNum == 105 then
 		GameTooltip:SetText(REAGENT_BANK)
 	elseif bankPlayer[format("Bag%d", bagNum)].link then
-		GameTooltipSetHyperlink(bankPlayer[format("Bag%d", bagNum)])
+		GameTooltip:SetHyperlink(bankPlayer[format("Bag%d", bagNum)].link)
 		BankItems_AddEnhTooltip(bankPlayer[format("Bag%d", bagNum)].link, 1)
 	end
 end
@@ -1047,12 +1106,15 @@ function BankItems_AddEnhTooltip(link, quantity)
 end
 
 function BankItems_Button_OnLeave(self)
+	BankItemsMouseover = nil
 	ResetCursor()
 	GameTooltip:Hide()
 	BattlePetTooltip:Hide()
 end
 
 function BankItems_Frame_OnShow(self)
+	BankItems_Frame:SetScript("OnUpdate", BankItems_Frame_CursorUpdate)
+	BankItems_GBFrame:SetScript("OnUpdate", nil) --only want one of the BankItems_Frame_CursorUpdate firing at a time
 	BankItems_CreateFrames()
 	BankItems_Frame:SetUserPlaced(nil)	-- Temporary
 	PlaySound("igMainMenuOpen")
@@ -1066,6 +1128,7 @@ function BankItems_Frame_OnHide(self)
 			BagContainerAr[i]:Hide()
 		end
 	end
+	BankItems_GBFrame:SetScript("OnUpdate", BankItems_Frame_CursorUpdate)
 end
 
 function BankItems_Frame_OnDragStart(self)
@@ -1099,7 +1162,6 @@ function BankItems_Frame_OnEvent(self, event, ...)
 		-- This is the reason why BankItemsFu delays updates by 2 frames.
 		bagsToUpdate[tonumber(arg1)] = true
 		BankItems_UpdateFrame:SetScript("OnUpdate", BankItems_UpdateFrame_OnUpdate)
-
 	elseif event == "PLAYER_MONEY" then
 		BankItems_SaveMoney()
 
@@ -1160,13 +1222,13 @@ function BankItems_Frame_OnEvent(self, event, ...)
 		BankItems_SaveCurrency()
 		BankItems_Generate_SelfItemCache()
 
-	elseif event == "VOID_STORAGE_CONTENTS_UPDATE" or event == "VOID_TRANSFER_DONE" or event == "VOID_STORAGE_UPDATE" or event == "VOID_STORAGE_OPEN" then
-		isVoidOpen = true
-		BankItems_SaveVoidStorage()
-		BankItems_Generate_SelfItemCache()
-
-	elseif event == "VOID_STORAGE_CLOSE" then
-		isVoidOpen = false
+	elseif event == "VOID_STORAGE_UPDATE" or event == "VOID_STORAGE_CONTENTS_UPDATE" or event == "VOID_TRANSFER_DONE" or event == "VOID_STORAGE_OPEN" then
+		--first load of void storage for each character after client load runs a large number
+		--of VOID_STORAGE_UPDATE events in a short period so delay update
+		isVoidReadable = true --void storage contents can be read now even when closed
+		bagsToUpdate.void = true
+		bagsToUpdate.elap = bagsToUpdate.elap or .3 --use a longer delay than normal since the events can be spread over more than one update period
+		BankItems_UpdateFrame:SetScript("OnUpdate", BankItems_UpdateFrame_OnUpdate)		
 
 	elseif event == "AUCTION_OWNED_LIST_UPDATE" or event == "AUCTION_HOUSE_SHOW" then
 		BankItems_SaveAuctions()
@@ -1181,10 +1243,10 @@ function BankItems_Frame_OnEvent(self, event, ...)
 	elseif event == "ADDON_LOADED" and arg1 == "BankItems" then
 		BankItems_UpgradeDataToTBC()
 		BankItems_UpgradeDataTo24001()
-		
 		BankItems_UpgradeDataToWrath()
 		BankItems_UpgradeDataToCata()
 		BankItems_UpgradeDataToPanda()
+		BankItems_UpgradeDataTo60200()
 		BankItems_Initialize()
 		BankItems_Generate_ItemCache()
 		self:UnregisterEvent(event)
@@ -1193,6 +1255,7 @@ function BankItems_Frame_OnEvent(self, event, ...)
 		BankItems_UpgradeDataToWrath = nil
 		BankItems_UpgradeDataToCata = nil
 		BankItems_UpgradeDataToPanda = nil
+		BankItems_UpgradeDataTo60200 = nil
 		BankItems_Initialize = nil
 
 	elseif event == "VARIABLES_LOADED" then
@@ -1204,6 +1267,9 @@ function BankItems_Frame_OnEvent(self, event, ...)
 end
 
 function BankItems_UpdateFrame_OnUpdate(self, elapsed)
+	if bagsToUpdate.elap then
+		bagsToUpdate.elap = bagsToUpdate.elap - elapsed
+	end
 	for i = 0, 11 do
 		if bagsToUpdate[i] then
 			BankItems_SaveInvItems(i)
@@ -1214,17 +1280,34 @@ function BankItems_UpdateFrame_OnUpdate(self, elapsed)
 		BankItems_SaveInvItems("inv")
 		bagsToUpdate.inv = nil
 	end
+		
 	if #bankSlotsToUpdate > 0 then
-		UpdateClosedBankCounts(bankSlotsToUpdate)
+		--catch errors in UpdateClosedBankCounts so we don't spam OnUpdate after an error
+		local success, errormsg = pcall(UpdateClosedBankCounts, bankSlotsToUpdate)
+		if not success then
+			geterrorhandler()(errormsg) --report the error
+		end
 		wipe(bankSlotsToUpdate)
 	end
-	BankItems_Generate_SelfItemCache()
-	self:SetScript("OnUpdate", nil)
+	
+	if not bagsToUpdate.elap or bagsToUpdate.elap <=0 then
+	--if elap is set don't stop updates or generate new cache until the elap time is depleted
+		if bagsToUpdate.void then
+			BankItems_SaveVoidStorage()
+			--print("save void")
+			bagsToUpdate.void = nil
+		end
+		bagsToUpdate.elap = nil
+		BankItems_Generate_SelfItemCache()
+		self:SetScript("OnUpdate", nil)
+	end
 end
+
 ---------------------------------------------------------------------------------------
 ---------------------------------------------------------------------------------------
 -- Generic Handlers for Special Bank Frames
 function BankItems_SpecialOnEnter_Handler(self,item) --handles OnEnter functions for Guild Bank, Reagent Bank, and Void Storage buttons
+	BankItemsMouseover = self
 	if item then
 		BankItems_Quantity = item.count or 1
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -1235,12 +1318,10 @@ function BankItems_SpecialOnEnter_Handler(self,item) --handles OnEnter functions
 			GameTooltip:SetOwner(BattlePetTooltip, "ANCHOR_NONE")
 			GameTooltip:SetPoint("TOPLEFT", BattlePetTooltip, "BOTTOMLEFT")
 		else
-			GameTooltipSetHyperlink(item)
+			GameTooltip:SetHyperlink(link)
 		end
 		BankItems_AddEnhTooltip(link, BankItems_Quantity)
-		if IsControlKeyDown() then
-			ShowInspectCursor()
-		end
+		if IsControlKeyDown() then ShowInspectCursor() end
 	end
 end
 
@@ -1258,6 +1339,7 @@ end
 ---------------------------------------------------------------------------------------
 -- Guild Bank Stuff
 function BankItems_GBFrame_OnShow()
+	if not BankItems_Frame:IsShown() then BankItems_GBFrame:SetScript("OnUpdate", BankItems_Frame_CursorUpdate) end
 	BankItems_CreateFrames()
 	BankItems_GBFrame:SetUserPlaced(nil)	-- Temporary
 	if not BankItems_GuildDropdown.selectedValue then
@@ -1331,7 +1413,7 @@ function BankItems_GBFrame_OnEvent(self, event, ...)
 		BankItems_SaveGuildBankMoney()
 		BankItems_SaveGuildBankTabs()
 		-- Don't save items here, data isn't available yet until GUILDBANKBAGSLOTS_CHANGED fires.
-
+	
 	elseif event == "GUILDBANK_UPDATE_MONEY" then
 		BankItems_SaveGuildBankMoney()
 
@@ -1345,6 +1427,7 @@ function BankItems_GBFrame_OnEvent(self, event, ...)
 		BankItems_Generate_GuildItemCache()
 
 	end
+
 end
 
 function BankItems_GuildTabButton_OnEnter(self)
@@ -1416,6 +1499,13 @@ end
 function BankItems_VoidFrame_OnShow()
 	BankItems_CreateFrames()
 	BankItems_VoidFrame:SetUserPlaced(nil)	-- Temporary
+
+	if not voidVersionChecked then
+		if bankPlayer.Bag104 then
+			bankPlayer.Bag104.outOfDate = VersionComparison("6.2.0.1", bankPlayer.Bag104.Ver)
+		end
+		voidVersionChecked = true
+	end
 	BankItems_PopulateVoidStorage(BankItems_VoidFrame.currentTab)
 	PlaySound("UI_EtherealWindow_Open")
 	BagButtonAr[104].HighlightTexture:Show()
@@ -1437,7 +1527,6 @@ end
 function BankItems_VoidStorageItem_OnClick(self, button)
 	BankItems_SpecialOnClick_Handler(bankPlayer.Bag104[self:GetID() + (BankItems_VoidFrame.currentTab - 1) * VOID_STORAGE_MAX],button)
 end
-
 
 function BankItems_VoidFrame_OnDragStart(self)
 	self:StartMoving()
@@ -2404,6 +2493,12 @@ function BankItems_CreateFrames()
 	BankItems_VoidFrame.infotext = BankItems_VoidFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	BankItems_VoidFrame.infotext:SetPoint("CENTER")
 	BankItems_VoidFrame.infotext:SetWidth(501)
+	-- Update text
+	BankItems_VoidFrame.updatetext = BankItems_VoidFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	BankItems_VoidFrame.updatetext:SetPoint("TOP", 0, -4)
+	BankItems_VoidFrame.updatetext:SetWidth(501)
+	--BankItems_VoidFrame.updatetext:SetFormattedText(ADDON_INTERFACE_VERSION)
+	
 	
 	BankItems_VoidFrame.StorageFrame = CreateFrame("Frame", nil, BankItems_VoidFrame, "InsetFrameTemplate")
 	BankItems_VoidFrame.StorageFrame:SetPoint("TOPLEFT",34,-52)
@@ -2710,6 +2805,19 @@ function BankItems_ParseLink(link)
 	return strmatch(link, "%[(.*)%]") or link
 end
 
+-- Create and cache a currency string for a given currency name
+function GetCurrencyString(name1)
+	if CurrencyStringCache[name1] then return CurrencyStringCache[name1] end
+	for i=1, GetCurrencyListSize() do
+		local name2 = GetCurrencyListInfo(i)
+		if name1 == name2 then
+			CurrencyStringCache[name1] = strmatch(GetCurrencyListLink(i), "(currency:%d+)")
+			return CurrencyStringCache[name1]
+		end
+	end
+	return nil --invalid currency name given
+end
+
 -- Returns the string representation of money
 function BankItem_ParseMoney(money)
 	local g, s, c
@@ -2998,6 +3106,138 @@ function BankItems_UpgradeDataToPanda()
 	BankItems_Save.Upgraded = 5
 end
 
+function BankItems_UpgradeDataTo60200()
+	--5.0.1 old = item:itemID:enchant:gemID1:gemID2:gemID3:gemID4:suffixID:uniqueID:linkLevel:reforgeId:upgradeID     11 : sections
+	--6.0   old = item:itemID:enchant:gemID1:gemID2:gemID3:gemID4:suffixID:uniqueID:linkLevel:upgradeID:instanceDifficultyID:numBonusIDs:bonusID1:bonusID2:...     min 12 : sections, reforgeId removed, instanceDifficultyID and numBonusIDs added plus varibable number of bonusID sections
+	--6.2   new = item:itemID:enchant:gemID1:gemID2:gemID3:gemID4:suffixID:uniqueID:linkLevel:specializationID:upgradeTypeID:instanceDifficultyID:numBonusIDs:bonusID1:bonusID2:...:upgradeID      min 13 : sections,if upgradeTypeID is 4 then UpgradeID from pre 6.2 is moved after all bonusIDs (can be left off without creating lua errors) - only upgradeTypeID before 6.2 appears to be the MoP ilvl upgrading
+	if TOC < 60200 then return end
+	if not BankItems_Save then return end
+	if BankItems_Save.Upgraded and BankItems_Save.Upgraded >= 6.2 then return end
+
+	local _, bagString, partCount, numBonusIDs, upgradeID
+	for key, value in pairs(BankItems_Save) do
+		if type(value) == "table" and key ~= "Behavior" and key ~= "Behavior2" then
+			if not value.bankTOC or value.bankTOC < 60200 then
+				for num = 1, NUM_BANKGENERIC_SLOTS do
+					if value[num] then
+						if value[num].link and value[num].link:find("item:%d+") then
+							_, partCount = gsub(value[num].link,"(:[-%d]+)","%1") --count the number of non-name : sections in the link
+							numBonusIDs = tonumber(value[num].link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-)[:|]")) or 0
+							if partCount < 12 then --still MoP data
+								upgradeID =  tonumber(value[num].link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-)[:|]"))
+								if upgradeID and upgradeID ~= 0 then
+									value[num].link = gsub(value[num].link, "(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-)(:[-%d]-)(:[-%d]-)|h","%1:0:4:0:0%3|h") --insert specializationID placeholder of 0, set upgradeTypeID to 4, and place upgradeID after numBonusIDs
+								else
+									value[num].link = gsub(value[num].link, "(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-)(:[-%d]-)(:[-%d]-)|h","%1:0:0:0:0|h") --insert specializationID placeholder of 0
+								end
+							else
+								if not numBonusIDs or numBonusIDs > 15 or partCount < numBonusIDs + 13 then
+								--more than 15 set for numBonusIDs throws an error on GameTooltip:SetHyperlink
+								--if partCount < numBonusIDs + 13 then numBonusIDs was probably a bonusID of 15 or less
+									value[num].link =  gsub(value[num].link, "(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-):","%1:0:") --insert specializationID placeholder of 0
+								end
+								_, partCount = gsub(value[num].link,"(:[-%d]+)","%1")
+								upgradeID, numBonusIDs = value[num].link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:([-%d]-)[:|]")
+								upgradeID, numBonusIDs = tonumber(upgradeID), tonumber(numBonusIDs)
+								if upgradeID and upgradeID ~= 0 and upgradeID ~= 4 and partCount < numBonusIDs + 14 then --if upgradeID is now something other than 0 or 4 then check partCount to determine if this is an upgradeTypeID or an upgradeID that needs to move
+									--move upgradeID to the new location and set upgradeTypeID to 4
+									value[num].link = gsub(value[num].link,"(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-):([-%d]-):(.-)(|h%[)", "%1:4:%3:%2%4")
+								end
+							end
+						end
+					end
+				end
+			end
+			local TOC
+			for _, bagNum in ipairs(BAGNUMBERS) do
+				bagString = format("Bag%d", bagNum)
+				if bagNum >4 and bagNum < 12 then --bank bags
+					TOC = value.bankTOC
+				elseif bagNum == 101 or bagNum == 103 or bagNum == 104 then --other storage areas you must open to update
+					TOC = value[bagString] and value[bagString].TOC
+				else --everything else
+					TOC = value.TOC
+				end
+				if not TOC or TOC < 60200 then
+					if value[bagString] then
+						if value[bagString].link and value[bagString].link:find("item:%d+") then
+							_, partCount = gsub(value[bagString].link,"(:[-%d]+)","%1")
+							numBonusIDs = tonumber(value[bagString].link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-)[:|]")) or 0
+							if partCount < 12 then
+								value[bagString].link = gsub(value[bagString].link, "(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-)(:[-%d]-)(:[-%d]-)|h","%1:0:0:0:0|h") --bags so no need to worry about upgradeIDs or bonusIDs
+							else
+								if not numBonusIDs or numBonusIDs > 15 or partCount < numBonusIDs + 13 then
+									value[bagString].link =  gsub(value[bagString].link, "(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-):","%1:0:")
+								end
+							end
+						end
+						for bagItem = 0, max(value[bagString].size, #value[bagString]) do
+							if value[bagString][bagItem] then
+								if type(value[bagString][bagItem].link) == "string" and value[bagString][bagItem].link:find("item:%d+") then
+									_, partCount = gsub(value[bagString][bagItem].link,"(:[-%d]+)","%1")
+									numBonusIDs = tonumber(value[bagString][bagItem].link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-)[:|]")) or 0
+									if partCount < 12 then
+										upgradeID =  tonumber(value[bagString][bagItem].link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-)[:|]"))
+										if upgradeID and upgradeID ~= 0 then
+											value[bagString][bagItem].link = gsub(value[bagString][bagItem].link, "(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-)(:[-%d]-)(:[-%d]-)|h","%1:0:4:0:0%3|h")
+										else
+											value[bagString][bagItem].link = gsub(value[bagString][bagItem].link, "(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-)(:[-%d]-)(:[-%d]-)|h","%1:0:0:0:0|h")
+										end
+									else
+										if not numBonusIDs or numBonusIDs > 15 or partCount < numBonusIDs + 13 then
+											value[bagString][bagItem].link =  gsub(value[bagString][bagItem].link, "(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-):","%1:0:")
+										end
+										_, partCount = gsub(value[bagString][bagItem].link,"(:[-%d]+)","%1")
+										upgradeID, numBonusIDs = value[bagString][bagItem].link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:([-%d]-)[:|]")
+										upgradeID, numBonusIDs = tonumber(upgradeID), tonumber(numBonusIDs)
+										if upgradeID and upgradeID ~= 0 and upgradeID ~= 4 and partCount < numBonusIDs + 14 then
+											value[bagString][bagItem].link = gsub(value[bagString][bagItem].link,"(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-):([-%d]-):(.-)(|h%[)", "%1:4:%3:%2%4")
+										end
+									end
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	for key, value in pairs(BankItems_SaveGuild) do
+		for i = 1, MAX_GUILDBANK_TABS do
+			--if value[i] then
+			if value[i] and (not value[i].TOC or value[i].TOC < 60200) then
+				for j = 1, 98 do
+					if value[i][j] then
+						if value[i][j].link and value[i][j].link:find("item:%d+") then
+							_, partCount = gsub(value[i][j].link,"(:[-%d]+)","%1")
+							numBonusIDs = tonumber(value[i][j].link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-)[:|]")) or 0
+							if partCount < 12 then
+								upgradeID =  tonumber(value[i][j].link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-)[:|]"))
+								if upgradeID and upgradeID ~= 0 then
+									value[i][j].link = gsub(value[i][j].link, "(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-)(:[-%d]-)(:[-%d]-)|h","%1:0:4:0:0%3|h")
+								else
+									value[i][j].link = gsub(value[i][j].link, "(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-)(:[-%d]-)(:[-%d]-)|h","%1:0:0:0:0|h")
+								end
+							else
+								if not numBonusIDs or numBonusIDs > 15 or partCount < numBonusIDs + 13 then
+									value[i][j].link =  gsub(value[i][j].link, "(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-):","%1:0:")
+								end
+								_, partCount = gsub(value[i][j].link,"(:[-%d]+)","%1")
+								upgradeID, numBonusIDs = value[i][j].link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:([-%d]-)[:|]")
+								upgradeID, numBonusIDs = tonumber(upgradeID), tonumber(numBonusIDs)	
+								if upgradeID and upgradeID ~= 0 and upgradeID ~= 4 and partCount < numBonusIDs + 14 then
+									value[i][j].link = gsub(value[i][j].link,"(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-):([-%d]-):(.-)(|h%[)", "%1:4:%3:%2%4")
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	BankItems_Save.Upgraded = 6.2
+end
+
 function BankItems_SlashHandler(message)
 	BankItems_CreateFrames()
 	message = strtrim(message or "") -- need original case message data for some commands
@@ -3128,6 +3368,7 @@ function BankItems_Initialize()
 	selfPlayer = BankItems_Save[selfPlayerName]
 	selfPlayer.TOC = TOC --track TOC version for last save
 	selfPlayer.Ver = BANKITEMS_VERSION --track addon version for last save
+	selfPlayer.outOfDate = nil
 end
 
 function BankItems_Initialize2()
@@ -3287,6 +3528,7 @@ function BankItems_SetPlayer(playerName)
 			slotAdjust[105][validCount] = i
 		end
 	end
+	AdjustExpiredMail(bankPlayer) --check for expired mail items to adjust
 end
 
 function BankItems_DelPlayer(playerName, dropdownUsed)
@@ -3308,7 +3550,7 @@ function BankItems_DelPlayer(playerName, dropdownUsed)
 		if isBankOpen then
 			BankItems_SaveItems()
 		end
-		if isVoidOpen then
+		if isVoidReadable then
 			BankItems_SaveVoidStorage()
 		end
 		BankItems_SaveInvItems()
@@ -3354,9 +3596,11 @@ end
 
 function BankItems_SaveItems()
 	if isBankOpen then
+		local _, count, link
 		--Read the bank window itself (bagId = BANK_CONTAINER = -1 --> the bank window)
 		for num = 1, NUM_BANKGENERIC_SLOTS do
-			local texture, count, locked, quality, readable, lootable, link = GetContainerItemInfo(BANK_CONTAINER, num)
+			_, count, _, _, _, _, link = GetContainerItemInfo(BANK_CONTAINER, num)
+			--texture, count, locked, quality, readable, lootable, link = GetContainerItemInfo(BANK_CONTAINER, num)
 			if link then
 				selfPlayer[num] = selfPlayer[num] or newTable()
 				selfPlayer[num].count = count and count > 1 and count or nil
@@ -3378,7 +3622,8 @@ function BankItems_SaveItems()
 				theBag.link = itemLink
 				theBag.size = GetContainerNumSlots(bagNum)
 				for bagItem = 1, theBag.size do
-					local texture, count, locked, quality, readable, lootable, link = GetContainerItemInfo(bagNum, bagItem)
+					_, count, _, _, _, _, link = GetContainerItemInfo(bagNum, bagItem)
+					--texture, count, locked, quality, readable, lootable, link = GetContainerItemInfo(bagNum, bagItem)
 					if link then
 						theBag[bagItem] = theBag[bagItem] or newTable()
 						theBag[bagItem].link = link
@@ -3413,8 +3658,7 @@ end
 function BankItems_SaveInvItems(bagID)
 	-- valid inputs to function: integer indicating bagID to update, or string "inv" to update worn items
 	-- or nil to update all bags and worn items
-	local startBag, endBag
-
+	local startBag, endBag, _, count, link
 	-- if bagID is present, only update that bag
 	if bagID == "inv" then
 		startBag = 1	-- don't record any bags, the loop won't run from 1 to 0
@@ -3460,7 +3704,8 @@ function BankItems_SaveInvItems(bagID)
 		local theBag = selfPlayer[bagString]
 		if theBag then
 			for bagItem = 1, theBag.size do
-				local texture, count, locked, quality, readable, lootable, link = GetContainerItemInfo(bagNum, bagItem)
+				_, count, _, _, _, _, link = GetContainerItemInfo(bagNum, bagItem)
+				--texture, count, locked, quality, readable, lootable, link = GetContainerItemInfo(bagNum, bagItem)
 				if link then
 					theBag[bagItem] = theBag[bagItem] or newTable()
 					theBag[bagItem].link = link
@@ -3509,23 +3754,23 @@ function BankItems_SaveInvItems(bagID)
 end
 
 function BankItems_SaveMailbox()
-	local packageIcon, stationeryIcon, sender, subject, money, CODAmount, daysLeft, itemCount, wasRead, x, y, z, isGM, firstItemQuantity
-	local name, itemTexture, count, quality, canUse
-	local itemPointer
-	local numItems = GetInboxNumItems()
-	local j = 0
-	local moneyTotal = 0
-
+	local _, sender, money, daysLeft, itemCount, name, count, itemPointer
+	local numItems, totalItems = GetInboxNumItems()
+	local j, moneyTotal, subCount = 0, 0, 0
+	local theTime = time()
 	-- Save mailbox items as bag 101
 	selfPlayer.Bag101 = selfPlayer.Bag101 or newTable()
 	selfPlayer.Bag101.icon = ICON_Mailbox
-
+	selfPlayer.Bag101.time = theTime
+	AdjustExpiredMail(selfPlayer, true) --return mail to other characters in BankItems_Save before overwriting data with current mailbox contents
 	for i = 1, numItems do
-		packageIcon, stationeryIcon, sender, subject, money, CODAmount, daysLeft, itemCount, wasRead, x, y, z, isGM, firstItemQuantity = GetInboxHeaderInfo(i)
+		_, _, sender, _, money, _, daysLeft, itemCount = GetInboxHeaderInfo(i)
+		--packageIcon, stationeryIcon, sender, subject, money, CODAmount, daysLeft, itemCount, wasRead, wasReturned, textCreated, canReply, isGM, firstItemQuantity = GetInboxHeaderInfo(i)
 		moneyTotal = moneyTotal + money
 		if itemCount then
 			for k = 1, ATTACHMENTS_MAX_RECEIVE do
-				name, itemTexture, count, quality, canUse = GetInboxItem(i, k)
+				name, _, count = GetInboxItem(i, k)
+				--name, itemTexture, count, quality, canUse = GetInboxItem(i, k)
 				if name then
 					j = j + 1
 					selfPlayer.Bag101[j] = selfPlayer.Bag101[j] or newTable()
@@ -3548,13 +3793,16 @@ function BankItems_SaveMailbox()
 						end
 					end
 					itemPointer.count = count and count > 1 and count or nil
-					itemPointer.expiry = time() + floor(daysLeft*60*60*24)
+					itemPointer.expiry = theTime + floor(daysLeft*60*60*24)
 					if InboxItemCanDelete(i) then
 						itemPointer.deleted = true
 						itemPointer.returned = nil
 					else
 						itemPointer.deleted = nil
 						itemPointer.returned = true
+						if sender then sender, subCount = sender:gsub("-","|",1) end --mail received from character on connected realm
+						if sender and subCount == 0 then sender = sender.."|"..selfPlayerRealm end --mail received from character on own realm
+						if BankItems_Save[sender] then itemPointer.returnChar = sender end
 					end
 				end
 			end
@@ -3579,19 +3827,48 @@ function BankItems_SaveMailbox()
 	end
 	selfPlayer.Bag101.TOC = TOC --track TOC version for last mail save
 	selfPlayer.Bag101.Ver = BANKITEMS_VERSION --track addon version for last mail save
+	selfPlayer.Bag101.outOfDate = nil
+	
+	--delete auction items with max expiration over an hour ago since the mailbox
+	--should contain the proceeds of the auction or the returned item
+	if totalItems == numItems then --mailbox isn't full
+		local snaptime = selfPlayer.Bag103.time
+		if selfPlayer.Bag103 and snaptime then
+			local e
+			local removed = 0 --amount to reduce the targeted index due to previous uses of tremove causing it to shift
+			local elapsed = theTime - snaptime
+			for i = 1, #selfPlayer.Bag103 do
+				if selfPlayer.Bag103[i-removed] then
+					e = selfPlayer.Bag103[i-removed].AHexpiry
+					if e then
+						if (e == 1 and elapsed > 30*60 + 3600) or (e == 2 and elapsed > 2*60*60 + 3600) or (e == 3 and elapsed > 12*60*60 + 3600) or (e == 4 and elapsed > 48*60*60 + 3600) then
+							--print(i, i-removed, selfPlayer.Bag103[i-removed].link)
+							delTable(tremove(selfPlayer.Bag103,i-removed))
+							removed = removed + 1
+						end
+					end
+				end
+			end
+			selfPlayer.Bag103.size = min(max(4, #selfPlayer.Bag103 + #selfPlayer.Bag103 % 2), 18)
+			if bankPlayer == selfPlayer and BagContainerAr[103] and BagContainerAr[103]:IsVisible() then
+				BagContainerAr[103]:Hide()
+				BagButtonAr[103]:Click()
+			end
+		end
+	end
 end
 
 function BankItems_SaveCurrency()
-	local name, isHeader, isExpanded, isUnused, isWatched, count, icon
+	local name, isHeader, count, icon, itemPointer
 	local j = 0
-	local itemPointer
 
 	-- Save currency items as bag 102
 	selfPlayer.Bag102 = selfPlayer.Bag102 or newTable()
 	selfPlayer.Bag102.icon = ICON_Currency
 
 	for i = 1, GetCurrencyListSize() do
-		name, isHeader, isExpanded, isUnused, isWatched, count, icon = GetCurrencyListInfo(i)
+		name, isHeader, _, _, _, count, icon = GetCurrencyListInfo(i)
+		--name, isHeader, isExpanded, isUnused, isWatched, count, icon = GetCurrencyListInfo(i)
 		if name and name ~= "" and not isHeader and count > 0 then
 			j = j + 1
 			selfPlayer.Bag102[j] = selfPlayer.Bag102[j] or newTable()
@@ -3614,19 +3891,16 @@ function BankItems_SaveCurrency()
 end
 
 function BankItems_SaveVoidStorage()
-	if not isVoidOpen then
+	if not isVoidReadable then
 		return
 	end
-	local itemID, textureName, locked, recentDeposit, isFiltered
-	local itemPointer
+	local itemID, textureName, itemPointer
 	local j, slot, validCount = 0, 0, 0
 	local i
 	local k; --k-th void storage tab
 
 	-- Save void storage items as bag 104
 	selfPlayer.Bag104 = selfPlayer.Bag104 or newTable();
---	if selfPlayer.Bag104 then delTable(selfPlayer.Bag104) end
---	selfPlayer.Bag104 = newTable()
 
 	selfPlayer.Bag104.icon = ICON_VoidStorage;
 
@@ -3635,15 +3909,14 @@ function BankItems_SaveVoidStorage()
 		for i = 1, 80 do
 			slot = slot + 1 --increment slots as we go
 			slotAdjust[104][slot] = nil
-			itemID, textureName, locked, recentDeposit, isFiltered = GetVoidItemInfo(k, i)
+			itemID, textureName = GetVoidItemInfo(k, i)
 			if itemID and textureName and textureName ~= "" then
 				j = slot --last occupied slot found
 				validCount = validCount + 1 --total number of valid items found
 				slotAdjust[104][validCount] = slot
 				selfPlayer.Bag104[slot] = selfPlayer.Bag104[slot] or newTable()
-				local _, link = GetItemInfo(itemID)
 				itemPointer = selfPlayer.Bag104[slot]
-				itemPointer.link = link
+				itemPointer.link = GetVoidItemHyperlinkString(slot)
 				itemPointer.icon = textureName
 			else --need empty slot data available for new void storage container layout to be accurate
 				selfPlayer.Bag104[slot] = delTable(selfPlayer.Bag104[slot])
@@ -3671,13 +3944,11 @@ function BankItems_SaveVoidStorage()
 	end
 	selfPlayer.Bag104.TOC = TOC --track TOC version for last void storage save
 	selfPlayer.Bag104.Ver = BANKITEMS_VERSION --track addon version for last void storage save
+	selfPlayer.Bag104.outOfDate = nil
 end
 
 function BankItems_SaveReagentBank()
---	if not isBankOpen then
---		return;
---	end;
-
+	--Contents can be read without the bank open
 	--6.0.2 Read the "Reagent Bank" tab
 	--local REAGENTBANK_CONTAINER = -3;  defined in Constants.lua
 
@@ -3686,10 +3957,10 @@ function BankItems_SaveReagentBank()
 	selfPlayer.Bag105.icon = ICON_ReagentBank
 
 	local j, validCount = 0, 0;
-	local itemPointer;
-
+	local _, texture, count, link, itemPointer
 	for slot = 1, NUM_REAGENTBANKGENERIC_SLOTS do
-		local texture, count, locked, quality, readable, lootable, link = GetContainerItemInfo(REAGENTBANK_CONTAINER, slot)
+		texture, count, _, _, _, _, link = GetContainerItemInfo(REAGENTBANK_CONTAINER, slot)
+		--texture, count, locked, quality, readable, lootable, link = GetContainerItemInfo(REAGENTBANK_CONTAINER, slot)
 		slotAdjust[105][slot] = nil
 		if link then
 			j = slot --last occupied slot found
@@ -3728,9 +3999,8 @@ function BankItems_SaveReagentBank()
 end;
 
 function BankItems_SaveAuctions()
-	local name, texture, count, quality, canUse, level, levelColHeader, minBid, minIncrement, buyoutPrice, bidAmount, highBidder, bidderFullName, owner, ownerFullName, saleStatus, itemId, hasAllInfo
-	local itemPointer
-	local numBatchAuctions, totalAuctions = GetNumAuctionItems("owner")
+	local name, texture, count, saleStatus, itemPointer
+	local _, totalAuctions = GetNumAuctionItems("owner")
 	local j = 0
 
 	-- Save Auctions as bag 103
@@ -3739,7 +4009,8 @@ function BankItems_SaveAuctions()
 	selfPlayer.Bag103.time = time()
 
 	for i = 1, totalAuctions do
-		name, texture, count, quality, canUse, level, levelColHeader, minBid, minIncrement, buyoutPrice, bidAmount, highBidder, bidderFullName, owner, ownerFullName, saleStatus, itemId, hasAllInfo = GetAuctionItemInfo("owner", i)
+		name, texture, count, _, _, _, _, _, _, _, _, _, _, _, _, saleStatus = GetAuctionItemInfo("owner", i)
+		--name, texture, count, quality, canUse, level, levelColHeader, minBid, minIncrement, buyoutPrice, bidAmount, highBidder, bidderFullName, owner, ownerFullName, saleStatus, itemId, hasAllInfo = GetAuctionItemInfo("owner", i)
 		if name and saleStatus ~= 1 then
 			j = j + 1
 			selfPlayer.Bag103[j] = selfPlayer.Bag103[j] or newTable()
@@ -3761,6 +4032,7 @@ function BankItems_SaveAuctions()
 	end
 	selfPlayer.Bag103.TOC = TOC --track TOC version for last auction save
 	selfPlayer.Bag103.Ver = BANKITEMS_VERSION --track addon version for last auction save
+	selfPlayer.Bag103.outOfDate = nil
 end
 
 function bankStackReduction(tab, reduction)
@@ -3799,16 +4071,16 @@ function UpdateClosedBankCounts(slot) --update counts that may have changed from
 	local theBag, temp
 	for i = 1, #slot do --create data table keys for items needing to be checked based on slot table
 		if slot[i] <= NUM_BANKGENERIC_SLOTS then --the main bank changed
-			if selfPlayer[slot[i]] then
-				temp = tonumber(strmatch(selfPlayer[slot[i]].link, "item:(%d+):"))
+			if selfPlayer[slot[i]] and selfPlayer[slot[i]].link then
+				temp = tonumber(strmatch(selfPlayer[slot[i]].link, "item:(%d+)"))
 				if temp then data[temp] = data[temp] or newTable() end
 			end
 		else --an equipped bank bag changed
 			theBag = selfPlayer[format("Bag%d", slot[i] - 24)]
-			if theBag then
+			if theBag and theBag.size then
 				for bagItem = 1, theBag.size do
-					if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
-						temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+):"))
+					if theBag[bagItem] and theBag[bagItem].link and type(theBag[bagItem].link) == "string" then
+						temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+)"))
 						if temp then data[temp] = data[temp] or newTable() end
 					end
 				end
@@ -3817,20 +4089,24 @@ function UpdateClosedBankCounts(slot) --update counts that may have changed from
 	end
 	--get reagent bank counts
 	theBag = selfPlayer.Bag105
-	local realSize = theBag.realSize or #theBag
-	for bagItem = 1, realSize do
-		if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
-			temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+):"))
-			if temp and data[temp] then
-				BankItems_Cache_ItemName(temp, theBag[bagItem].link)
-				data[temp].reagentbank = (data[temp].reagentbank or 0) + (theBag[bagItem].count or 1)
+	if theBag then
+		local realSize = theBag.realSize or #theBag
+		if realSize then
+			for bagItem = 1, realSize do
+				if theBag[bagItem] and theBag[bagItem].link and type(theBag[bagItem].link) == "string" then
+					temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+)"))
+					if temp and data[temp] then
+						BankItems_Cache_ItemName(temp, theBag[bagItem].link)
+						data[temp].reagentbank = (data[temp].reagentbank or 0) + (theBag[bagItem].count or 1)
+					end
+				end
 			end
 		end
 	end
 	--get bank counts
 	for num = 1, NUM_BANKGENERIC_SLOTS do --count main bank items
-		if selfPlayer[num] then
-			temp = tonumber(strmatch(selfPlayer[num].link, "item:(%d+):"))
+		if selfPlayer[num] and selfPlayer[num].link then
+			temp = tonumber(strmatch(selfPlayer[num].link, "item:(%d+)"))
 			if temp and data[temp] then
 				data[temp].bank = (data[temp].bank or 0) + (selfPlayer[num].count or 1)
 				data[temp].bankCounts = data[temp].bankCounts or newTable()
@@ -3840,20 +4116,22 @@ function UpdateClosedBankCounts(slot) --update counts that may have changed from
 	end
 	for bagNum = 5, 11 do --count equipped bank bag items
 		theBag = selfPlayer[format("Bag%d", bagNum)]
-		if type(theBag.link) == "string" then
-			temp = tonumber(strmatch(theBag.link, "item:(%d+):"))
-			if temp and data[temp] then
-				data[temp].bankbags = (data[temp].bankbags or 0) +  1 --the bank bag itself
-			end
-		end
 		if theBag then
-			for bagItem = 1, theBag.size do
-				if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
-					temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+):"))
-					if temp and data[temp] then
-						data[temp].bank = (data[temp].bank or 0) + (theBag[bagItem].count or 1)
-						data[temp].bankCounts = data[temp].bankCounts or newTable()
-						data[temp].bankCounts[#data[temp].bankCounts+1] = (theBag[bagItem].count or 1)
+			if theBag.link and type(theBag.link) == "string" then
+				temp = tonumber(strmatch(theBag.link, "item:(%d+)"))
+				if temp and data[temp] then
+					data[temp].bankbags = (data[temp].bankbags or 0) +  1 --the bank bag itself
+				end
+			end
+			if theBag.size then
+				for bagItem = 1, theBag.size do
+					if theBag[bagItem] and theBag[bagItem].link and type(theBag[bagItem].link) == "string" then
+						temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+)"))
+						if temp and data[temp] then
+							data[temp].bank = (data[temp].bank or 0) + (theBag[bagItem].count or 1)
+							data[temp].bankCounts = data[temp].bankCounts or newTable()
+							data[temp].bankCounts[#data[temp].bankCounts+1] = (theBag[bagItem].count or 1)
+						end
 					end
 				end
 			end
@@ -3887,8 +4165,8 @@ function UpdateClosedBankCounts(slot) --update counts that may have changed from
 	--adjust saved bank item counts
 	local foundCount = 1
 	for num = 1, NUM_BANKGENERIC_SLOTS do --adjust main bank items
-		if selfPlayer[num] then
-			temp = tonumber(strmatch(selfPlayer[num].link, "item:(%d+):"))
+		if selfPlayer[num] and selfPlayer[num].link then
+			temp = tonumber(strmatch(selfPlayer[num].link, "item:(%d+)"))
 			if temp then
 				for k,v in pairs(targetItems) do
 					if temp == k then
@@ -3906,10 +4184,10 @@ function UpdateClosedBankCounts(slot) --update counts that may have changed from
 	end
 	for bagNum = 5, 11 do --adjust equipped bank bag items
 		theBag = selfPlayer[format("Bag%d", bagNum)]
-		if theBag then
+		if theBag and theBag.size then
 			for bagItem = 1, theBag.size do
-				if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
-					temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+):"))
+				if theBag[bagItem] and theBag[bagItem].link and type(theBag[bagItem].link) == "string" then
+					temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+)"))
 					if temp then
 						for k,v in pairs(targetItems) do
 							if temp == k then
@@ -4019,15 +4297,16 @@ function BankItems_PopulateFrame()
 	-- 28 bank slots (NUM_BANKGENERIC_SLOTS == 28)
 	for i = 1, NUM_BANKGENERIC_SLOTS do
 		if bankPlayer[i] then
-			local quality
+			local quality, icon, _
 			if bankPlayer[i].link:find("battlepet:") then
 				local speciesID, breedQuality = strmatch(bankPlayer[i].link, "battlepet:([-%d]-):[-%d]-:([-%d]-):")
 				local _, peticon = GetPetInfoBySpeciesID(tonumber(speciesID) or 0) --set species 0 if battlepet link wasn't valid
 				quality = tonumber(breedQuality) or select(3, GetItemInfo(82800)) --if quality isn't valid set caged pet quality
 				ItemButtonAr[i].icon:SetTexture(peticon or GetItemIcon(82800)) --if peticon isn't returned set caged pet item texture
 			else
-				quality = select(3, GetItemInfo(bankPlayer[i].link))
-				ItemButtonAr[i].icon:SetTexture(GetItemIcon(bankPlayer[i].link))
+				_, _, quality, _, _, _, _, _, _, icon = GetItemInfo(bankPlayer[i].link)
+				ItemButtonAr[i].icon:SetTexture(icon or GetItemIcon(bankPlayer[i].link))
+				--if not icon then print(bankPlayer[i].link, GetItemInfo(bankPlayer[i].link)) end
 			end
 			if quality and (quality >= LE_ITEM_QUALITY_COMMON and BAG_ITEM_QUALITY_COLORS[quality]) then
 				ItemButtonAr[i].IconBorder:Show()
@@ -4044,7 +4323,7 @@ function BankItems_PopulateFrame()
 			if filterSearchText == "" or filterSearchText == SEARCH then
 				ItemButtonAr[i].searchOverlay:Hide()
 			else
-				local itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(bankPlayer[i].link)
+				local itemEquipLoc = select(9,GetItemInfo(bankPlayer[i].link))
 				local temp = strmatch(bankPlayer[i].link, "%[(.*)%]")
 				if strfind(strlower(temp), filterSearchText, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(strlower(_G[itemEquipLoc]), filterSearchText, 1, true)) then
 					ItemButtonAr[i].searchOverlay:Hide()
@@ -4183,15 +4462,16 @@ function BankItems_PopulateBag(bagID)
 					--button.icon:SetTexture(theBag[idx].icon)
 					button.icon:SetTexture(GetCoinIcon(link))
 				else
-					local quality
+					local quality, icon, _
 					if link:find("battlepet:") then
 						local speciesID, breedQuality = strmatch(link, "battlepet:([-%d]-):[-%d]-:([-%d]-):")
 						local _, peticon = GetPetInfoBySpeciesID(tonumber(speciesID) or 0) --set species 0 if battlepet link wasn't valid
 						quality = tonumber(breedQuality) or select(3, GetItemInfo(82800)) --if quality isn't valid set caged pet quality
 						button.icon:SetTexture(peticon or GetItemIcon(82800)) --if peticon isn't returned set caged pet item texture
 					else
-						quality = select(3, GetItemInfo(link))
-						button.icon:SetTexture(GetItemIcon(link))
+						_, _, quality, _, _, _, _, _, _, icon = GetItemInfo(link)
+						button.icon:SetTexture(icon or GetItemIcon(link))
+						--if not icon then print(link, GetItemInfo(link)) end
 					end
 					if quality and (quality >= LE_ITEM_QUALITY_COMMON and BAG_ITEM_QUALITY_COLORS[quality]) then
 						button.IconBorder:Show()
@@ -4202,14 +4482,20 @@ function BankItems_PopulateBag(bagID)
 				end
 				if theBag[idx].count then
 					button.Count:Show()
-					button.Count:SetText(theBag[idx].count)
+					if theBag[idx].count < 10000 then
+						button.Count:SetText(theBag[idx].count)
+					elseif theBag[idx].count < 100000 then
+						button.Count:SetText(format(L["%.1fK"],floor(theBag[idx].count/100)/10)) -- e.g. 10550 = 10.5K
+					else
+						button.Count:SetText(format(L["%.0fK"],floor(theBag[idx].count/1000))) -- e.g. 100550 = 100K
+					end
 				else
 					button.Count:Hide()
 				end
 				if filterSearchText == "" or filterSearchText == SEARCH then
 					button.searchOverlay:Hide()
 				elseif type(link) == "string" then
-					local itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(link)
+					local itemEquipLoc = select(9,GetItemInfo(link))
 					local temp = BankItems_SpecialCharactersLocalization(strlower(strmatch(link, "%[(.*)%]")))
 					local filterlocalized=BankItems_SpecialCharactersLocalization(strlower(filterSearchText))
 					if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(strlower(_G[itemEquipLoc])), filterlocalized, 1, true)) then
@@ -4296,7 +4582,8 @@ function BankItems_FilterBags()
 		local filterlocalized=BankItems_SpecialCharactersLocalization(strlower(filterSearchText))
 		for num = 1, NUM_BANKGENERIC_SLOTS do
 			if bankPlayer[num] then
-				local itemName, _, _, _, _, _, _, _, itemEquipLoc  = GetItemInfo(bankPlayer[num].link)
+				--local itemName, _, _, _, _, _, _, _, itemEquipLoc  = GetItemInfo(bankPlayer[num].link)
+				local itemEquipLoc = select(9,GetItemInfo(bankPlayer[num].link))
 				local temp = BankItems_SpecialCharactersLocalization(strlower(strmatch(bankPlayer[num].link, "%[(.*)%]")))
 				if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(strlower(_G[itemEquipLoc])), filterlocalized, 1, true)) then
 					ItemButtonAr[num].searchOverlay:Hide()
@@ -4310,7 +4597,8 @@ function BankItems_FilterBags()
 			BagButtonAr[105].searchOverlay:Hide()
 			for num = 1, NUM_REAGENTBANKGENERIC_SLOTS do --Reagent Bank Frame
 				if bankPlayer.Bag105[num] then
-					local itemName, _, _, _, _, _, _, _, itemEquipLoc  = GetItemInfo(bankPlayer.Bag105[num].link)
+					--local itemName, _, _, _, _, _, _, _, itemEquipLoc  = GetItemInfo(bankPlayer.Bag105[num].link)
+					local itemEquipLoc = select(9,GetItemInfo(bankPlayer.Bag105[num].link))
 					local temp = BankItems_SpecialCharactersLocalization(strlower(strmatch(bankPlayer.Bag105[num].link, "%[(.*)%]")))
 					if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(strlower(_G[itemEquipLoc])), filterlocalized, 1, true)) then
 						RBButtonAr[num].searchOverlay:Hide()
@@ -4337,7 +4625,8 @@ function BankItems_FilterBags()
 					VoidTabFrameAr[tab].searchOverlay:Hide()
 					for num = ((tab-1)*VOID_STORAGE_MAX + 1) , ((tab-1)*VOID_STORAGE_MAX + VOID_STORAGE_MAX) do
 						if bankPlayer.Bag104[num] then
-							local itemName, _, _, _, _, _, _, _, itemEquipLoc = GetItemInfo(bankPlayer.Bag104[num].link)
+							--local itemName, _, _, _, _, _, _, _, itemEquipLoc = GetItemInfo(bankPlayer.Bag104[num].link)
+							local itemEquipLoc = select(9,GetItemInfo(bankPlayer.Bag104[num].link))
 							local temp = BankItems_SpecialCharactersLocalization(strlower(strmatch(bankPlayer.Bag104[num].link, "%[(.*)%]")))
 							if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(strlower(_G[itemEquipLoc])), filterlocalized, 1, true)) then
 								if  tab == current then
@@ -4378,7 +4667,8 @@ function BankItems_FilterBags()
 					if selfGuild[tab] and selfGuild[tab].seen then
 						for num = 1 , 98 do
 							if selfGuild[tab][num] then
-								local itemName, _, _, _, _, _, _, _, itemEquipLoc = GetItemInfo(selfGuild[tab][num].link)
+								--local itemName, _, _, _, _, _, _, _, itemEquipLoc = GetItemInfo(selfGuild[tab][num].link)
+								local itemEquipLoc = select(9,GetItemInfo(selfGuild[tab][num].link))
 								local temp = BankItems_SpecialCharactersLocalization(strlower(strmatch(selfGuild[tab][num].link, "%[(.*)%]")))
 								if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(strlower(_G[itemEquipLoc])), filterlocalized, 1, true)) then
 									if tab == current then
@@ -4424,7 +4714,8 @@ function BankItems_FilterBags()
 					end
 					if theBag[idx] then
 						if type(theBag[idx].link) == "string" then
-							local itemName, _, _, _, _, _, _, _, itemEquipLoc  = GetItemInfo(theBag[idx].link)
+							--local itemName, _, _, _, _, _, _, _, itemEquipLoc  = GetItemInfo(theBag[idx].link)
+							local itemEquipLoc = select(9,GetItemInfo(theBag[idx].link))
 							local temp = BankItems_SpecialCharactersLocalization(strlower(strmatch(theBag[idx].link, "%[(.*)%]")))
 							if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(strlower(_G[itemEquipLoc])), filterlocalized, 1, true)) then
 								button.searchOverlay:Hide()
@@ -4622,11 +4913,16 @@ function BankItems_UserDropdown_OnClick(button, playerName, text)
 	CloseDropDownMenus()
 	BankItems_UserDropdownText:SetText(text)
 	BankItems_UserDropdown.selectedValue = playerName
+	voidVersionChecked = nil
 	BankItems_SetPlayer(playerName)
 
 	BankItems_Frame_OnHide()
 	BankItems_PopulateFrame()
 	if not BankItems_Save.voidBags and BankItems_VoidFrame and BankItems_VoidFrame:IsVisible() then --update Void Storage Frame on character change if not displayed as a bag
+		if bankPlayer.Bag104 then
+			bankPlayer.Bag104.outOfDate = VersionComparison("6.2.0.1", bankPlayer.Bag104.Ver)
+		end
+		voidVersionChecked = true
 		BankItems_PopulateVoidStorage(BankItems_VoidFrame.currentTab)
 	end
 	if not BankItems_Save.reagentBags and BankItems_RBFrame and BankItems_RBFrame:IsVisible() then --update Reagent Bank Frame on character change if not displayed as a bag
@@ -4672,10 +4968,11 @@ function BankItems_GenerateExportText()
 	if BankItems_Save.GroupExportData then
 		-- Group similar items together in the report
 		local data = newTable()
-		local itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture
+		local _, itemName, itemType
 		for num = 1, NUM_BANKGENERIC_SLOTS do
 			if bankPlayer[num] then
-				itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(bankPlayer[num].link)
+				itemName, _, _, _, _, itemType = GetItemInfo(bankPlayer[num].link)
+				--itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(bankPlayer[num].link)
 				if itemType then
 					data[itemType] = data[itemType] or newTable()
 					data[itemType][itemName] = (data[itemType][itemName] or 0) + (bankPlayer[num].count or 1)
@@ -4696,7 +4993,8 @@ function BankItems_GenerateExportText()
 				end
 				for bagItem = 1, realSize do
 					if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
-						itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(theBag[bagItem].link)
+						itemName, _, _, _, _, itemType = GetItemInfo(theBag[bagItem].link)
+						--itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(theBag[bagItem].link)
 						if itemType then
 							data[itemType] = data[itemType] or newTable()
 							data[itemType][itemName] = (data[itemType][itemName] or 0) + (theBag[bagItem].count or 1)
@@ -4710,7 +5008,8 @@ function BankItems_GenerateExportText()
 					end
 				end
 				if type(theBag.link) == "string" then
-					itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(theBag.link)
+					itemName, _, _, _, _, itemType = GetItemInfo(theBag.link)
+					--itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(theBag.link)
 					if itemType then
 						data[itemType] = data[itemType] or newTable()
 						data[itemType][itemName] = (data[itemType][itemName] or 0) + 1
@@ -5128,6 +5427,7 @@ function BankItems_Hook_SendMail(recipient, subject, body)
 			mailItem[i].link = GetSendMailItemLink(i)
 			mailItem[i].returned = true
 			mailItem[i].deleted = nil
+			mailItem[i].returnChar = selfPlayerName
 		end
 		if GetSendMailCOD() > 0 then
 			mailItem.money = 0
@@ -5154,6 +5454,7 @@ function BankItems_Frame_MailSendSuccess()
 			data.count = mailItem[i].count
 			data.returned = mailItem[i].returned
 			data.deleted = mailItem[i].deleted
+			data.returnChar = mailItem[i].returnChar
 			if mailItem.CoD then
 				data.expiry = time() + 3*60*60*24
 			else
@@ -5187,7 +5488,8 @@ end
 local BankItems_Orig_ReturnInboxItem = ReturnInboxItem
 function ReturnInboxItem(index, ...)
 	local subCount = 0
-	local _, _, recipient, _, money, CODAmount, _, hasItem = GetInboxHeaderInfo(index)
+	local _, _, recipient, _, money = GetInboxHeaderInfo(index)
+	-- _, _, recipient, _, money, CODAmount, _, hasItem = GetInboxHeaderInfo(index)
 	if recipient then recipient, subCount = recipient:gsub("-","|",1) end --mail sent to character on connected realm
 	if recipient and subCount == 0 then recipient = recipient.."|"..selfPlayerRealm end --mail sent to character on own realm
 	if recipient and BankItems_Save[recipient] then --realm is already formatted above
@@ -5209,6 +5511,121 @@ function ReturnInboxItem(index, ...)
 end
 --hooksecurefunc("ReturnInboxItem", BankItems_Hook_ReturnInboxItem)
 
+function AdjustExpiredMail(player, mailSaving)
+	--if mailSaving is true then attempt to save returned expired items to other character saves and skip other adjustments
+	local subCount = 0
+	local targetPlayer, targetBag, data, item, redoCache, reopenMailbag
+
+	if player.Bag101 then
+		for i = 1, #player.Bag101 do
+			item = player.Bag101[i]
+			if item and item.expiry and (item.returned or item.deleted) then
+				local t = SecondsToTime(item.expiry - time())
+				if t == "" then
+					if item.returned and item.returnChar then
+						targetPlayer = BankItems_Save[item.returnChar]
+						if targetPlayer then
+							-- Target recipient exists in our database, save to target mailbox
+							targetPlayer.Bag101 = targetPlayer.Bag101 or newTable()
+							targetBag = targetPlayer.Bag101
+							targetBag.icon = ICON_Mailbox
+							if targetBag.time and item.expiry and targetBag.time < item.expiry then
+								--if target mailbox time was recorded and was recorded before item expired then save returned item to target mailbox data
+								data = newTable()
+								data.link = item.link
+								data.count = item.count
+								data.deleted = true
+								data.expiry = item.expiry + 30*60*60*24 --deletion date is 30 days from the return date of a sent item
+								tinsert(targetBag, 1, data)
+							
+								-- Size of mailbag is min 4, max 18, multiple of 2
+								targetBag.size = min(max(4, #targetBag + #targetBag % 2), 18)
+								
+								--wait until all items are looped through to update displayed bag contents
+								if bankPlayer == targetPlayer and BagContainerAr[101] and BagContainerAr[101]:IsVisible() then
+									reopenMailbag = true
+								end
+							end
+							
+							if mailSaving then
+								redoCache = 2
+							else
+								item.returnChar = nil
+								item.returned = nil
+								item.count = 0
+								if targetPlayer == selfPlayer then
+									redoCache = 3
+								elseif player == selfPlayer then
+									if redoCache == 2 or redoCache == 3 then
+										redoCache = 3
+									else
+										redoCache = 1
+									end
+								else
+									if redoCache == 1 or redoCache == 3 then
+										redoCache = 3
+									else
+										redoCache = 2
+									end
+								end
+							end
+						else
+							if not mailSaving then
+								item.returnChar = nil
+								item.returned = nil
+								item.count = 0
+								if player == selfPlayer then
+									if redoCache == 2 or redoCache == 3 then
+										redoCache = 3
+									else
+										redoCache = 1
+									end
+								else
+									if redoCache == 1 or redoCache == 3 then
+										redoCache = 3
+									else
+										redoCache = 2
+									end
+								end
+							end
+						end
+					elseif not mailSaving and item.deleted then
+						item.count = 0
+						item.deleted = nil
+						if player == selfPlayer then
+							if redoCache == 2 or redoCache == 3 then
+								redoCache = 3
+							else
+								redoCache = 1
+							end
+						else
+							if redoCache == 1 or redoCache == 3 then
+								redoCache = 3
+							else
+								redoCache = 2
+							end
+						end
+					end
+				end
+			end
+		end
+		if reopenMailbag then
+			BagContainerAr[101]:Hide()
+			BagButtonAr[101]:Click()
+		end
+		if redoCache then
+			if redoCache == 1 then
+				BankItems_Generate_SelfItemCache()
+			elseif redoCache == 2 then
+				BankItems_Generate_ItemCache()
+			else
+				BankItems_Generate_ItemCache()
+				BankItems_Generate_SelfItemCache()
+			end
+		end
+	end
+end
+
 -- Public function called during cache generation.
 -- It can be used by other addons as hook point to catch item names
 -- and corresponding item ids stored in Bank Item cache tables.
@@ -5216,10 +5633,33 @@ end
 function BankItems_Cache_ItemName(itemId, link)
 end
 
+local function BankItems_createUniqueItem(link)
+	--6.2 format = item:itemID:enchant:gemID1:gemID2:gemID3:gemID4:suffixID:uniqueID:linkLevel:specializationID:upgradeTypeID:instanceDifficultyID:numBonusIDs:bonusID1:bonusID2:...:upgradeID
+	if not link or not BankItems_Save.TTUnique then return end
+	local uniqueItem = link:match("(item:[-%d]-):[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:0:[-%d]-:[-%d]-:[-%d]-:0:[-%d]-:0")
+	if uniqueItem then return uniqueItem end
+	local suffixID, upgradeTypeID, numBonusIDs = link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:([-%d]-):")
+	
+	upgradeTypeID = upgradeTypeID and tonumber(upgradeTypeID) or 0
+	numBonusIDs = numBonusIDs and tonumber(numBonusIDs) or 0
+	suffixID = suffixID and tonumber(suffixID) or 0
+	if numBonusIDs ~= 0 or suffixID ~=0 then
+		link = link:match("(item:[-:%d]+|)h%[")
+		if upgradeTypeID ~= 0 and upgradeTypeID ~= 512 then --skip saving upgradeID unless it is timewarped
+			uniqueItem = gsub(link,"(item:[-%d]-):[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:[-%d]-:[-%d]-:([-%d]-:[-%d]-:[-%d]-:[-:%d]+):[-%d]-|", "%1:%2:%3")
+			--                            itemID                                     suffixID                       upType insDif numBon bonuses
+		else
+			uniqueItem = gsub(link,"(item:[-%d]-):[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:[-%d]-:[-%d]-:([-%d]-:[-%d]-:[-%d]-:[-:%d]+)|", "%1:%2:%3")
+			--                            itemID                                     suffixID                       upType insDif numBon bonus+Up
+		end
+	end
+	return uniqueItem
+end
+
 function BankItems_Generate_ItemCache()
 	-- This function generates an item cache that contains everything all players except the current player on the current realm
 	if not BankItems_Save.TooltipInfo then return end
-	local temp
+	local temp, uniqueItem
 	local data = newTable()
 	for key, bankPlayer in pairs(BankItems_Save) do
 		local _, realm = strsplit("|", key)
@@ -5228,13 +5668,20 @@ function BankItems_Generate_ItemCache()
 			for num = 1, NUM_BANKGENERIC_SLOTS do
 				if bankPlayer[num] then
 					--temp = strmatch(bankPlayer[num].link, "%[(.*)%]")
-					temp = tonumber(strmatch(bankPlayer[num].link, "item:(%d+):"))
+					temp = tonumber(strmatch(bankPlayer[num].link, "item:(%d+)"))
 					if temp then
 						BankItems_Cache_ItemName(temp, bankPlayer[num].link)
 						data[temp] = data[temp] or newTable()
 						data[temp][key] = data[temp][key] or newTable()
 						data[temp][key].count = (data[temp][key].count or 0) + (bankPlayer[num].count or 1)
 						data[temp][key].bank = (data[temp][key].bank or 0) + (bankPlayer[num].count or 1)
+						uniqueItem = BankItems_createUniqueItem(bankPlayer[num].link)
+						if uniqueItem then 
+							data[uniqueItem] = data[uniqueItem] or newTable()
+							data[uniqueItem][key] = data[uniqueItem][key] or newTable()
+							data[uniqueItem][key].count = (data[uniqueItem][key].count or 0) + (bankPlayer[num].count or 1)
+							data[uniqueItem][key].bank = (data[uniqueItem][key].bank or 0) + (bankPlayer[num].count or 1)
+						end
 					end
 				end
 			end
@@ -5250,31 +5697,41 @@ function BankItems_Generate_ItemCache()
 					for bagItem = 1, realSize do
 						if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
 							--temp = strmatch(theBag[bagItem].link, "%[(.*)%]")
-							temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+):"))
-							if not temp then
-								temp = strmatch(theBag[bagItem].link, "(currency:%d+)")
-							end
+							temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+)")) or strmatch(theBag[bagItem].link, "(currency:%d+)")
 							if temp then
 								BankItems_Cache_ItemName(temp, theBag[bagItem].link)
 								data[temp] = data[temp] or newTable()
 								data[temp][key] = data[temp][key] or newTable()
 								data[temp][key].count = (data[temp][key].count or 0) + (theBag[bagItem].count or 1)
+								uniqueItem = BankItems_createUniqueItem(theBag[bagItem].link)
+								if uniqueItem then 
+									data[uniqueItem] = data[uniqueItem] or newTable()
+									data[uniqueItem][key] = data[uniqueItem][key] or newTable()
+									data[uniqueItem][key].count = (data[uniqueItem][key].count or 0) + (theBag[bagItem].count or 1)
+								end
 								if bagNum >= 0 and bagNum <= 4 then
 									data[temp][key].inv = (data[temp][key].inv or 0) + (theBag[bagItem].count or 1)
+									if uniqueItem then data[uniqueItem][key].inv = (data[uniqueItem][key].inv or 0) + (theBag[bagItem].count or 1) end
 								elseif bagNum == 100 then
 									data[temp][key].equipped = (data[temp][key].equipped or 0) + (theBag[bagItem].count or 1)
+									if uniqueItem then data[uniqueItem][key].equipped = (data[uniqueItem][key].equipped or 0) + (theBag[bagItem].count or 1) end
 								elseif bagNum == 101 then
 									data[temp][key].mail = (data[temp][key].mail or 0) + (theBag[bagItem].count or 1)
+									if uniqueItem then data[uniqueItem][key].mail = (data[uniqueItem][key].mail or 0) + (theBag[bagItem].count or 1) end
 								elseif bagNum == 102 then
 									data[temp][key].currency = (data[temp][key].currency or 0) + (theBag[bagItem].count or 1)
 								elseif bagNum == 103 then
 									data[temp][key].auction = (data[temp][key].auction or 0) + (theBag[bagItem].count or 1)
+									if uniqueItem then data[uniqueItem][key].auction = (data[uniqueItem][key].auction or 0) + (theBag[bagItem].count or 1) end
 								elseif bagNum == 104 then
 									data[temp][key].voidstorage = (data[temp][key].voidstorage or 0) + (theBag[bagItem].count or 1)
+									if uniqueItem then data[uniqueItem][key].voidstorage = (data[uniqueItem][key].voidstorage or 0) + (theBag[bagItem].count or 1) end
 								elseif bagNum == 105 then
 									data[temp][key].reagentbank = (data[temp][key].reagentbank or 0) + (theBag[bagItem].count or 1)
+									if uniqueItem then data[uniqueItem][key].reagentbank = (data[uniqueItem][key].reagentbank or 0) + (theBag[bagItem].count or 1) end
 								else
 									data[temp][key].bank = (data[temp][key].bank or 0) + (theBag[bagItem].count or 1)
+									if uniqueItem then data[uniqueItem][key].bank = (data[uniqueItem][key].bank or 0) + (theBag[bagItem].count or 1) end
 								end
 							end
 						end
@@ -5292,19 +5749,25 @@ end
 function BankItems_Generate_SelfItemCache()
 	-- This function generates an item cache with only the player's items
 	if not BankItems_Save.TooltipInfo then return end
-	local temp
+	local temp, uniqueItem
 	local data = newTable()
 	local equippedBags = newTable()
 	local bankPlayer = selfPlayer
 	for num = 1, NUM_BANKGENERIC_SLOTS do
 		if bankPlayer[num] then
 			--temp = strmatch(bankPlayer[num].link, "%[(.*)%]")
-			temp = tonumber(strmatch(bankPlayer[num].link, "item:(%d+):"))
+			temp = tonumber(strmatch(bankPlayer[num].link, "item:(%d+)"))
 			if temp then
 				BankItems_Cache_ItemName(temp, bankPlayer[num].link)
 				data[temp] = data[temp] or newTable()
 				data[temp].count = (data[temp].count or 0) + (bankPlayer[num].count or 1)
 				data[temp].bank = (data[temp].bank or 0) + (bankPlayer[num].count or 1)
+				uniqueItem = BankItems_createUniqueItem(bankPlayer[num].link)
+				if uniqueItem then 
+					data[uniqueItem] = data[uniqueItem] or newTable()
+					data[uniqueItem].count = (data[uniqueItem].count or 0) + (bankPlayer[num].count or 1)
+					data[uniqueItem].bank = (data[uniqueItem].bank or 0) + (bankPlayer[num].count or 1)
+				end
 			end
 		end
 	end
@@ -5318,7 +5781,7 @@ function BankItems_Generate_SelfItemCache()
 				realSize = theBag.realSize or #theBag
 			end
 			if type(theBag.link) == "string" then
-				temp = tonumber(strmatch(theBag.link, "item:(%d+):"))
+				temp = tonumber(strmatch(theBag.link, "item:(%d+)"))
 				if temp then
 					equippedBags[temp] = (equippedBags[temp] or 0) +  1 --equipped bag count
 				end
@@ -5328,30 +5791,39 @@ function BankItems_Generate_SelfItemCache()
 			for bagItem = 1, realSize do
 				if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
 					--temp = strmatch(theBag[bagItem].link, "%[(.*)%]")
-					temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+):"))
-					if not temp then
-						temp = strmatch(theBag[bagItem].link, "(currency:%d+)")
-					end
+					temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+)")) or strmatch(theBag[bagItem].link, "(currency:%d+)")
 					if temp then
 						BankItems_Cache_ItemName(temp, theBag[bagItem].link)
 						data[temp] = data[temp] or newTable()
 						data[temp].count = (data[temp].count or 0) + (theBag[bagItem].count or 1)
+						uniqueItem = BankItems_createUniqueItem(theBag[bagItem].link)
+						if uniqueItem then 
+							data[uniqueItem] = data[uniqueItem] or newTable()
+							data[uniqueItem].count = (data[uniqueItem].count or 0) + (theBag[bagItem].count or 1)
+						end
 						if bagNum >= 0 and bagNum <= 4 then
 							data[temp].inv = (data[temp].inv or 0) + (theBag[bagItem].count or 1)
+							if uniqueItem then data[uniqueItem].inv = (data[uniqueItem].inv or 0) + (theBag[bagItem].count or 1) end
 						elseif bagNum == 100 then
 							data[temp].equipped = (data[temp].equipped or 0) + (theBag[bagItem].count or 1)
+							if uniqueItem then data[uniqueItem].equipped = (data[uniqueItem].equipped or 0) + (theBag[bagItem].count or 1) end
 						elseif bagNum == 101 then
 							data[temp].mail = (data[temp].mail or 0) + (theBag[bagItem].count or 1)
+							if uniqueItem then data[uniqueItem].mail = (data[uniqueItem].mail or 0) + (theBag[bagItem].count or 1) end
 						elseif bagNum == 102 then
 							data[temp].currency = (data[temp].currency or 0) + (theBag[bagItem].count or 1)
 						elseif bagNum == 103 then
 							data[temp].auction = (data[temp].auction or 0) + (theBag[bagItem].count or 1)
+							if uniqueItem then data[uniqueItem].auction = (data[uniqueItem].auction or 0) + (theBag[bagItem].count or 1) end
 						elseif bagNum == 104 then
 							data[temp].voidstorage = (data[temp].voidstorage or 0) + (theBag[bagItem].count or 1)
+							if uniqueItem then data[uniqueItem].voidstorage = (data[uniqueItem].voidstorage or 0) + (theBag[bagItem].count or 1) end
 						elseif bagNum == 105 then
 							data[temp].reagentbank = (data[temp].reagentbank or 0) + (theBag[bagItem].count or 1)
+							if uniqueItem then data[uniqueItem].reagentbank = (data[uniqueItem].reagentbank or 0) + (theBag[bagItem].count or 1) end
 						else
 							data[temp].bank = (data[temp].bank or 0) + (theBag[bagItem].count or 1)
+							if uniqueItem then data[uniqueItem].bank = (data[uniqueItem].bank or 0) + (theBag[bagItem].count or 1) end
 						end
 					end
 				end
@@ -5360,10 +5832,13 @@ function BankItems_Generate_SelfItemCache()
 	end
 	if not isBankOpen then
 		for k, v in pairs(data) do
-			local bankCount = GetItemCount(k, true) - (data[k].inv or 0) - (data[k].reagentbank or 0) - (data[k].equipped or 0) - (equippedBags[k] or 0) --GetItemCount(k, true) can get an updated count of items without the bank open
-			data[k].count = data[k].count - (data[k].bank or 0) + bankCount
-			data[k].bank = bankCount
-			if data[k].bank == 0 then data[k].bank = nil end
+			if tonumber(k) then
+				local bankCount = GetItemCount(k, true) - (data[k].inv or 0) - (data[k].reagentbank or 0) - (data[k].equipped or 0) - (equippedBags[k] or 0) --GetItemCount(k, true) can get an updated count of items without the bank open
+				data[k].count = data[k].count - (data[k].bank or 0) + bankCount
+				data[k].bank = bankCount
+				if data[k].bank == 0 then data[k].bank = nil end
+				if data[k].count == 0 then data[k] = delTable(data[k]) end
+			end
 		end
 	end
 	delTable(equippedBags)
@@ -5376,7 +5851,7 @@ end
 function BankItems_Generate_GuildItemCache()
 	-- This function generates an item cache that contains all guilds on the current realm
 	if not BankItems_Save.TooltipInfo then return end
-	local temp
+	local temp, uniqueItem
 	local data = newTable()
 
 	for key, bankPlayer in pairs(BankItems_SaveGuild) do
@@ -5390,13 +5865,20 @@ function BankItems_Generate_GuildItemCache()
 					for bagItem = 1, 98 do
 						if theBag[bagItem] then
 							--temp = strmatch(theBag[bagItem].link, "%[(.*)%]")
-							temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+):"))
+							temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+)"))
 							if temp then
 								BankItems_Cache_ItemName(temp,theBag[bagItem].link)
 								data[temp] = data[temp] or newTable()
 								data[temp][key] = data[temp][key] or newTable()
 								data[temp][key].count = (data[temp][key].count or 0) + (theBag[bagItem].count or 1)
-								data[temp][key].gbank = (data[temp][key].gbank or 0) + (theBag[bagItem].count or 1)
+								--data[temp][key].gbank = (data[temp][key].gbank or 0) + (theBag[bagItem].count or 1) --redundant since count always equalled gbank
+								uniqueItem = BankItems_createUniqueItem(theBag[bagItem].link)
+								if uniqueItem then 
+									data[uniqueItem] = data[uniqueItem] or newTable()
+									data[uniqueItem][key] = data[uniqueItem][key] or newTable()
+									data[uniqueItem][key].count = (data[uniqueItem][key].count or 0) + (theBag[bagItem].count or 1)
+									--data[uniqueItem][key].gbank = (data[uniqueItem][key].gbank or 0) + (theBag[bagItem].count or 1)
+								end
 							end
 						end
 					end
@@ -5412,18 +5894,24 @@ function BankItems_Generate_GuildItemCache()
 end
 
 function BankItems_AddTooltipData(self, ...)
-	if not BankItems_Save.TooltipInfo or self.BankItemsDone then return end
-	local _, item = self:GetItem()
-	item = item and tonumber(item:match("item:(%d+)"))
+	--[[Add tooltip data and return any values passed through ... 
+	Call as     return BankItems_AddTooltipData(self, originalFunc(self, ...))     for returns from hooked tooltip functions
+	Doing this in case we hook a function that doesn't trigger OnTooltipSetItem and we need a way to
+	modify it after tooltip is drawn while still returning any resulting values. Mostly for future proofing
+	in case Blizzard adds return values to more functions.]]
+	if not BankItems_Save.TooltipInfo or self.BankItemsDone then return ... end
+	local _, link = self:GetItem()
+	local item = link and tonumber(link:match("item:(%d+)"))
 	if not item or item == 0 then --tooltip item not found or returned item id as 0 so check BankItems_Link assigned by hooks
-		item = self.BankItems_Link
-		item = item and (tonumber(item:match("item:(%d+)")) or item:match("(currency:%d+)"))
+		link = self.BankItems_Link
+		item = link and (tonumber(link:match("item:(%d+)")) or link:match("(currency:%d+)"))
 	end
-	if not item or item == 0 then return end --if no link or a link from item id 0 was passed then stop function
-	if item == 6948 or item == 110560 then--Ignore Hearthstone and Garrison Hearthstone
+	if not item or item == 0 then return ... end --if no link or a link from item id 0 was passed then stop function
+	if item == 6948 or item == 110560 then --Ignore Hearthstone and Garrison Hearthstone
 		self.BankItemsDone = true
-		return
+		return ...
 	end
+	local item = BankItems_createUniqueItem(link) or item
 	if not BankItems_TooltipCache[item] then
 		BankItems_TooltipCache[item] = newTable()
 
@@ -5443,7 +5931,7 @@ function BankItems_AddTooltipData(self, ...)
 			local text
 			local counttable = BankItems_SelfCache[item]
 			totalCount = totalCount + (counttable.count or 0)
-
+			
 			baginfos[1][2] = counttable.bank
 			baginfos[2][2] = counttable.inv
 			baginfos[3][2] = counttable.equipped
@@ -5452,16 +5940,21 @@ function BankItems_AddTooltipData(self, ...)
 			baginfos[6][2] = counttable.currency
 			baginfos[7][2] = counttable.voidstorage
 			baginfos[8][2] = counttable.reagentbank
-			text = format("%s %s %d [", strsplit("|", selfPlayerName), L["has"], counttable.count);
-			local first = true
-			for i = 1, #baginfos do
-				if baginfos[i][2] then
-					if not first then text = text..", " end
-					text = text..baginfos[i][1].." "..baginfos[i][2]
-					first = false
+			
+			if link:match("(currency:%d+)") then --currencies can only be in one place
+				text = format("%s %s %d", strsplit("|", selfPlayerName), L["has"], counttable.count)
+			else
+				text = format("%s %s %d [", strsplit("|", selfPlayerName), L["has"], counttable.count)
+				local first = true
+				for i = 1, #baginfos do
+					if baginfos[i][2] then
+						if not first then text = text..", " end
+						text = text..baginfos[i][1].." "..baginfos[i][2]
+						first = false
+					end
 				end
+				text = text.."]"
 			end
-			text = text.."]"
 			tinsert(BankItems_TooltipCache[item], text)
 			characters = characters + 1
 		end
@@ -5488,16 +5981,21 @@ function BankItems_AddTooltipData(self, ...)
 				baginfos[6][2] = counttable.currency
 				baginfos[7][2] = counttable.voidstorage
 				baginfos[8][2] = counttable.reagentbank
-				text = format("%s %s %d [", name, L["has"], counttable.count);
-				local first = true
-				for i = 1, #baginfos do
-					if baginfos[i][2] then
-						if not first then text = text..", " end
-						text = text..baginfos[i][1].." "..baginfos[i][2]
-						first = false
+				
+				if link:match("(currency:%d+)") then --currencies can only be in one place
+					text = format("%s %s %d", name, L["has"], counttable.count)
+				else
+					text = format("%s %s %d [", name, L["has"], counttable.count);
+					local first = true
+					for i = 1, #baginfos do
+						if baginfos[i][2] then
+							if not first then text = text..", " end
+							text = text..baginfos[i][1].." "..baginfos[i][2]
+							first = false
+						end
 					end
+					text = text.."]"
 				end
-				text = text.."]"
 				tinsert(BankItems_TooltipCache[item], text)
 				characters = characters + 1
 			end
@@ -5515,7 +6013,7 @@ function BankItems_AddTooltipData(self, ...)
 				if BankItems_GFactionCache[who] ~= selfPlayer.faction then
 					name = name.."*"
 				end
-				local text = ("<%s> %s %d [%s %d]"):format(name, L["has"], counttable.count, GUILD_BANK, counttable.gbank)
+				local text = ("<%s> %s %d"):format(name, L["has"], counttable.count)
 				totalCount = totalCount + counttable.count
 				tinsert(BankItems_TooltipCache[item], text)
 				characters = characters + 1
@@ -5533,6 +6031,7 @@ function BankItems_AddTooltipData(self, ...)
 		self:Show()
 	end
 	self.BankItemsDone = true
+	return ...
 end
 
 function BankItems_ClearTooltipData(self)
@@ -5540,20 +6039,8 @@ function BankItems_ClearTooltipData(self)
 	self.BankItemsDone = nil
 end
 
-function BankItems_HideTooltip(self)
+function BankItems_TooltipHidden(self)
 	self.BankItems_Link = nil
-end
-
-function GetCurrencyString(name1)
-	if CurrencyStringCache[name1] then return CurrencyStringCache[name1] end
-	for i=1, GetCurrencyListSize() do
-		local name2 = GetCurrencyListInfo(i)
-		if name1 == name2 then
-			CurrencyStringCache[name1] = strmatch(GetCurrencyListLink(i), "(currency:%d+)")
-			return CurrencyStringCache[name1]
-		end
-	end
-	return nil
 end
 
 function BankItems_Hooktooltip(tooltip)
@@ -5561,7 +6048,7 @@ function BankItems_Hooktooltip(tooltip)
 	local a = tooltip:GetScript("OnTooltipSetItem")
 	if a then
 		tooltip:SetScript("OnTooltipSetItem", function(self, ...)
-			BankItems_AddTooltipData(self, ...)
+			BankItems_AddTooltipData(self)
 			return a(self, ...)
 		end)
 	else
@@ -5586,7 +6073,7 @@ function BankItems_Hooktooltip(tooltip)
 			return c(self, ...)
 		end)
 	else
-		tooltip:SetScript("OnHide", BankItems_HideTooltip)
+		tooltip:SetScript("OnHide", BankItems_TooltipHidden)
 	end
 	
 	-- Hook some functions...
@@ -5596,38 +6083,40 @@ function BankItems_Hooktooltip(tooltip)
 		d(self, ...)
 		BankItems_AddTooltipData(self) --currency tooltip functions typically don't trigger OnTooltipSetItem so call BankItems_AddTooltipData function
 	end
-
 	local e = tooltip.SetCurrencyToken
 	tooltip.SetCurrencyToken = function(self, ...)
 		self.BankItems_Link = GetCurrencyListLink(...)
 		e(self, ...)
-		BankItems_AddTooltipData(self) --currency tooltip functions typically don't trigger OnTooltipSetItem so call BankItems_AddTooltipData function
+		BankItems_AddTooltipData(self)
 	end
-
 	local f = tooltip.SetHyperlink
 	tooltip.SetHyperlink = function(self, ...)
 		self.BankItems_Link = ...
 		f(self, ...)
+		if strfind(..., "currency:%d+") then
+			BankItems_AddTooltipData(self)
+		end
 	end
-	
 	local g = tooltip.SetCurrencyTokenByID
 	tooltip.SetCurrencyTokenByID = function(self, ...)
 		self.BankItems_Link = "currency:"..(...)
 		g(self, ...)
-		BankItems_AddTooltipData(self) --currency tooltip functions typically don't trigger OnTooltipSetItem so call BankItems_AddTooltipData function
+		BankItems_AddTooltipData(self)
 	end
 	local h = tooltip.SetMerchantCostItem
 	tooltip.SetMerchantCostItem = function(self, ...)
 		local _, _, link, name = GetMerchantItemCostItem(...) --currencies currently return nil for the link
 		self.BankItems_Link = link or GetCurrencyString(name)
 		h(self, ...)
-		BankItems_AddTooltipData(self) --currency tooltip functions typically don't trigger OnTooltipSetItem so call BankItems_AddTooltipData function
+		if not link then
+			BankItems_AddTooltipData(self)
+		end
 	end
 	local i = tooltip.SetBackpackToken
 	tooltip.SetBackpackToken = function(self, ...)
 		self.BankItems_Link = "currency:"..select(4,GetBackpackCurrencyInfo(...))
 		i(self, ...)
-		BankItems_AddTooltipData(self) --currency tooltip functions typically don't trigger OnTooltipSetItem so call BankItems_AddTooltipData function
+		BankItems_AddTooltipData(self)
 	end
 	local j = tooltip.SetTradeSkillItem
 	tooltip.SetTradeSkillItem = function(self, ...)
@@ -5654,29 +6143,65 @@ function BankItems_Hooktooltip(tooltip)
 		local _, index = ...
 		self.BankItems_Link = GetCurrencyString(GetQuestLogRewardCurrencyInfo(index))
 		m(self, ...)
-		BankItems_AddTooltipData(self) --currency tooltip functions typically don't trigger OnTooltipSetItem so call BankItems_AddTooltipData function
+		BankItems_AddTooltipData(self)
 	end
 	local n = tooltip.SetQuestCurrency
 	tooltip.SetQuestCurrency = function(self, ...)
 		self.BankItems_Link = GetCurrencyString(GetQuestCurrencyInfo(...))
 		n(self, ...)
-		BankItems_AddTooltipData(self) --currency tooltip functions typically don't trigger OnTooltipSetItem so call BankItems_AddTooltipData function
+		BankItems_AddTooltipData(self)
 	end
-	local o = tooltip.SetGuildBankItem
+	local o = tooltip.SetGuildBankItem --returns values
 	tooltip.SetGuildBankItem = function(self, ...)
 		self.BankItems_Link = GetGuildBankItemLink(...)
 		return o(self, ...)
 	end
-	local p = tooltip.SetAuctionItem
+	local p = tooltip.SetAuctionItem --returns values
 	tooltip.SetAuctionItem = function(self, ...)
 		self.BankItems_Link = GetAuctionItemLink(...)
 		return p(self, ...)
 	end
-	local q = tooltip.SetInboxItem
+	local q = tooltip.SetInboxItem --returns values
 	tooltip.SetInboxItem = function(self, ...)
 		self.BankItems_Link = GetInboxItemLink(...)
 		return q(self, ...)
 	end
+	local r = tooltip.SetMerchantItem
+	tooltip.SetMerchantItem = function(self, ...)
+		self.BankItems_Link = GetMerchantItemLink(...)
+		r(self, ...)
+		if strfind(self.BankItems_Link, "currency:%d+") then
+			BankItems_AddTooltipData(self)
+		end
+	end
+	local lfg = tooltip.SetLFGDungeonReward
+	tooltip.SetLFGDungeonReward = function(self, ...)
+		local name = GetLFGDungeonRewardInfo(...)
+		local _, itemLink = GetItemInfo(name)
+		self.BankItems_Link = itemLink or GetCurrencyString(name)
+		lfg(self, ...)
+		if not itemLink then
+			BankItems_AddTooltipData(self)
+		end
+	end
+	local pvp = tooltip.SetPvPReward
+	tooltip.SetPvPReward = function(self, ...)
+		local itemID, isCurrency = ...
+		self.BankItems_Link = isCurrency and "currency:"..itemID
+		pvp(self, ...)
+		if isCurrency then
+			BankItems_AddTooltipData(self)
+		end
+	end
+	--[[local toy = tooltip.SetToyByItemID --returns a value and seems to taint the toybox ui with nonsecure hook
+	tooltip.SetToyByItemID = function(self, ...)
+		--local onCD = toy(self, ...)
+		--if not PlayerHasToy(...) then --display toy counts if you haven't learned it yet
+			self.BankItems_Link = "item:"..(...)
+			BankItems_AddTooltipData(self)
+		--end
+		--return onCD
+	end]]
 	--The following GameTooltip functions can return values when called so be careful with hooking: SetGuildBankItem, SetAuctionItem, SetAuctionSellItem, SetInventoryItem, SetBagItem, SetInboxItem, SetSendMailItem, SetTradeTargetItem, SetTradePlayerItem
 	--All return information for battle pets and most return information for cooldowns. SetInventoryItem and SetBagItem also return information for non-battlepet items such as whether the item exists at the target location and repair costs.
 end
@@ -5740,7 +6265,7 @@ function BankItems_SaveGuildBankItems()
 	-- This function saves the contents of the CURRENT guild bank tab. The server only
 	-- sends data 1 guild bank tab at a time since each tab may have different view permissions.
 	if isGuildBankOpen then
-		local name, icon, isViewable, canDeposit, numWithdrawals, remainingWithdrawals
+		local name, icon, isViewable
 		local numTabs = GetNumGuildBankTabs()
 
 		local selfGuildRealm = strtrim(GetRealmName())
@@ -5756,7 +6281,8 @@ function BankItems_SaveGuildBankItems()
 
 		local i = GetCurrentGuildBankTab()
 		if i <= numTabs then
-			name, icon, isViewable, canDeposit, numWithdrawals, remainingWithdrawals = GetGuildBankTabInfo(i)
+			name, icon, isViewable = GetGuildBankTabInfo(i)
+			--name, icon, isViewable, canDeposit, numWithdrawals, remainingWithdrawals = GetGuildBankTabInfo(i)
 			if not name or name == "" then
 				name = format(GUILDBANK_TAB_NUMBER, i)
 			end
@@ -5765,6 +6291,9 @@ function BankItems_SaveGuildBankItems()
 			selfGuild[i].name = name
 			selfGuild[i].icon = icon
 			if isViewable then
+				selfGuild[i].TOC = TOC --track TOC version for last guild bank tab save
+				selfGuild[i].Ver = BANKITEMS_VERSION --track addon version for last guild bank tab save
+				selfGuild[i].outOfDate = nil
 				selfGuild[i].seen = date()	-- This flag indicates the user has seen the contents of this tab at least once.
 				for j = 1, 98 do
 					itemLink = GetGuildBankItemLink(i, j)
@@ -5806,7 +6335,7 @@ end
 
 function BankItems_SaveGuildBankTabs()
 	if isGuildBankOpen then
-		local name, icon, isViewable, canDeposit, numWithdrawals, remainingWithdrawals
+		local name, icon, isViewable
 		local numTabs = GetNumGuildBankTabs()
 
 		local selfGuildRealm = strtrim(GetRealmName())
@@ -5820,7 +6349,7 @@ function BankItems_SaveGuildBankTabs()
 		selfGuild.numTabs = numTabs
 
 		for i = 1, MAX_GUILDBANK_TABS do
-			name, icon, isViewable, canDeposit, numWithdrawals, remainingWithdrawals = GetGuildBankTabInfo(i)
+			name, icon, isViewable = GetGuildBankTabInfo(i)
 			if not name or name == "" then
 				name = format(GUILDBANK_TAB_NUMBER, i)
 			end
@@ -5932,15 +6461,16 @@ function BankItems_PopulateGuildBank(guildName, tab)
 			for i = 1, 98 do
 				if selfGuild[tab][i] then
 					-- Item exists
-					local quality, icon
+					local quality, icon, _
 					if selfGuild[tab][i].link:find("battlepet:") then
 						local speciesID, breedQuality = strmatch(selfGuild[tab][i].link, "battlepet:([-%d]-):[-%d]-:([-%d]-):")
 						quality, icon = GetPetInfoBySpeciesID(tonumber(speciesID) or 0) --set species 0 if battlepet link wasn't valid and use quality as a trash variable then reassign after this
 						quality = tonumber(breedQuality) or select(3, GetItemInfo(82800)) --if quality isn't valid set caged pet quality
 						icon = icon or GetItemIcon(82800) --if peticon isn't returned set caged pet item texture
 					else
-						quality = select(3, GetItemInfo(selfGuild[tab][i].link))
-						icon = GetItemIcon(selfGuild[tab][i].link)
+						_, _, quality, _, _, _, _, _, _, icon = GetItemInfo(selfGuild[tab][i].link)
+						icon = icon or GetItemIcon(selfGuild[tab][i].link)
+						--if not icon then print(selfGuild[tab][i].link, GetItemInfo(selfGuild[tab][i].link)) end
 					end
 					if quality and (quality >= LE_ITEM_QUALITY_COMMON and BAG_ITEM_QUALITY_COLORS[quality]) then
 						GBButtonAr[i].IconBorder:Show()
@@ -6055,7 +6585,7 @@ function BankItems_GenerateGuildExportText()
 	if BankItems_Save.GroupExportData then
 		-- Group similar items together in the report
 		local data = newTable()
-		local itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture
+		local _, itemName,itemType
 
 		for tab = 1, MAX_GUILDBANK_TABS do
 			if selfGuild[tab] and selfGuild[tab].seen then
@@ -6063,7 +6593,8 @@ function BankItems_GenerateGuildExportText()
 				local theBag = selfGuild[tab]
 				for bagItem = 1, 98 do
 					if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
-						itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(theBag[bagItem].link)
+						itemName, _, _, _, _, itemType = GetItemInfo(theBag[bagItem].link)
+						--itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(theBag[bagItem].link)
 						if itemType then
 							data[itemType] = data[itemType] or newTable()
 							data[itemType][itemName] = (data[itemType][itemName] or 0) + (theBag[bagItem].count or 1)
@@ -6196,14 +6727,15 @@ function BankItems_PopulateReagentBank()
 		for i = 1, 98 do
 			if bankPlayer.Bag105[i] then
 				-- Item exists
-				local quality = select(3, GetItemInfo(bankPlayer.Bag105[i].link))
+				local _, _, quality, _, _, _, _, _, _, icon = GetItemInfo(bankPlayer.Bag105[i].link)
 				if quality and (quality >= LE_ITEM_QUALITY_COMMON and BAG_ITEM_QUALITY_COLORS[quality]) then
 					RBButtonAr[i].IconBorder:Show()
 					RBButtonAr[i].IconBorder:SetVertexColor(BAG_ITEM_QUALITY_COLORS[quality].r, BAG_ITEM_QUALITY_COLORS[quality].g, BAG_ITEM_QUALITY_COLORS[quality].b)
 				else
 					RBButtonAr[i].IconBorder:Hide()
 				end
-				RBButtonAr[i].icon:SetTexture(GetItemIcon(bankPlayer.Bag105[i].link))
+				--if not icon then print(bankPlayer.Bag105[i].link, GetItemInfo(bankPlayer.Bag105[i].link)) end
+				RBButtonAr[i].icon:SetTexture(icon or GetItemIcon(bankPlayer.Bag105[i].link))
 				if bankPlayer.Bag105[i].count then
 					RBButtonAr[i].Count:Show()
 					RBButtonAr[i].Count:SetText(bankPlayer.Bag105[i].count)
@@ -6254,20 +6786,27 @@ function BankItems_PopulateVoidStorage(tab)
 	if bankPlayer.Bag104 then
 		-- Void Storage has been seen before
 		BankItems_VoidFrame.title:SetText(VOID_STORAGE.." - "..gsub(bankPlayerName, "|", L[" of "]))
-		BankItems_VoidFrame.infotext:Hide()
+		--ADDON_INTERFACE_VERSION = "Out of date"
+		if bankPlayer.Bag104.outOfDate then
+			BankItems_VoidFrame.updatetext:Show()
+			BankItems_VoidFrame.updatetext:SetFormattedText(L["%s data appears out-of-date."]:format(VOID_STORAGE))
+		else
+			BankItems_VoidFrame.updatetext:Hide()
+		end
 		BankItems_VoidFrame.StorageFrame:Show() --show frame containing all the void buttons
 		
 		for i = 1, 80 do
 			if bankPlayer.Bag104[i+slotOffset] then
 				-- Item exists
-				local quality = select(3, GetItemInfo(bankPlayer.Bag104[i+slotOffset].link))
+				local _, _, quality, _, _, _, _, _, _, icon = GetItemInfo(bankPlayer.Bag104[i+slotOffset].link)
 				if quality and (quality >= LE_ITEM_QUALITY_COMMON and BAG_ITEM_QUALITY_COLORS[quality]) then
 					VoidButtonAr[i].IconBorder:Show()
 					VoidButtonAr[i].IconBorder:SetVertexColor(BAG_ITEM_QUALITY_COLORS[quality].r, BAG_ITEM_QUALITY_COLORS[quality].g, BAG_ITEM_QUALITY_COLORS[quality].b)
 				else
 					VoidButtonAr[i].IconBorder:Hide()
 				end
-				VoidButtonAr[i].icon:SetTexture(GetItemIcon(bankPlayer.Bag104[i+slotOffset].link))
+				--if not icon then print(bankPlayer.Bag104[i+slotOffset].link, GetItemInfo(bankPlayer.Bag104[i+slotOffset].link)) end
+				VoidButtonAr[i].icon:SetTexture(icon or GetItemIcon(bankPlayer.Bag104[i+slotOffset].link))
 				if bankPlayer.Bag104[i+slotOffset].count then
 					VoidButtonAr[i].Count:Show()
 					VoidButtonAr[i].Count:SetText(bankPlayer.Bag104[i+slotOffset].count)
@@ -6289,6 +6828,7 @@ function BankItems_PopulateVoidStorage(tab)
 		BankItems_VoidFrame.infotext:SetFormattedText(L["%s data not found. Please visit the Void Storage on this character."]:format(VOID_STORAGE))
 		BankItems_VoidFrame.infotext:Show()
 		BankItems_VoidFrame.StorageFrame:Hide() --hide frame containing all the void buttons
+		BankItems_VoidFrame.updatetext:Hide()
 	end
 	for i = 1, 2 do
 		if i == tab then
@@ -6549,21 +7089,23 @@ do
 			BankItems_SelfCache = newTable()
 			BankItems_GuildCache = newTable()
 			UIDropDownMenu_DisableDropDown(BankItems_GTTDropDown)
-			BlizzardOptionsPanel_CheckButton_Disable(BankItems_OptionsFrame_TTSoulbound)
+			--BlizzardOptionsPanel_CheckButton_Disable(BankItems_OptionsFrame_TTSoulbound)
+			BlizzardOptionsPanel_CheckButton_Disable(BankItems_OptionsFrame_TTUnique)
 		else
 			BankItems_Save.TooltipInfo = true
 			BankItems_Generate_ItemCache()
 			BankItems_Generate_SelfItemCache()
 			BankItems_Generate_GuildItemCache()
 			UIDropDownMenu_EnableDropDown(BankItems_GTTDropDown)
-			BlizzardOptionsPanel_CheckButton_Enable(BankItems_OptionsFrame_TTSoulbound)
+			--BlizzardOptionsPanel_CheckButton_Enable(BankItems_OptionsFrame_TTSoulbound, true)
+			BlizzardOptionsPanel_CheckButton_Enable(BankItems_OptionsFrame_TTUnique, true)
 			BankItems_HookTooltips()
 		end
 		self:SetChecked(BankItems_Save.TooltipInfo)
 	end)
 
 	-- Ignore unstackable soulbound items --Moved since it looked like a sub-option for the guild dropdown in its previous position
-	BankItems_OptionsFrame_TTSoulbound = CreateFrame("CheckButton", "BankItems_OptionsFrame_TTSoulbound", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
+	--[[BankItems_OptionsFrame_TTSoulbound = CreateFrame("CheckButton", "BankItems_OptionsFrame_TTSoulbound", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
 	BankItems_OptionsFrame_TTSoulbound:SetPoint("TOPLEFT", 16, -189)
 	BankItems_OptionsFrame_TTSoulbound:SetHitRectInsets(0, -300, 0, 0)
 	BankItems_OptionsFrame_TTSoulboundText:SetText(L["Ignore unstackable soulbound items"])
@@ -6571,6 +7113,23 @@ do
 		BankItems_Save.TTSoulbound = not BankItems_Save.TTSoulbound
 		delTable(BankItems_TooltipCache)
 		BankItems_TooltipCache = newTable()
+	end)]]--Option no longer used
+	
+	-- Ignore unstackable soulbound items --Moved since it looked like a sub-option for the guild dropdown in its previous position
+	BankItems_OptionsFrame_TTUnique = CreateFrame("CheckButton", "BankItems_OptionsFrame_TTUnique", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
+	BankItems_OptionsFrame_TTUnique:SetPoint("TOPLEFT", 16, -189)
+	BankItems_OptionsFrame_TTUnique:SetHitRectInsets(0, -300, 0, 0)
+	BankItems_OptionsFrame_TTUniqueText:SetText(L["Show only exact item matches in tooltip counts"])
+	BankItems_OptionsFrame_TTUnique:SetScript("OnClick", function(self)
+		BankItems_Save.TTUnique = not BankItems_Save.TTUnique
+		if BankItems_Save.TTUnique then
+			BankItems_Generate_ItemCache()
+			BankItems_Generate_SelfItemCache()
+			BankItems_Generate_GuildItemCache()
+		else
+			delTable(BankItems_TooltipCache)
+			BankItems_TooltipCache = newTable()
+		end
 	end)
 	
 	-- Guildtooltip dropdown --align with other dropdown
@@ -6727,8 +7286,11 @@ function BankItems_Options_Init(self, event)
 	if BankItems_Save.TooltipInfo == nil then
 		BankItems_Save.TooltipInfo = true
 	end
-	if BankItems_Save.TTSoulbound == nil then
+	--[[if BankItems_Save.TTSoulbound == nil then
 		BankItems_Save.TTSoulbound = true
+	end]]
+	if BankItems_Save.TTUnique == nil then
+		BankItems_Save.TTUnique = false
 	end
 	if BankItems_Save.ShowOppositeFaction == nil then
 		BankItems_Save.ShowOppositeFaction = false
@@ -6791,7 +7353,8 @@ function BankItems_Options_Init(self, event)
 		BankItems_HookTooltips()
 	else
 		UIDropDownMenu_DisableDropDown(BankItems_GTTDropDown)
-		BlizzardOptionsPanel_CheckButton_Disable(BankItems_OptionsFrame_TTSoulbound)
+		--BlizzardOptionsPanel_CheckButton_Disable(BankItems_OptionsFrame_TTSoulbound)
+		BlizzardOptionsPanel_CheckButton_Disable(BankItems_OptionsFrame_TTUnique)
 	end
 
 	self:UnregisterEvent("VARIABLES_LOADED")
@@ -6979,7 +7542,8 @@ function BankItems_Options_OnShow()
 		if BankItems_SaveGuild[key].track then n = n + 1 end
 	end
 	BankItems_GTTDropDownText:SetFormattedText(L["%d guild bank(s) selected"], n)
-	BankItems_OptionsFrame_TTSoulbound:SetChecked(BankItems_Save.TTSoulbound)
+	--BankItems_OptionsFrame_TTSoulbound:SetChecked(BankItems_Save.TTSoulbound)
+	BankItems_OptionsFrame_TTUnique:SetChecked(BankItems_Save.TTUnique)
 	if #sortedDelUserKeys == 0 then
 		BankItems_UserDropdownGenerateKeys(sortedDelUserKeys, BankItems_Save, true)
 	end
