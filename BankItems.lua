@@ -454,6 +454,7 @@ local BANKITEMS_BEHAVIORLIST = {
 	L["Open auction house bag"],
 	L["Open void storage bag"],
 	L["Open reagent bank"],
+	L["Open guild bank"],
 }
 local BANKITEMS_BEHAVIORLIST2 = {
 	L["Search bank and bank bags"],
@@ -1158,6 +1159,7 @@ function BankItems_Frame_OnEvent(self, event, ...)
 		BankItems_UpdateFrame:SetScript("OnUpdate", BankItems_UpdateFrame_OnUpdate)
 
 	elseif event == "BAG_UPDATE" then
+
 		-- Delay updating to the next frame as multiple BAG_UPDATE events can occur in 1 frame
 		-- This is the reason why BankItemsFu delays updates by 2 frames.
 		bagsToUpdate[tonumber(arg1)] = true
@@ -1174,7 +1176,7 @@ function BankItems_Frame_OnEvent(self, event, ...)
 		BankItems_SaveFaction()
 		BankItems_Generate_SelfItemCache()
 	elseif event == "PLAYERBANKSLOTS_CHANGED" or event == "PLAYERBANKBAGSLOTS_CHANGED" then --fires even when bank is closed
-		--"PLAYERBANKSLOTS_CHANGED" will fire when one of the main bank slots changes, an equipped bank bag is changed, or the combination of items an equipped bank bag changes (permutation doesn't matter)
+		--"PLAYERBANKSLOTS_CHANGED" will fire when one of the main bank slots changes, an equipped bank bag is changed, or the combination of items in an equipped bank bag changes (permutation doesn't matter)
 		if not isBankOpen then
 			--[[If multiple items are removed at once (e.g. crafting) the first frame should
 			have an event for each item removed. The first event for each item will give the
@@ -1184,13 +1186,13 @@ function BankItems_Frame_OnEvent(self, event, ...)
 			could be delayed a few seconds from the first event set.--]]
 			bankSlotsToUpdate[#bankSlotsToUpdate + 1] = tonumber(arg1)
 			BankItems_UpdateFrame:SetScript("OnUpdate", BankItems_UpdateFrame_OnUpdate)
-		else
-			BankItems_SaveItems()
-			BankItems_Generate_SelfItemCache()
+		elseif arg1 <= NUM_BANKGENERIC_SLOTS then
+			bagsToUpdate.bank = true
+			BankItems_UpdateFrame:SetScript("OnUpdate", BankItems_UpdateFrame_OnUpdate)
 		end
 	elseif event == "PLAYERREAGENTBANKSLOTS_CHANGED" or event == "REAGENTBANK_UPDATE" then --watch for reagent bank updates
-		BankItems_SaveReagentBank() --bank doesn't need to be open to read reagent bank contents
-		BankItems_Generate_SelfItemCache()
+		bagsToUpdate.rbank = true --bank doesn't need to be open to read reagent bank contents
+		BankItems_UpdateFrame:SetScript("OnUpdate", BankItems_UpdateFrame_OnUpdate)
 	elseif event == "BANKFRAME_OPENED" then
 		isBankOpen = true
 		dontUpdateClosedBank = false
@@ -1276,12 +1278,26 @@ function BankItems_UpdateFrame_OnUpdate(self, elapsed)
 			bagsToUpdate[i] = nil
 		end
 	end
+	if bagsToUpdate.bank then
+		--skip bank bag contents here since changes to them should have been saved with BankItems_SaveInvItems already
+		BankItems_SaveItems(true)
+		bagsToUpdate.bank = nil
+	end
 	if bagsToUpdate.inv then
 		BankItems_SaveInvItems("inv")
 		bagsToUpdate.inv = nil
 	end
-		
+	
+	if bagsToUpdate.rbank then
+		BankItems_SaveReagentBank()
+		--delay setting bagsToUpdate.rbank to nil so closed bank function can see if reagent bank was just updated
+	end
+	
+	--keep after reagent bank and other inventory locations
 	if #bankSlotsToUpdate > 0 then
+		if not bagsToUpdate.rbank then --update reagent bank first if it hasn't already been updated this frame
+			BankItems_SaveReagentBank()
+		end
 		--catch errors in UpdateClosedBankCounts so we don't spam OnUpdate after an error
 		local success, errormsg = pcall(UpdateClosedBankCounts, bankSlotsToUpdate)
 		if not success then
@@ -1289,6 +1305,8 @@ function BankItems_UpdateFrame_OnUpdate(self, elapsed)
 		end
 		wipe(bankSlotsToUpdate)
 	end
+	
+	bagsToUpdate.rbank = nil --safe to set to nil now
 	
 	if not bagsToUpdate.elap or bagsToUpdate.elap <=0 then
 	--if elap is set don't stop updates or generate new cache until the elap time is depleted
@@ -3351,9 +3369,9 @@ function BankItems_SlashHandler(message)
 	else
 		ShowUIPanel(BankItems_Frame)
 		if allBags == 3 then
-			BankItems_OpenBagsByBehavior(true, true, false, false, false, false, false, false)
+			BankItems_OpenBagsByBehavior(true, true, false, false, false, false, false, false, false)
 		elseif allBags == 2 then
-			BankItems_OpenBagsByBehavior(true, false, false, false, false, false, false, false)
+			BankItems_OpenBagsByBehavior(true, false, false, false, false, false, false, false, false)
 		else
 			BankItems_OpenBagsByBehavior(unpack(BankItems_Save.Behavior))
 		end
@@ -3594,11 +3612,11 @@ function BankItems_SaveGuildFaction()
 	end
 end
 
-function BankItems_SaveItems()
+function BankItems_SaveItems(skipBags)
 	if isBankOpen then
 		local _, count, link
 		--Read the bank window itself (bagId = BANK_CONTAINER = -1 --> the bank window)
-		for num = 1, NUM_BANKGENERIC_SLOTS do
+		for num =  1, NUM_BANKGENERIC_SLOTS do
 			_, count, _, _, _, _, link = GetContainerItemInfo(BANK_CONTAINER, num)
 			--texture, count, locked, quality, readable, lootable, link = GetContainerItemInfo(BANK_CONTAINER, num)
 			if link then
@@ -3613,44 +3631,49 @@ function BankItems_SaveItems()
 		--Read the contents of each bank bag (bagId = 5..11)
 		--ITEM_INVENTORY_BANK_BAG_OFFSET+1 = 5
 		--ITEM_INVENTORY_BANK_BAG_OFFSET+NUM_BANKBAGSLOTS = 11
-		for bagNum = ITEM_INVENTORY_BANK_BAG_OFFSET+1, ITEM_INVENTORY_BANK_BAG_OFFSET+NUM_BANKBAGSLOTS do
-			local bagNum_ID = BankButtonIDToInvSlotID(bagNum, 1)-4		-- BankButtonIDToInvSlotID returns wrong slot IDs for bank bags, -4 to get shifted proper IDs
-			local itemLink = GetInventoryItemLink("player", bagNum_ID)
-			if itemLink then
-				selfPlayer[format("Bag%d", bagNum)] = selfPlayer[format("Bag%d", bagNum)] or newTable()
-				local theBag = selfPlayer[format("Bag%d", bagNum)]
-				theBag.link = itemLink
-				theBag.size = GetContainerNumSlots(bagNum)
-				for bagItem = 1, theBag.size do
-					_, count, _, _, _, _, link = GetContainerItemInfo(bagNum, bagItem)
-					--texture, count, locked, quality, readable, lootable, link = GetContainerItemInfo(bagNum, bagItem)
-					if link then
-						theBag[bagItem] = theBag[bagItem] or newTable()
-						theBag[bagItem].link = link
-						theBag[bagItem].count = count and count > 1 and count or nil
-					else
-						theBag[bagItem] = delTable(theBag[bagItem])
+		if not skipBags then
+			for bagNum = ITEM_INVENTORY_BANK_BAG_OFFSET+1, ITEM_INVENTORY_BANK_BAG_OFFSET+NUM_BANKBAGSLOTS do
+				local bagNum_ID = BankButtonIDToInvSlotID(bagNum, 1)-4		-- BankButtonIDToInvSlotID returns wrong slot IDs for bank bags, -4 to get shifted proper IDs
+				local itemLink = GetInventoryItemLink("player", bagNum_ID)
+				if itemLink then
+					selfPlayer[format("Bag%d", bagNum)] = selfPlayer[format("Bag%d", bagNum)] or newTable()
+					local theBag = selfPlayer[format("Bag%d", bagNum)]
+					local oldLink = theBag.link
+					theBag.link = itemLink
+					theBag.size = GetContainerNumSlots(bagNum)
+					for bagItem = 1, theBag.size do
+						_, count, _, _, _, _, link = GetContainerItemInfo(bagNum, bagItem)
+						--texture, count, locked, quality, readable, lootable, link = GetContainerItemInfo(bagNum, bagItem)
+						if link then
+							theBag[bagItem] = theBag[bagItem] or newTable()
+							theBag[bagItem].link = link
+							theBag[bagItem].count = count and count > 1 and count or nil
+						else
+							theBag[bagItem] = delTable(theBag[bagItem])
+						end
 					end
-				end
-			else
-				selfPlayer[format("Bag%d", bagNum)] = delTable(selfPlayer[format("Bag%d", bagNum)])
-				if bankPlayer == selfPlayer then
-					BagContainerAr[bagNum]:Hide()
+					if bankPlayer == selfPlayer and BagContainerAr[bagNum] and BagContainerAr[bagNum]:IsVisible() then
+						if oldLink and oldLink ~= theBag.link then
+							--bag equipped has changed so reshow it to correct display
+							BagContainerAr[bagNum]:Hide()
+							BankItems_Bag_OnClick(BagContainerAr[bagNum])
+						else
+							BankItems_PopulateBag(bagNum)
+						end
+					end
+				else
+					selfPlayer[format("Bag%d", bagNum)] = delTable(selfPlayer[format("Bag%d", bagNum)])
+					if bankPlayer == selfPlayer then
+						BagContainerAr[bagNum]:Hide()
+					end
 				end
 			end
 		end
 		selfPlayer.bankTOC = TOC --track TOC version for last bank save
 		selfPlayer.bankVer = BANKITEMS_VERSION --track addon version for last bank save
-	end;
 
-	BankItems_SaveReagentBank();
-
-	if BankItems_Frame:IsVisible() and bankPlayer == selfPlayer then
-		BankItems_PopulateFrame()
-		for i = 5, 11 do
-			if BagContainerAr[i]:IsVisible() then
-				BankItems_PopulateBag(i)
-			end
+		if BankItems_Frame:IsVisible() and bankPlayer == selfPlayer then
+			BankItems_PopulateFrame()
 		end
 	end
 end
@@ -3677,7 +3700,7 @@ function BankItems_SaveInvItems(bagID)
 	selfPlayer["NumBankSlots"] = GetNumBankSlots()
 	for bagNum = startBag, endBag do
 		local bagString = format("Bag%d", bagNum)
-
+		local oldLink
 		if bagNum == 0 then
 			-- Backpack (bag 0)
 			selfPlayer[bagString] = selfPlayer[bagString] or newTable()
@@ -3690,6 +3713,7 @@ function BankItems_SaveInvItems(bagID)
 			local bagNum_ID = ContainerIDToInventoryID(bagNum)
 			local itemLink = GetInventoryItemLink("player", bagNum_ID)
 			if itemLink then
+				oldLink = selfPlayer[bagString].link
 				selfPlayer[bagString] = selfPlayer[bagString] or newTable()
 				selfPlayer[bagString].link = itemLink
 				selfPlayer[bagString].size = GetContainerNumSlots(bagNum)
@@ -3717,7 +3741,13 @@ function BankItems_SaveInvItems(bagID)
 		end
 
 		if bankPlayer == selfPlayer and BagContainerAr[bagNum] and BagContainerAr[bagNum]:IsVisible() then
-			BankItems_PopulateBag(bagNum)
+			if oldLink and oldLink ~= selfPlayer[bagString].link then
+				--bag equipped has changed so reshow it to correct display
+				BagContainerAr[bagNum]:Hide()
+				BankItems_Bag_OnClick(BagContainerAr[bagNum])
+			else
+				BankItems_PopulateBag(bagNum)
+			end
 		end
 	end
 
@@ -3748,9 +3778,6 @@ function BankItems_SaveInvItems(bagID)
 			BankItems_PopulateBag(100)
 		end
 	end
-
-	BankItems_SaveReagentBank()
-
 end
 
 function BankItems_SaveMailbox()
@@ -3831,9 +3858,9 @@ function BankItems_SaveMailbox()
 	
 	--delete auction items with max expiration over an hour ago since the mailbox
 	--should contain the proceeds of the auction or the returned item
-	if totalItems == numItems then --mailbox isn't full
+	if totalItems == numItems and selfPlayer.Bag103 then --mailbox isn't full and auction data exists
 		local snaptime = selfPlayer.Bag103.time
-		if selfPlayer.Bag103 and snaptime then
+		if snaptime then
 			local e
 			local removed = 0 --amount to reduce the targeted index due to previous uses of tremove causing it to shift
 			local elapsed = theTime - snaptime
@@ -4218,7 +4245,7 @@ function UpdateClosedBankCounts(slot) --update counts that may have changed from
 	delTable(targetItems)
 end
 
-function BankItems_OpenBagsByBehavior(bank, inv, equip, mail, currency, auction, void, reagent)
+function BankItems_OpenBagsByBehavior(bank, inv, equip, mail, currency, auction, void, reagent, guild)
 	if inv then
 		for i = 0, 4 do
 			BagContainerAr[i]:Hide()
@@ -4269,6 +4296,13 @@ function BankItems_OpenBagsByBehavior(bank, inv, equip, mail, currency, auction,
 			else
 				ShowUIPanel(BankItems_RBFrame)
 			end
+		end
+	end
+	if guild then
+		if BankItems_GBFrame:IsVisible() then
+			BankItems_PopulateGuildBank(BankItems_GuildDropdown.selectedValue, BankItems_GBFrame.currentTab)
+		else
+			ShowUIPanel(BankItems_GBFrame)
 		end
 	end
 end
@@ -7267,11 +7301,12 @@ function BankItems_Options_Init(self, event)
 	BankItems_Save.Transparency = BankItems_Save.Transparency or 100
 	BankItems_Save.BagParent = BankItems_Save.BagParent or 1
 	BankItems_Save.WindowStyle = BankItems_Save.WindowStyle or 1
-	BankItems_Save.Behavior = BankItems_Save.Behavior or {false, false, false, false, false, false, false, false}
+	BankItems_Save.Behavior = BankItems_Save.Behavior or {false, false, false, false, false, false, false, false, false}
 	BankItems_Save.Behavior[5] = BankItems_Save.Behavior[5] or false	-- currency bag
 	BankItems_Save.Behavior[6] = BankItems_Save.Behavior[6] or false	-- auction bag
 	BankItems_Save.Behavior[7] = BankItems_Save.Behavior[7] or false	-- void storage
 	BankItems_Save.Behavior[8] = BankItems_Save.Behavior[8] or false	-- reagent bank
+	BankItems_Save.Behavior[9] = BankItems_Save.Behavior[9] or false	-- guild bank
 	BankItems_Save.Behavior2 = BankItems_Save.Behavior2 or {true, true, false, true}
 	BankItems_Save.Behavior2[5] = BankItems_Save.Behavior2[5] or false	-- Update for guild banks
 	if BankItems_Save.ExportPrefix == nil then
