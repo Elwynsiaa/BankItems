@@ -6127,7 +6127,7 @@ function BankItems_Hooktooltip(tooltip)
 	tooltip.SetHyperlink = function(self, ...)
 		self.BankItems_Link = ...
 		f(self, ...)
-		if strfind(..., "currency:%d+") then
+		if (...) and strfind(..., "currency:%d+") then
 			BankItems_AddTooltipData(self)
 		end
 	end
@@ -6204,7 +6204,7 @@ function BankItems_Hooktooltip(tooltip)
 	tooltip.SetMerchantItem = function(self, ...)
 		self.BankItems_Link = GetMerchantItemLink(...)
 		r(self, ...)
-		if strfind(self.BankItems_Link, "currency:%d+") then
+		if self.BankItems_Link and strfind(self.BankItems_Link, "currency:%d+") then
 			BankItems_AddTooltipData(self)
 		end
 	end
