@@ -3189,7 +3189,7 @@ function BankItems_UpgradeDataTo60200()
 								end
 							end
 						end
-						for bagItem = 0, max(value[bagString].size, #value[bagString]) do
+						for bagItem = 0, value[bagString].realSize or max(value[bagString].size or 0, #value[bagString]) do
 							if value[bagString][bagItem] then
 								if type(value[bagString][bagItem].link) == "string" and value[bagString][bagItem].link:find("item:%d+") then
 									_, partCount = gsub(value[bagString][bagItem].link,"(:[-%d]+)","%1")
@@ -3713,8 +3713,8 @@ function BankItems_SaveInvItems(bagID)
 			local bagNum_ID = ContainerIDToInventoryID(bagNum)
 			local itemLink = GetInventoryItemLink("player", bagNum_ID)
 			if itemLink then
-				oldLink = selfPlayer[bagString].link
 				selfPlayer[bagString] = selfPlayer[bagString] or newTable()
+				oldLink = selfPlayer[bagString].link
 				selfPlayer[bagString].link = itemLink
 				selfPlayer[bagString].size = GetContainerNumSlots(bagNum)
 			else
@@ -3752,11 +3752,12 @@ function BankItems_SaveInvItems(bagID)
 	end
 
 	selfPlayer.Bag100 = selfPlayer.Bag100 or newTable()
+	selfPlayer.Bag100.size = selfPlayer.Bag100.size or 18 --moved so bag data always has a size after being created - keeping outside if statement for older data without a size
 	if not bagID or bagID == "inv" then
 		local theBag = selfPlayer.Bag100
 		theBag.link = nil
 		theBag.icon = ICON_Equipped_Items
-		theBag.size = 18
+		
 		for invNum = 1, 18 do
 			local realInvNum = invNum
 			if invNum == 18 then
@@ -5019,13 +5020,13 @@ function BankItems_GenerateExportText()
 			local theBag = bankPlayer[format("Bag%d", bagNum)]
 			if bagNum ~= 103 and theBag then
 			--if theBag then
-				local realSize = theBag.size
+				local realSize = theBag.size or 0
 				if bagNum == 101 then
 					realSize = #theBag
 				elseif bagNum == 104 or bagNum == 105 then
 					realSize = theBag.realSize or #theBag --users of new version that haven't had void or reagent banks update on a character use #theBag since it will still work and others use the realSize saved variable
 				end
-				for bagItem = 1, realSize do
+				for bagItem = 1, realSize or 0 do -- if realSize is nil skip the loop since table is empty or has an error
 					if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
 						itemName, _, _, _, _, itemType = GetItemInfo(theBag[bagItem].link)
 						--itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(theBag[bagItem].link)
@@ -5089,13 +5090,13 @@ function BankItems_GenerateExportText()
 			local theBag = bankPlayer[format("Bag%d", bagNum)]
 			if bagNum ~= 103 and theBag then
 			--if theBag then
-				local realSize = theBag.size
+				local realSize = theBag.size or 0
 				if bagNum == 101 then
 					realSize = #theBag
 				elseif bagNum == 104 or bagNum == 105 then
 					realSize = theBag.realSize or #theBag
 				end
-				for bagItem = 1, realSize do
+				for bagItem = 1, realSize or 0 do -- if realSize is nil skip the loop since table is empty or has an error
 					if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
 						if BankItems_Save.ExportPrefix then
 							if bagNum == 100 then
@@ -5182,13 +5183,13 @@ function BankItems_Search(searchText)
 				for _, bagNum in ipairs(BAGNUMBERS) do
 					local theBag = bankPlayer[format("Bag%d", bagNum)]
 					if searchFilter[bagNum] and theBag then
-						local realSize = theBag.size
+						local realSize = theBag.size or 0
 						if bagNum == 101 then
 							realSize = #theBag
 						elseif bagNum == 104 or bagNum == 105 then
 							realSize = theBag.realSize or #theBag
 						end
-						for bagItem = 1, realSize do
+						for bagItem = 1, realSize or 0 do -- if realSize is nil skip the loop since table is empty or has an error
 							if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
 								temp = strmatch(theBag[bagItem].link, "%[(.*)%]")
 								templocalized = BankItems_SpecialCharactersLocalization(strlower(strmatch(theBag[bagItem].link, "%[(.*)%]")))
@@ -5334,13 +5335,13 @@ function BankItems_Search(searchText)
 				for _, bagNum in ipairs(BAGNUMBERS) do
 					local theBag = bankPlayer[format("Bag%d", bagNum)]
 					if searchFilter[bagNum] and theBag then
-						local realSize = theBag.size
+						local realSize = theBag.size or 0
 						if bagNum == 101  then
 							realSize = #theBag
 						elseif bagNum == 104 or bagNum == 105 then
 							realSize = theBag.realSize or #theBag
 						end
-						for bagItem = 1, realSize do
+						for bagItem = 1, realSize or 0 do -- if realSize is nil skip the loop since table is empty or has an error
 							if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
 								if BankItems_Save.ExportPrefix then
 									if bagNum == 100 then
@@ -5722,13 +5723,13 @@ function BankItems_Generate_ItemCache()
 			for _, bagNum in ipairs(BAGNUMBERS) do
 				local theBag = bankPlayer[format("Bag%d", bagNum)]
 				if theBag then
-					local realSize = theBag.size
+					local realSize = theBag.size or 0
 					if bagNum == 101 or bagNum == 103 then
 						realSize = #theBag
 					elseif bagNum == 104 or bagNum == 105 then
 						realSize = theBag.realSize or #theBag
 					end
-					for bagItem = 1, realSize do
+					for bagItem = 1, realSize or 0 do -- if realSize is nil skip the loop since table is empty or has an error
 						if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
 							--temp = strmatch(theBag[bagItem].link, "%[(.*)%]")
 							temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+)")) or strmatch(theBag[bagItem].link, "(currency:%d+)")
@@ -5808,7 +5809,7 @@ function BankItems_Generate_SelfItemCache()
 	for _, bagNum in ipairs(BAGNUMBERS) do
 		local theBag = bankPlayer[format("Bag%d", bagNum)]
 		if theBag then
-			local realSize = theBag.size
+			local realSize = theBag.size or 0
 			if bagNum == 101 or bagNum == 103 then
 				realSize = #theBag
 			elseif bagNum == 104 or bagNum == 105 then
@@ -5822,7 +5823,7 @@ function BankItems_Generate_SelfItemCache()
 			end
 			--print("Generating cache for: "..format("Bag%d", bagNum));
 			--print("bag size: "..format("%d", realSize or 0));
-			for bagItem = 1, realSize do
+			for bagItem = 1, realSize or 0 do -- if realSize is nil skip the loop since table is empty or has an error
 				if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
 					--temp = strmatch(theBag[bagItem].link, "%[(.*)%]")
 					temp = tonumber(strmatch(theBag[bagItem].link, "item:(%d+)")) or strmatch(theBag[bagItem].link, "(currency:%d+)")
