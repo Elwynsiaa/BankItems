@@ -6326,9 +6326,6 @@ function BankItems_SaveGuildBankItems()
 			selfGuild[i].name = name
 			selfGuild[i].icon = icon
 			if isViewable then
-				selfGuild[i].TOC = TOC --track TOC version for last guild bank tab save
-				selfGuild[i].Ver = BANKITEMS_VERSION --track addon version for last guild bank tab save
-				selfGuild[i].outOfDate = nil
 				selfGuild[i].seen = date()	-- This flag indicates the user has seen the contents of this tab at least once.
 				for j = 1, 98 do
 					itemLink = GetGuildBankItemLink(i, j)
@@ -6357,6 +6354,9 @@ function BankItems_SaveGuildBankItems()
 						selfGuild[i][j] = delTable(selfGuild[i][j])
 					end
 				end
+				selfGuild[i].TOC = TOC --track TOC version for last guild bank tab save
+				selfGuild[i].Ver = BANKITEMS_VERSION --track addon version for last guild bank tab save
+				selfGuild[i].outOfDate = nil
 			end
 		end
 
@@ -7150,7 +7150,7 @@ do
 		BankItems_TooltipCache = newTable()
 	end)]]--Option no longer used
 	
-	-- Ignore unstackable soulbound items --Moved since it looked like a sub-option for the guild dropdown in its previous position
+	-- Save unique versions of items to tooltip count caches
 	BankItems_OptionsFrame_TTUnique = CreateFrame("CheckButton", "BankItems_OptionsFrame_TTUnique", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
 	BankItems_OptionsFrame_TTUnique:SetPoint("TOPLEFT", 16, -189)
 	BankItems_OptionsFrame_TTUnique:SetHitRectInsets(0, -300, 0, 0)
