@@ -1184,9 +1184,11 @@ function BankItems_Frame_OnEvent(self, event, ...)
 			updated for the item when the event fires even if events for additional bank slots
 			for that item haven't fired yet. The additional bank slot events for each item
 			could be delayed a few seconds from the first event set.--]]
-			bankSlotsToUpdate[#bankSlotsToUpdate + 1] = tonumber(arg1)
-			BankItems_UpdateFrame:SetScript("OnUpdate", BankItems_UpdateFrame_OnUpdate)
-		elseif arg1 <= NUM_BANKGENERIC_SLOTS then
+			if arg1 then
+				bankSlotsToUpdate[#bankSlotsToUpdate + 1] = tonumber(arg1)
+				BankItems_UpdateFrame:SetScript("OnUpdate", BankItems_UpdateFrame_OnUpdate)
+			end
+		elseif arg1 and arg1 <= NUM_BANKGENERIC_SLOTS then
 			bagsToUpdate.bank = true
 			BankItems_UpdateFrame:SetScript("OnUpdate", BankItems_UpdateFrame_OnUpdate)
 		end
@@ -1362,11 +1364,13 @@ function BankItems_GBFrame_OnShow()
 	BankItems_GBFrame:SetUserPlaced(nil)	-- Temporary
 	if not BankItems_GuildDropdown.selectedValue then
 		-- First time showing, initialize display
-		local selfGuildRealm = strtrim(GetRealmName())
-		local guild = GetGuildInfo("player")
+		local guild, _, _, selfGuildRealm = GetGuildInfo("player")
+		selfGuildRealm = selfGuildRealm and strtrim(selfGuildRealm) or strtrim(GetRealmName())
+		--local selfGuildRealm = strtrim(GetRealmName()) --doesn't account for connected realm guilds
+		--local guild = GetGuildInfo("player")
 		if guild then
 			-- Player is in a guild
-			local selfGuildName = GetGuildInfo("player").."|"..selfGuildRealm
+			local selfGuildName = guild.."|"..selfGuildRealm
 			if BankItems_SaveGuild[selfGuildName] then
 				-- Data exists for this guild
 				BankItems_GuildDropdown.selectedValue = selfGuildName
@@ -3604,8 +3608,10 @@ end
 
 function BankItems_SaveGuildFaction()
 	if IsInGuild() and GetGuildInfo("player") then
-		local selfGuildRealm = strtrim(GetRealmName())
-		local selfGuildName = GetGuildInfo("player").."|"..selfGuildRealm
+		local guild, _, _, selfGuildRealm = GetGuildInfo("player")
+		selfGuildRealm = selfGuildRealm and strtrim(selfGuildRealm) or strtrim(GetRealmName())
+		--local selfGuildRealm = strtrim(GetRealmName()) --doesn't account for connected realm guilds
+		local selfGuildName = guild.."|"..selfGuildRealm
 		if BankItems_SaveGuild[selfGuildName] then
 			BankItems_SaveGuild[selfGuildName].faction = UnitFactionGroup("player")
 		end
@@ -5671,23 +5677,33 @@ end
 local function BankItems_createUniqueItem(link)
 	--6.2 format = item:itemID:enchant:gemID1:gemID2:gemID3:gemID4:suffixID:uniqueID:linkLevel:specializationID:upgradeTypeID:instanceDifficultyID:numBonusIDs:bonusID1:bonusID2:...:upgradeID
 	if not link or not BankItems_Save.TTUnique then return end
-	local uniqueItem = link:match("(item:[-%d]-):[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:0:[-%d]-:[-%d]-:[-%d]-:0:[-%d]-:0")
+	local uniqueItem = link:match("(item:[-%d]-):[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:0:[-%d]-:[-%d]-:[-%d]-:0:0:0")
+	--                                   itemID                              suffixID                 upType instdif numBonus
 	if uniqueItem then return uniqueItem end
-	local suffixID, upgradeTypeID, numBonusIDs = link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:([-%d]-):")
+	
+	local suffixID, upgradeTypeID, numBonusIDs = link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:([-%d]-)[:|]")
 	
 	upgradeTypeID = upgradeTypeID and tonumber(upgradeTypeID) or 0
 	numBonusIDs = numBonusIDs and tonumber(numBonusIDs) or 0
 	suffixID = suffixID and tonumber(suffixID) or 0
-	if numBonusIDs ~= 0 or suffixID ~=0 then
+	--local _, _, _, _, _, _, _, _, itemEquipLoc = GetItemInfo(link)
+	--itemEquipLoc = itemEquipLoc or ""
+	--if itemEquipLoc == "" and numBonusIDs == 0 then return link:match("(item:[-%d]+)") end --return as base item since I am pretty sure non-equippable items need a bonusID to change them in a meaningful way (e.g. hellfire tier tokens) and some have different instanceDifficultyID's with no meaningful differences
+	
+	if numBonusIDs ~= 0 or suffixID ~=0 or (upgradeTypeID ~= 0 and upgradeTypeID ~= 4) then
 		link = link:match("(item:[-:%d]+|)h%[")
 		if upgradeTypeID ~= 0 and upgradeTypeID ~= 512 then --skip saving upgradeID unless it is timewarped
-			uniqueItem = gsub(link,"(item:[-%d]-):[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:[-%d]-:[-%d]-:([-%d]-:[-%d]-:[-%d]-:[-:%d]+):[-%d]-|", "%1:%2:%3")
-			--                            itemID                                     suffixID                       upType insDif numBon bonuses
+			uniqueItem = gsub(link,"(item:[-%d]-):[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:([-:%d]+):[-%d]-|", "%1:%2:%3:%4") --pretty sure instance difficulty itself doesn't make meaningful changes (bonus ID's do the work) but can cause matching problems if included
+			--                      (     itemID)                                   (suffixID)                    (upType)         (numBon+bonuses) up
 		else
-			uniqueItem = gsub(link,"(item:[-%d]-):[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:[-%d]-:[-%d]-:([-%d]-:[-%d]-:[-%d]-:[-:%d]+)|", "%1:%2:%3")
-			--                            itemID                                     suffixID                       upType insDif numBon bonus+Up
+			uniqueItem = gsub(link,"(item:[-%d]-):[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:([-:%d]+)|", "%1:%2:%3:%4")
+			--                      (     itemID)                                   (suffixID)                    (upType) 	       (numBon+bonus+Up)
 		end
+	else
+		uniqueItem = link:match("(item:[-%d]+)")
 	end
+	--print(link, uniqueItem)
+	
 	return uniqueItem
 end
 
@@ -6302,9 +6318,10 @@ function BankItems_SaveGuildBankItems()
 	if isGuildBankOpen then
 		local name, icon, isViewable
 		local numTabs = GetNumGuildBankTabs()
-
-		local selfGuildRealm = strtrim(GetRealmName())
-		local selfGuildName = GetGuildInfo("player").."|"..selfGuildRealm
+		local guild, _, _, selfGuildRealm = GetGuildInfo("player")
+		selfGuildRealm = selfGuildRealm and strtrim(selfGuildRealm) or strtrim(GetRealmName())
+		--local selfGuildRealm = strtrim(GetRealmName()) --doesn't account for connected realm guilds
+		local selfGuildName = guild.."|"..selfGuildRealm
 		if not BankItems_SaveGuild[selfGuildName] then
 			BankItems_SaveGuild[selfGuildName] = newTable()
 		end
@@ -6372,9 +6389,10 @@ function BankItems_SaveGuildBankTabs()
 	if isGuildBankOpen then
 		local name, icon, isViewable
 		local numTabs = GetNumGuildBankTabs()
-
-		local selfGuildRealm = strtrim(GetRealmName())
-		local selfGuildName = GetGuildInfo("player").."|"..selfGuildRealm
+		local guild, _, _, selfGuildRealm = GetGuildInfo("player")
+		selfGuildRealm = selfGuildRealm and strtrim(selfGuildRealm) or strtrim(GetRealmName())
+		--local selfGuildRealm = strtrim(GetRealmName()) --doesn't account for connected realm guilds
+		local selfGuildName = guild.."|"..selfGuildRealm
 		if not BankItems_SaveGuild[selfGuildName] then
 			BankItems_SaveGuild[selfGuildName] = newTable()
 			BankItems_UserDropdownGenerateKeys(sortedGuildKeys, BankItems_SaveGuild)
@@ -6407,8 +6425,10 @@ end
 
 function BankItems_SaveGuildBankMoney()
 	if isGuildBankOpen then
-		local selfGuildRealm = strtrim(GetRealmName())
-		local selfGuildName = GetGuildInfo("player").."|"..selfGuildRealm
+		local guild, _, _, selfGuildRealm = GetGuildInfo("player")
+		selfGuildRealm = selfGuildRealm and strtrim(selfGuildRealm) or strtrim(GetRealmName())
+		--local selfGuildRealm = strtrim(GetRealmName()) --doesn't account for connected realm guilds
+		local selfGuildName = guild.."|"..selfGuildRealm
 		if not BankItems_SaveGuild[selfGuildName] then
 			BankItems_SaveGuild[selfGuildName] = newTable()
 			BankItems_UserDropdownGenerateKeys(sortedGuildKeys, BankItems_SaveGuild)
@@ -6425,8 +6445,10 @@ end
 
 function BankItems_SaveGuildBankTabard()
 	if isGuildBankOpen then
-		local selfGuildRealm = strtrim(GetRealmName())
-		local selfGuildName = GetGuildInfo("player").."|"..selfGuildRealm
+		local guild, _, _, selfGuildRealm = GetGuildInfo("player")
+		selfGuildRealm = selfGuildRealm and strtrim(selfGuildRealm) or strtrim(GetRealmName())
+		--local selfGuildRealm = strtrim(GetRealmName()) --doesn't account for connected realm guilds
+		local selfGuildName = guild.."|"..selfGuildRealm
 		if not BankItems_SaveGuild[selfGuildName] then
 			BankItems_SaveGuild[selfGuildName] = newTable()
 			BankItems_UserDropdownGenerateKeys(sortedGuildKeys, BankItems_SaveGuild)
