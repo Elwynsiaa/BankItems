@@ -577,7 +577,7 @@ local BankItems_ExportFrame_ResetButton
 local BankItems_ExportFrame_Scroll
 local BankItems_ExportFrame_ScrollText
 local GetCurrencyString, UpdateClosedBankCounts, bankStackReduction, BankItems_Frame_CursorUpdate
-local voidVersionChecked, AdjustExpiredMail
+local voidVersionChecked, mailVersionChecked, AdjustExpiredMail
 
 -------------------------------------------------
 -- Constants for the keybindings menu
@@ -589,7 +589,7 @@ BINDING_NAME_TOGGLEBANKITEMSBANK	= L["Toggle BankItems and all Bank Bags"]
 BINDING_NAME_TOGGLEBANKITEMSGUILDBANK	= L["Toggle BankItems Guild Bank"]
 
 -------------------------------------------------
-local function VersionComparison(minVers, compVer)
+local function isOutOfDate(minVers, compVer)
 	if not compVer then return true end
 	local a,b,c,d = strsplit(".", minVers)
 	local e,f,g,h = strsplit(".", compVer)
@@ -944,11 +944,22 @@ function BankItems_Bag_OnShow(self)
 	if self:GetID() == 104 then
 		if not voidVersionChecked then
 			if bankPlayer.Bag104 then
-				bankPlayer.Bag104.outOfDate = VersionComparison("6.2.0.1", bankPlayer.Bag104.Ver)
+				bankPlayer.Bag104.outOfDate = isOutOfDate("6.2.0.1", bankPlayer.Bag104.Ver)
 			end
 			voidVersionChecked = true
 			if bankPlayer.Bag104.outOfDate then
 				BankItems_Chat(L["%s data appears out-of-date. Please visit the %s on this character."]:format(VOID_STORAGE, VOID_STORAGE))
+			end
+		end
+	end
+	if self:GetID() == 101 then
+		if not mailVersionChecked then
+			if bankPlayer.Bag101 and bankPlayer.Bag101.TOC then
+				bankPlayer.Bag101.outOfDate = bankPlayer.Bag101.TOC >= 70000 and isOutOfDate("7.0.3.1", bankPlayer.Bag101.Ver) or nil
+			end
+			mailVersionChecked = true
+			if bankPlayer.Bag101.outOfDate then
+				BankItems_Chat(L["%s data appears out-of-date. Please visit the %s on this character."]:format(MINIMAP_TRACKING_MAILBOX, MINIMAP_TRACKING_MAILBOX))
 			end
 		end
 	end
@@ -1518,7 +1529,7 @@ function BankItems_VoidFrame_OnShow()
 
 	if not voidVersionChecked then
 		if bankPlayer.Bag104 then
-			bankPlayer.Bag104.outOfDate = VersionComparison("6.2.0.1", bankPlayer.Bag104.Ver)
+			bankPlayer.Bag104.outOfDate = isOutOfDate("6.2.0.1", bankPlayer.Bag104.Ver)
 		end
 		voidVersionChecked = true
 	end
@@ -3860,8 +3871,8 @@ function BankItems_SaveMailbox()
 		moneyTotal = moneyTotal + money
 		if itemCount then
 			for k = 1, ATTACHMENTS_MAX_RECEIVE do
-				name, _, count = GetInboxItem(i, k)
-				--name, itemTexture, count, quality, canUse = GetInboxItem(i, k)
+				name, _, _, count = GetInboxItem(i, k)
+				--local name, itemID, itemTexture, count, quality, canUse = GetInboxItem(i, k)
 				if name then
 					j = j + 1
 					selfPlayer.Bag101[j] = selfPlayer.Bag101[j] or newTable()
@@ -5012,16 +5023,24 @@ function BankItems_UserDropdown_OnClick(button, playerName, text)
 	BankItems_UserDropdownText:SetText(text)
 	BankItems_UserDropdown.selectedValue = playerName
 	voidVersionChecked = nil
+	mailVersionChecked = nil
 	BankItems_SetPlayer(playerName)
 
 	BankItems_Frame_OnHide()
 	BankItems_PopulateFrame()
 	if not BankItems_Save.voidBags and BankItems_VoidFrame and BankItems_VoidFrame:IsVisible() then --update Void Storage Frame on character change if not displayed as a bag
 		if bankPlayer.Bag104 then
-			bankPlayer.Bag104.outOfDate = VersionComparison("6.2.0.1", bankPlayer.Bag104.Ver)
+			bankPlayer.Bag104.outOfDate = isOutOfDate("6.2.0.1", bankPlayer.Bag104.Ver)
 		end
 		voidVersionChecked = true
 		BankItems_PopulateVoidStorage(BankItems_VoidFrame.currentTab)
+	end
+	if bankPlayer.Bag101 and bankPlayer.Bag101.TOC then
+		bankPlayer.Bag101.outOfDate = bankPlayer.Bag101.TOC >= 70000 and isOutOfDate("7.0.3.1", bankPlayer.Bag101.Ver) or nil
+	end
+	mailVersionChecked = true
+	if bankPlayer.Bag101.outOfDate then
+		BankItems_Chat(L["%s data appears out-of-date. Please visit the %s on this character."]:format(MINIMAP_TRACKING_MAILBOX, MINIMAP_TRACKING_MAILBOX))
 	end
 	if not BankItems_Save.reagentBags and BankItems_RBFrame and BankItems_RBFrame:IsVisible() then --update Reagent Bank Frame on character change if not displayed as a bag
 		BankItems_PopulateReagentBank()
@@ -5595,7 +5614,8 @@ function ReturnInboxItem(index, ...)
 		mailItem.recipient = recipient
 		for i = 1, ATTACHMENTS_MAX_SEND do
 			mailItem[i] = mailItem[i] or newTable()
-			local name, _, count = GetInboxItem(index, i)
+			local name, _, _, count = GetInboxItem(index, i)
+			--local name, itemID, itemTexture, count, quality, canUse = GetInboxItem(i, k)
 			mailItem[i].name, mailItem[i].count = name, count and count > 1 and count or nil
 			mailItem[i].link = GetInboxItemLink(index, i)
 			mailItem[i].returned = nil
@@ -6649,12 +6669,8 @@ function BankItems_PopulateGuildTabs(guildName)
 	for i = 1, MAX_GUILDBANK_TABS do
 		if selfGuild[i] then
 			local icon = selfGuild[i].icon
-			if TOC < 70000 and tonumber(icon) then --need to use this until Legion pre-patch when SetToFileData is removed
-				GBTabFrameAr[i].button.texture:SetToFileData(icon)
-			else
-				icon = tonumber(icon) or icon
-				GBTabFrameAr[i].button.texture:SetTexture(icon) --won't accept texture numbers until 7.0.3
-			end
+			icon = tonumber(icon) or icon
+			GBTabFrameAr[i].button.texture:SetTexture(icon) --won't accept texture numbers until 7.0.3
 			GBTabFrameAr[i]:Show()
 		else
 			GBTabFrameAr[i]:Hide()
