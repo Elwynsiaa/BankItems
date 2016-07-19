@@ -370,7 +370,7 @@ local selfPlayer         = nil		-- table reference
 local selfPlayerName     = nil		-- string
 local selfPlayerRealm    = nil		-- string
 local isBankOpen         = false	-- boolean, whether the real bank is open
-local isVoidReadable         = false	-- boolean, whether the real void storage is open
+local isVoidReadable     = false	-- boolean, whether the real void storage is open
 local isGuildBankOpen    = false	-- boolean, whether the real guild bank is open
 local dontUpdateClosedBank = false	-- boolean, whether we should skip updating the closed bank's counts due to out-of-date data
 local mailPage           = 1		-- integer, current page of bag 101
@@ -481,7 +481,7 @@ local GetContainerItemInfo, GetContainerNumSlots = GetContainerItemInfo, GetCont
 local GetInventoryItemLink, GetInventoryItemTexture, GetInventoryItemCount = GetInventoryItemLink, GetInventoryItemTexture, GetInventoryItemCount
 local GetVoidItemInfo, GetVoidItemHyperlinkString = GetVoidItemInfo, GetVoidItemHyperlinkString
 local GetCurrencyListInfo, GetCurrencyListLink, GetCurrencyListSize = GetCurrencyListInfo, GetCurrencyListLink, GetCurrencyListSize
-local GetMoney = GetMoney
+local GetMoney, IsReagentBankUnlocked = GetMoney, IsReagentBankUnlocked
 local GetGuildBankTabInfo, GetGuildBankItemInfo, GetGuildBankItemLink = GetGuildBankTabInfo, GetGuildBankItemInfo, GetGuildBankItemLink
 local GetInboxHeaderInfo, GetInboxItem, GetInboxItemLink = GetInboxHeaderInfo, GetInboxItem, GetInboxItemLink
 local GetMerchantItemCostItem, GetBackpackCurrencyInfo, GetAuctionItemLink = GetMerchantItemCostItem, GetBackpackCurrencyInfo, GetAuctionItemLink
@@ -589,14 +589,6 @@ BINDING_NAME_TOGGLEBANKITEMSBANK	= L["Toggle BankItems and all Bank Bags"]
 BINDING_NAME_TOGGLEBANKITEMSGUILDBANK	= L["Toggle BankItems Guild Bank"]
 
 -------------------------------------------------
---[[local function GameTooltipSetHyperlink(tab)
-	--new value for character specializationID added after character level value 
-	--local noError = pcall(GameTooltip.SetHyperlink, GameTooltip, tab.link) --show tooltip or catch errors from outdated item link format
-	if not noError then --update item link then show tooltip
-		tab.link =  gsub(tab.link, "(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-):","%1:0:") --just set new value to 0 for now to avoid errors
-		GameTooltip:SetHyperlink(tab.link)
-	end	
-end]]
 local function VersionComparison(minVers, compVer)
 	if not compVer then return true end
 	local a,b,c,d = strsplit(".", minVers)
@@ -1251,6 +1243,7 @@ function BankItems_Frame_OnEvent(self, event, ...)
 		BankItems_UpgradeDataToCata()
 		BankItems_UpgradeDataToPanda()
 		BankItems_UpgradeDataTo60200()
+		BankItems_UpgradeDataToLegion()
 		BankItems_Initialize()
 		BankItems_Generate_ItemCache()
 		self:UnregisterEvent(event)
@@ -1260,6 +1253,7 @@ function BankItems_Frame_OnEvent(self, event, ...)
 		BankItems_UpgradeDataToCata = nil
 		BankItems_UpgradeDataToPanda = nil
 		BankItems_UpgradeDataTo60200 = nil
+		BankItems_UpgradeDataToLegion = nil
 		BankItems_Initialize = nil
 
 	elseif event == "VARIABLES_LOADED" then
@@ -2367,7 +2361,7 @@ function BankItems_CreateFrames()
 	BankItems_RBFrame.Bg:SetSize(256,256)
 	BankItems_RBFrame.Bg:SetPoint("TOPLEFT",0,-20)
 	BankItems_RBFrame.Bg:SetPoint("BOTTOMRIGHT")
-	BankItems_RBFrame.Bg:SetTexture("Interface\\BankFrame\\Bank-Background",true)
+	BankItems_RBFrame.Bg:SetTexture("Interface\\BankFrame\\Bank-Background",true,true)
 	BankItems_RBFrame.Bg:SetHorizTile(true)
 	BankItems_RBFrame.Bg:SetVertTile(true)
 	
@@ -2425,7 +2419,7 @@ function BankItems_CreateFrames()
 	--Void Storage - Based on Void Storage XML
 	-- Background Texture - Created from inherited template so we'll just modify it here
 	BankItems_VoidFrame.Bg:SetDrawLayer("BACKGROUND", 1)
-	BankItems_VoidFrame.Bg:SetTexture("Interface\\FrameGeneral\\UI-Background-Marble",true)
+	BankItems_VoidFrame.Bg:SetTexture("Interface\\FrameGeneral\\UI-Background-Marble",true,true)
 	BankItems_VoidFrame.Bg:SetHorizTile(true)
 	BankItems_VoidFrame.Bg:SetVertTile(true)
 	-- Color background
@@ -2441,7 +2435,7 @@ function BankItems_CreateFrames()
 	BankItems_VoidFrame.lineArt:SetDrawLayer("BACKGROUND", 3)
 	BankItems_VoidFrame.lineArt:SetPoint("TOPLEFT",2,-21)
 	BankItems_VoidFrame.lineArt:SetPoint("BOTTOMRIGHT",-2,2)
-	BankItems_VoidFrame.lineArt:SetTexture("Interface\\Transmogrify\\EtherealLines",true)
+	BankItems_VoidFrame.lineArt:SetTexture("Interface\\Transmogrify\\EtherealLines",true,true)
 	BankItems_VoidFrame.lineArt:SetHorizTile(true)
 	BankItems_VoidFrame.lineArt:SetVertTile(true)
 	BankItems_VoidFrame.lineArt:SetAlpha(0.3)
@@ -2477,7 +2471,7 @@ function BankItems_CreateFrames()
 	--Left Edge
 	BankItems_VoidFrame.LeftEdge = BankItems_VoidFrame:CreateTexture(nil, "BORDER")
 	BankItems_VoidFrame.LeftEdge:SetDrawLayer("BORDER", -3)
-	BankItems_VoidFrame.LeftEdge:SetTexture("Interface\\Transmogrify\\VerticalTiles",true)
+	BankItems_VoidFrame.LeftEdge:SetTexture("Interface\\Transmogrify\\VerticalTiles",false,true)
 	BankItems_VoidFrame.LeftEdge:SetSize(23,64)
 	BankItems_VoidFrame.LeftEdge:SetPoint("TOPLEFT", BankItems_VoidFrame.CornerTL, "BOTTOMLEFT", 3, 16)
 	BankItems_VoidFrame.LeftEdge:SetPoint("BOTTOMLEFT", BankItems_VoidFrame.CornerBL, "TOPLEFT", 3, -16)
@@ -2486,7 +2480,7 @@ function BankItems_CreateFrames()
 	--Right Edge
 	BankItems_VoidFrame.RightEdge = BankItems_VoidFrame:CreateTexture(nil, "BORDER")
 	BankItems_VoidFrame.RightEdge:SetDrawLayer("BORDER", -3)
-	BankItems_VoidFrame.RightEdge:SetTexture("Interface\\Transmogrify\\VerticalTiles",true)
+	BankItems_VoidFrame.RightEdge:SetTexture("Interface\\Transmogrify\\VerticalTiles",false,true)
 	BankItems_VoidFrame.RightEdge:SetSize(23,64)
 	BankItems_VoidFrame.RightEdge:SetPoint("TOPRIGHT", BankItems_VoidFrame.CornerTR, "BOTTOMRIGHT", -3, 16)
 	BankItems_VoidFrame.RightEdge:SetPoint("BOTTOMRIGHT", BankItems_VoidFrame.CornerBR, "TOPRIGHT", -3, -16)
@@ -3258,6 +3252,69 @@ function BankItems_UpgradeDataTo60200()
 		end
 	end
 	BankItems_Save.Upgraded = 6.2
+end
+
+-- Removal of lone 0's from item links (e.g. :0:0:0: = ::::)
+function BankItems_UpgradeDataToLegion()
+	if TOC < 70000 then return end
+	if not BankItems_Save then return end
+	if BankItems_Save.Upgraded and BankItems_Save.Upgraded >= 7 then return end
+
+
+	local _, bagString
+	for key, value in pairs(BankItems_Save) do
+		if type(value) == "table" and key ~= "Behavior" and key ~= "Behavior2" then
+			if not value.bankTOC or value.bankTOC < 70000 then
+				for num = 1, NUM_BANKGENERIC_SLOTS do
+					if value[num] then
+						if value[num].link and value[num].link:find("item:%d+") then
+							value[num].link = gsub(value[num].link, ":0", ":")
+						end
+					end
+				end
+			end
+			local TOC
+			for _, bagNum in ipairs(BAGNUMBERS) do
+				bagString = format("Bag%d", bagNum)
+				if bagNum >4 and bagNum < 12 then --bank bags
+					TOC = value.bankTOC
+				elseif bagNum == 101 or bagNum == 103 or bagNum == 104 then --other storage areas you must open to update
+					TOC = value[bagString] and value[bagString].TOC
+				else --everything else
+					TOC = value.TOC
+				end
+				if not TOC or TOC < 70000 then
+					if value[bagString] then
+						if value[bagString].link and value[bagString].link:find("item:%d+") then
+							value[bagString].link = gsub(value[bagString].link, ":0", ":") --bags
+						end
+						for bagItem = 0, value[bagString].realSize or max(value[bagString].size or 0, #value[bagString]) do
+							if value[bagString][bagItem] then
+								if type(value[bagString][bagItem].link) == "string" and value[bagString][bagItem].link:find("item:%d+") then
+									value[bagString][bagItem].link = gsub(value[bagString][bagItem].link, ":0", ":")
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	for key, value in pairs(BankItems_SaveGuild) do
+		for i = 1, MAX_GUILDBANK_TABS do
+			--if value[i] then
+			if value[i] and (not value[i].TOC or value[i].TOC < 70000) then
+				for j = 1, 98 do
+					if value[i][j] then
+						if value[i][j].link and value[i][j].link:find("item:%d+") then
+							value[i][j].link = gsub(value[i][j].link, ":0", ":")
+						end
+					end
+				end
+			end
+		end
+	end
+	BankItems_Save.Upgraded = 7
 end
 
 function BankItems_SlashHandler(message)
@@ -4637,7 +4694,7 @@ function BankItems_FilterBags()
 			BagButtonAr[105].showOverlay = true
 			BagButtonAr[105].searchOverlay:Hide()
 			for num = 1, NUM_REAGENTBANKGENERIC_SLOTS do --Reagent Bank Frame
-				if bankPlayer.Bag105[num] then
+				if bankPlayer.Bag105 and bankPlayer.Bag105[num] then
 					--local itemName, _, _, _, _, _, _, _, itemEquipLoc  = GetItemInfo(bankPlayer.Bag105[num].link)
 					local itemEquipLoc = select(9,GetItemInfo(bankPlayer.Bag105[num].link))
 					local temp = BankItems_SpecialCharactersLocalization(strlower(strmatch(bankPlayer.Bag105[num].link, "%[(.*)%]")))
@@ -5677,7 +5734,7 @@ end
 local function BankItems_createUniqueItem(link)
 	--6.2 format = item:itemID:enchant:gemID1:gemID2:gemID3:gemID4:suffixID:uniqueID:linkLevel:specializationID:upgradeTypeID:instanceDifficultyID:numBonusIDs:bonusID1:bonusID2:...:upgradeID
 	if not link or not BankItems_Save.TTUnique then return end
-	local uniqueItem = link:match("(item:[-%d]-):[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:0:[-%d]-:[-%d]-:[-%d]-:0:0:0")
+	local uniqueItem = link:match("(item:[-%d]-):[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:0?:[-%d]-:[-%d]-:[-%d]-:0?:0?:0?")
 	--                                   itemID                              suffixID                 upType instdif numBonus
 	if uniqueItem then return uniqueItem end
 	
@@ -6592,10 +6649,11 @@ function BankItems_PopulateGuildTabs(guildName)
 	for i = 1, MAX_GUILDBANK_TABS do
 		if selfGuild[i] then
 			local icon = selfGuild[i].icon
-			if tonumber(icon) then
+			if TOC < 70000 and tonumber(icon) then --need to use this until Legion pre-patch when SetToFileData is removed
 				GBTabFrameAr[i].button.texture:SetToFileData(icon)
 			else
-				GBTabFrameAr[i].button.texture:SetTexture(icon)
+				icon = tonumber(icon) or icon
+				GBTabFrameAr[i].button.texture:SetTexture(icon) --won't accept texture numbers until 7.0.3
 			end
 			GBTabFrameAr[i]:Show()
 		else
@@ -6811,7 +6869,12 @@ function BankItems_PopulateReagentBank()
 	else
 		-- Reagent Bank hasn't been seen before
 		BankItems_RBFrame.TitleText:SetText(REAGENT_BANK.." - "..gsub(bankPlayerName, "|", L[" of "]).." |cFFFFFFFF"..L["(Not seen before)"])
-		BankItems_RBFrame.infotext:SetFormattedText(L["%s data not found. Please log on this character."]:format(REAGENT_BANK))
+		
+		if bankPlayer == selfPlayer and not IsReagentBankUnlocked() then
+			BankItems_RBFrame.infotext:SetFormattedText(L["%s not unlocked on this character."]:format(REAGENT_BANK))
+		else
+			BankItems_RBFrame.infotext:SetFormattedText(L["%s data not found. Please log on this character."]:format(REAGENT_BANK))
+		end
 		BankItems_RBFrame.infotext:Show()
 		for i = 1, 7 do
 			BankItems_RBFrame.colbg[i]:Hide()
