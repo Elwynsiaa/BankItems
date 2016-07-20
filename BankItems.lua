@@ -6246,22 +6246,21 @@ function BankItems_Hooktooltip(tooltip)
 		i(self, ...)
 		BankItems_AddTooltipData(self)
 	end
-	local j = tooltip.SetTradeSkillItem
-	tooltip.SetTradeSkillItem = function(self, ...)
-		local arg1, arg2 = ...
-		if arg2 then
-			self.BankItems_Link = GetTradeSkillReagentItemLink(arg1, arg2)
-		else
-			self.BankItems_Link = GetTradeSkillItemLink(arg1)
-		end
+	
+	local j = tooltip.SetRecipeReagentItem --tooltip.SetTradeSkillItem removed in 7.0 and replaced with this
+	tooltip.SetRecipeReagentItem = function(self, ...)
+		--GameTooltip:SetRecipeReagentItem(self.selectedRecipeID, reagentButton.reagentIndex);
+		--C_TradeSkillUI.GetRecipeReagentItemLink(recipeID, reagentIndex)
+		self.BankItems_Link = C_TradeSkillUI.GetRecipeReagentItemLink(...)
 		j(self, ...)
 	end
-	local k = tooltip.SetQuestLogItem
+
+	local k = tooltip.SetQuestLogItem --is this still needed in 7.0?
 	tooltip.SetQuestLogItem = function(self, ...)
 		self.BankItems_Link = GetQuestLogItemLink(...)
 		k(self, ...)
 	end
-	local l = tooltip.SetQuestItem
+	local l = tooltip.SetQuestItem --is this still needed in 7.0?
 	tooltip.SetQuestItem = function(self, ...)
 		self.BankItems_Link = GetQuestItemLink(...)
 		l(self, ...)
@@ -6279,19 +6278,24 @@ function BankItems_Hooktooltip(tooltip)
 		n(self, ...)
 		BankItems_AddTooltipData(self)
 	end
-	local o = tooltip.SetGuildBankItem --returns values
+	local o = tooltip.SetGuildBankItem --returns values, need to hook for some recipe items to display counts
 	tooltip.SetGuildBankItem = function(self, ...)
 		self.BankItems_Link = GetGuildBankItemLink(...)
 		return o(self, ...)
 	end
-	local p = tooltip.SetAuctionItem --returns values
+	local p = tooltip.SetAuctionItem --returns values, need to hook for some recipe items to display counts
 	tooltip.SetAuctionItem = function(self, ...)
 		self.BankItems_Link = GetAuctionItemLink(...)
 		return p(self, ...)
 	end
-	local q = tooltip.SetInboxItem --returns values
+	local q = tooltip.SetInboxItem --returns values, need to hook for some recipe items to display counts
 	tooltip.SetInboxItem = function(self, ...)
-		self.BankItems_Link = GetInboxItemLink(...)
+		local arg1, arg2 = ...
+		if arg2 then --2 arguments passed so mail has more than 1 item in it
+			self.BankItems_Link = GetInboxItemLink(arg1, arg2)
+		else --just 1 item in the mail
+			self.BankItems_Link = GetInboxItemLink(arg1, 1)
+		end
 		return q(self, ...)
 	end
 	local r = tooltip.SetMerchantItem
