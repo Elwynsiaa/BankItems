@@ -5539,7 +5539,8 @@ function BankItems_Hook_SendMail(recipient, subject, body)
 		mailItem.recipient = recipient
 		for i = 1, ATTACHMENTS_MAX_SEND do
 			mailItem[i] = mailItem[i] or newTable()
-			local name, _, count = GetSendMailItem(i)
+			local name, _, _, count = GetSendMailItem(i)
+			--local itemName, itemID, itemTexture, stackCount, quality = GetSendMailItem(i);
 			mailItem[i].name, mailItem[i].count = name, count and count > 1 and count or nil
 			mailItem[i].link = GetSendMailItemLink(i)
 			mailItem[i].returned = true
