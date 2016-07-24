@@ -958,7 +958,7 @@ function BankItems_Bag_OnShow(self)
 				bankPlayer.Bag101.outOfDate = bankPlayer.Bag101.TOC >= 70000 and isOutOfDate("7.0.3.1", bankPlayer.Bag101.Ver) or nil
 			end
 			mailVersionChecked = true
-			if bankPlayer.Bag101.outOfDate then
+			if bankPlayer.Bag101 and bankPlayer.Bag101.outOfDate then
 				BankItems_Chat(L["%s data appears out-of-date. Please visit the %s on this character."]:format(MINIMAP_TRACKING_MAILBOX, MINIMAP_TRACKING_MAILBOX))
 			end
 		end
@@ -5039,7 +5039,7 @@ function BankItems_UserDropdown_OnClick(button, playerName, text)
 		bankPlayer.Bag101.outOfDate = bankPlayer.Bag101.TOC >= 70000 and isOutOfDate("7.0.3.1", bankPlayer.Bag101.Ver) or nil
 	end
 	mailVersionChecked = true
-	if bankPlayer.Bag101.outOfDate then
+	if bankPlayer.Bag101 and bankPlayer.Bag101.outOfDate then
 		BankItems_Chat(L["%s data appears out-of-date. Please visit the %s on this character."]:format(MINIMAP_TRACKING_MAILBOX, MINIMAP_TRACKING_MAILBOX))
 	end
 	if not BankItems_Save.reagentBags and BankItems_RBFrame and BankItems_RBFrame:IsVisible() then --update Reagent Bank Frame on character change if not displayed as a bag
