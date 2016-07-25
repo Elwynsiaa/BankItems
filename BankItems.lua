@@ -954,8 +954,8 @@ function BankItems_Bag_OnShow(self)
 	end
 	if self:GetID() == 101 then
 		if not mailVersionChecked then
-			if bankPlayer.Bag101 and bankPlayer.Bag101.TOC then
-				bankPlayer.Bag101.outOfDate = bankPlayer.Bag101.TOC >= 70000 and isOutOfDate("7.0.3.1", bankPlayer.Bag101.Ver) or nil
+			if bankPlayer.Bag101 and bankPlayer.Bag101.TOC and bankPlayer.Bag101.Ver then
+				bankPlayer.Bag101.outOfDate = bankPlayer.Bag101.outOfDate or bankPlayer.Bag101.TOC >= 70000 and isOutOfDate("7.0.3.1", bankPlayer.Bag101.Ver) or nil
 			end
 			mailVersionChecked = true
 			if bankPlayer.Bag101 and bankPlayer.Bag101.outOfDate then
@@ -1255,6 +1255,7 @@ function BankItems_Frame_OnEvent(self, event, ...)
 		BankItems_UpgradeDataToPanda()
 		BankItems_UpgradeDataTo60200()
 		BankItems_UpgradeDataToLegion()
+		BankItems_FixLegionMailCounts()
 		BankItems_Initialize()
 		BankItems_Generate_ItemCache()
 		self:UnregisterEvent(event)
@@ -1265,6 +1266,7 @@ function BankItems_Frame_OnEvent(self, event, ...)
 		BankItems_UpgradeDataToPanda = nil
 		BankItems_UpgradeDataTo60200 = nil
 		BankItems_UpgradeDataToLegion = nil
+		BankItems_FixLegionMailCounts = nil
 		BankItems_Initialize = nil
 
 	elseif event == "VARIABLES_LOADED" then
@@ -2194,7 +2196,7 @@ function BankItems_CreateFrames()
 		GBTabFrameAr[i].button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
 		GBTabFrameAr[i].searchOverlay = GBTabFrameAr[i].button:CreateTexture(nil, "OVERLAY")
 		GBTabFrameAr[i].searchOverlay:SetAllPoints()
-		GBTabFrameAr[i].searchOverlay:SetTexture(0,0,0,0.8)
+		GBTabFrameAr[i].searchOverlay:SetColorTexture(0,0,0,0.8)
 		GBTabFrameAr[i].showOverlay = false
 		if i == 1 then
 			GBTabFrameAr[i]:SetPoint("TOPLEFT", BankItems_GBFrame, "TOPRIGHT", -1, -32)
@@ -2439,7 +2441,7 @@ function BankItems_CreateFrames()
 	BankItems_VoidFrame.bgTint:SetAllPoints()
 	BankItems_VoidFrame.bgTint:SetPoint("TOPLEFT",2,-21)
 	BankItems_VoidFrame.bgTint:SetPoint("BOTTOMRIGHT",-2,2)
-	BankItems_VoidFrame.bgTint:SetTexture(0.302, 0.102, 0.204, 0.5)	
+	BankItems_VoidFrame.bgTint:SetColorTexture(0.302, 0.102, 0.204, 0.5)	
 			
 	-- Line Art background
 	BankItems_VoidFrame.lineArt = BankItems_VoidFrame:CreateTexture(nil, "BACKGROUND")
@@ -2563,22 +2565,22 @@ function BankItems_CreateFrames()
 	end
 	BankItems_VoidFrame.Line1 = BankItems_VoidFrame.StorageFrame:CreateTexture(nil, "ARTWORK")
 	BankItems_VoidFrame.Line1:SetSize(2,342)
-	BankItems_VoidFrame.Line1:SetTexture(0.1451, 0.0941, 0.1373, 0.8)
+	BankItems_VoidFrame.Line1:SetColorTexture(0.1451, 0.0941, 0.1373, 0.8)
 	BankItems_VoidFrame.Line1:SetPoint("TOPLEFT", VoidButtonAr[9], "TOPRIGHT", 6, 6)
 	
 	BankItems_VoidFrame.Line2 = BankItems_VoidFrame.StorageFrame:CreateTexture(nil, "ARTWORK")
 	BankItems_VoidFrame.Line2:SetSize(2,342)
-	BankItems_VoidFrame.Line2:SetTexture(0.1451, 0.0941, 0.1373, 0.8)
+	BankItems_VoidFrame.Line2:SetColorTexture(0.1451, 0.0941, 0.1373, 0.8)
 	BankItems_VoidFrame.Line2:SetPoint("TOPLEFT", VoidButtonAr[25], "TOPRIGHT", 6, 6)
 	
 	BankItems_VoidFrame.Line3 = BankItems_VoidFrame.StorageFrame:CreateTexture(nil, "ARTWORK")
 	BankItems_VoidFrame.Line3:SetSize(2,342)
-	BankItems_VoidFrame.Line3:SetTexture(0.1451, 0.0941, 0.1373, 0.8)
+	BankItems_VoidFrame.Line3:SetColorTexture(0.1451, 0.0941, 0.1373, 0.8)
 	BankItems_VoidFrame.Line3:SetPoint("TOPLEFT", VoidButtonAr[41], "TOPRIGHT", 6, 6)
 	
 	BankItems_VoidFrame.Line4 = BankItems_VoidFrame.StorageFrame:CreateTexture(nil, "ARTWORK")
 	BankItems_VoidFrame.Line4:SetSize(2,342)
-	BankItems_VoidFrame.Line4:SetTexture(0.1451, 0.0941, 0.1373, 0.8)
+	BankItems_VoidFrame.Line4:SetColorTexture(0.1451, 0.0941, 0.1373, 0.8)
 	BankItems_VoidFrame.Line4:SetPoint("TOPLEFT", VoidButtonAr[57], "TOPRIGHT", 6, 6)
 	
 	-- Create the quick search textbox
@@ -2617,7 +2619,7 @@ function BankItems_CreateFrames()
 		VoidTabFrameAr[i].button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square")
 		VoidTabFrameAr[i].searchOverlay = VoidTabFrameAr[i].button:CreateTexture(nil, "OVERLAY")
 		VoidTabFrameAr[i].searchOverlay:SetAllPoints()
-		VoidTabFrameAr[i].searchOverlay:SetTexture(0,0,0,0.8)
+		VoidTabFrameAr[i].searchOverlay:SetColorTexture(0,0,0,0.8)
 		VoidTabFrameAr[i].showOverlay = false
 		if i == 1 then
 			VoidTabFrameAr[i]:SetPoint("TOPLEFT", BankItems_VoidFrame, "TOPRIGHT", -1, -32)
@@ -3326,6 +3328,39 @@ function BankItems_UpgradeDataToLegion()
 		end
 	end
 	BankItems_Save.Upgraded = 7
+end
+
+-- Fix itemID stored as counts in mail post Legion update
+function BankItems_FixLegionMailCounts()
+	if TOC < 70000 then return end
+	if not BankItems_Save then return end
+	if BankItems_Save.Upgraded and BankItems_Save.Upgraded >= 7.03 then return end
+
+	local itemID, count
+	for key, value in pairs(BankItems_Save) do
+		itemID = nil
+		count = nil
+		if type(value) == "table" and key ~= "Behavior" and key ~= "Behavior2" then
+			if value.Bag101 and value.Bag101.TOC and value.Bag101.TOC >= 70000 and value.Bag101.Ver and isOutOfDate("7.0.3.2", value.Bag101.Ver) then
+				for bagItem = 0, value.Bag101.size or #value.Bag101 do
+					if value.Bag101[bagItem] then
+						if value.Bag101[bagItem].link and type(value.Bag101[bagItem].link) == "string" then
+							itemID = tonumber(strmatch(value.Bag101[bagItem].link, "item:(%d+)"))
+							count = value.Bag101[bagItem].count and tonumber(value.Bag101[bagItem].count) or nil
+							if count and count > 200 and count == itemID then
+								value.Bag101[bagItem].count = nil
+								--set item count to nil (1) if count is over the standard max stack of 200 and the count is equal the the items own itemID
+								--this means the data was affected by the legion updates and had the itemID stored as the sent/received count
+								value.Bag101.outOfDate = true --a possible error was found and adjusted so flag mail data as out of date for this character
+							end
+						end
+					end
+				end
+			
+			end
+		end
+	end
+	BankItems_Save.Upgraded = 7.03
 end
 
 function BankItems_SlashHandler(message)
@@ -4755,6 +4790,7 @@ function BankItems_FilterBags()
 						VoidTabFrameAr[tab].searchOverlay:Show()
 					end
 				end
+				
 				if BagButtonAr[104].showOverlay then
 					BagButtonAr[104].searchOverlay:Show()
 				end
@@ -5029,14 +5065,14 @@ function BankItems_UserDropdown_OnClick(button, playerName, text)
 	BankItems_Frame_OnHide()
 	BankItems_PopulateFrame()
 	if not BankItems_Save.voidBags and BankItems_VoidFrame and BankItems_VoidFrame:IsVisible() then --update Void Storage Frame on character change if not displayed as a bag
-		if bankPlayer.Bag104 then
+		if bankPlayer.Bag104 and bankPlayer.Bag104.Ver then
 			bankPlayer.Bag104.outOfDate = isOutOfDate("6.2.0.1", bankPlayer.Bag104.Ver)
 		end
 		voidVersionChecked = true
 		BankItems_PopulateVoidStorage(BankItems_VoidFrame.currentTab)
 	end
-	if bankPlayer.Bag101 and bankPlayer.Bag101.TOC then
-		bankPlayer.Bag101.outOfDate = bankPlayer.Bag101.TOC >= 70000 and isOutOfDate("7.0.3.1", bankPlayer.Bag101.Ver) or nil
+	if bankPlayer.Bag101 and bankPlayer.Bag101.TOC and bankPlayer.Bag101.Ver then
+		bankPlayer.Bag101.outOfDate = bankPlayer.Bag101.outOfDate or bankPlayer.Bag101.TOC >= 70000 and isOutOfDate("7.0.3.1", bankPlayer.Bag101.Ver) or nil
 	end
 	mailVersionChecked = true
 	if bankPlayer.Bag101 and bankPlayer.Bag101.outOfDate then
