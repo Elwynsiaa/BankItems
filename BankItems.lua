@@ -405,6 +405,13 @@ BankItems_TooltipCache = {} -- table, contains a cache of tooltip lines that hav
 BankItems_FactionCache = {} -- table, contains a cache of player faction info
 BankItems_GFactionCache = {} -- table, contains a cache of guild faction info
 local filterSearchText = ""  -- filter text
+local function strVerToIntVer(stringVer) --convert version text to an integer for easier comparison
+	if not stringVer then return end
+	local a,b,c,d = strsplit(".", stringVer)	
+	--6.2.0.1 = 6.02.00.01 = 6020001
+	return a*1000000+b*10000+c*100+d
+end
+
 
 -- Cataclysm and backwards compatibility
 local TOC = select(4, GetBuildInfo())
@@ -417,6 +424,7 @@ L[" of "] = " "..L["of"].." "
 -- Some constants
 local BANKITEMS_VERSION = GetAddOnMetadata("BankItems", "Version")
 local BANKITEMS_VERSIONTEXT	= "BankItems v"..BANKITEMS_VERSION
+BANKITEMS_VERSION = strVerToIntVer(BANKITEMS_VERSION) --convert BANKITEMS_VERSION to an integer after saving BANKITEMS_VERSIONTEXT constant
 local BANKITEMS_BOTTOM_SCREEN_LIMIT	= 80 -- Pixels from bottom not to overlap BankItem bags
 local BANKITEMS_UCFA = updateContainerFrameAnchors	-- Remember Blizzard's UCFA for NON-SAFE replacement
 local BAGNUMBERS = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 100, 101, 102, 103, 104, 105} -- List of bag numbers used internally by BankItems
@@ -485,7 +493,7 @@ local GetMoney, IsReagentBankUnlocked = GetMoney, IsReagentBankUnlocked
 local GetGuildBankTabInfo, GetGuildBankItemInfo, GetGuildBankItemLink = GetGuildBankTabInfo, GetGuildBankItemInfo, GetGuildBankItemLink
 local GetInboxHeaderInfo, GetInboxItem, GetInboxItemLink = GetInboxHeaderInfo, GetInboxItem, GetInboxItemLink
 local GetMerchantItemCostItem, GetBackpackCurrencyInfo, GetAuctionItemLink = GetMerchantItemCostItem, GetBackpackCurrencyInfo, GetAuctionItemLink
-local GetTradeSkillReagentItemLink, GetTradeSkillItemLink, GetQuestLogItemLink, GetQuestItemLink = GetTradeSkillReagentItemLink, GetTradeSkillItemLink, GetQuestLogItemLink, GetQuestItemLink
+local GetRecipeReagentItemLink, GetQuestLogItemLink, GetQuestItemLink = C_TradeSkillUI.GetRecipeReagentItemLink, GetQuestLogItemLink, GetQuestItemLink
 local GetItemIcon, GetItemInfo, GetItemCount = GetItemIcon, GetItemInfo, GetItemCount
 local GetPetInfoBySpeciesID = C_PetJournal.GetPetInfoBySpeciesID
 local ShowInspectCursor, ResetCursor, GetMouseFocus, IsControlKeyDown = ShowInspectCursor, ResetCursor, GetMouseFocus, IsControlKeyDown
@@ -589,36 +597,6 @@ BINDING_NAME_TOGGLEBANKITEMSBANK	= L["Toggle BankItems and all Bank Bags"]
 BINDING_NAME_TOGGLEBANKITEMSGUILDBANK	= L["Toggle BankItems Guild Bank"]
 
 -------------------------------------------------
-local function isOutOfDate(minVers, compVer)
-	if not compVer then return true end
-	local a,b,c,d = strsplit(".", minVers)
-	local e,f,g,h = strsplit(".", compVer)
-	a, b, c, d = tonumber(a), tonumber(b), tonumber(c), tonumber(d) --must convert to numbers or else something like "2" < "10" will return false
-	e, f, g, h = tonumber(e), tonumber(f), tonumber(g), tonumber(h)
-	if e < a then
-		return true
-	elseif e == a then
-		if f < b then
-			return true
-		elseif f == b then
-			if g < c then
-				return true
-			elseif g == c then
-				if h < d then
-					return true
-				else
-					return nil
-				end
-			else
-				return nil
-			end
-		else
-			return nil
-		end
-	else
-		return nil
-	end
-end
 
 -------------------------------------------------
 -- OnFoo scripts of the various widget
@@ -929,7 +907,7 @@ function BankItems_Bag_OnClick(self, button)
 			updateContainerFrameAnchors()
 		end
 		bagFrame:Show()
-		PlaySound("igBackPackOpen")
+		PlaySound(862)
 		bagFrame:Raise();
 	end
 end
@@ -944,7 +922,7 @@ function BankItems_Bag_OnShow(self)
 	if self:GetID() == 104 then
 		if not voidVersionChecked then
 			if bankPlayer.Bag104 then
-				bankPlayer.Bag104.outOfDate = isOutOfDate("6.2.0.1", bankPlayer.Bag104.Ver)
+				bankPlayer.Bag104.outOfDate = (bankPlayer.Bag104.VerNum or 0) < 6020001
 			end
 			voidVersionChecked = true
 			if bankPlayer.Bag104.outOfDate then
@@ -954,8 +932,8 @@ function BankItems_Bag_OnShow(self)
 	end
 	if self:GetID() == 101 then
 		if not mailVersionChecked then
-			if bankPlayer.Bag101 and bankPlayer.Bag101.TOC and bankPlayer.Bag101.Ver then
-				bankPlayer.Bag101.outOfDate = bankPlayer.Bag101.outOfDate or bankPlayer.Bag101.TOC >= 70000 and isOutOfDate("7.0.3.1", bankPlayer.Bag101.Ver) or nil
+			if bankPlayer.Bag101 and bankPlayer.Bag101.TOC and bankPlayer.Bag101.VerNum then
+				bankPlayer.Bag101.outOfDate = bankPlayer.Bag101.outOfDate or bankPlayer.Bag101.TOC >= 70000 and bankPlayer.Bag101.VerNum < 7000301 or nil
 			end
 			mailVersionChecked = true
 			if bankPlayer.Bag101 and bankPlayer.Bag101.outOfDate then
@@ -976,7 +954,7 @@ function BankItems_Bag_OnHide(self)
 		tDeleteItem(ContainerFrame1.bags, self:GetName())	-- defined in UIParent.lua
 		updateContainerFrameAnchors()
 	end
-	PlaySound("igBackPackClose")
+	PlaySound(863)
 end
 
 function BankItems_BagItem_OnEnter(self)
@@ -1121,12 +1099,12 @@ function BankItems_Frame_OnShow(self)
 	BankItems_GBFrame:SetScript("OnUpdate", nil) --only want one of the BankItems_Frame_CursorUpdate firing at a time
 	BankItems_CreateFrames()
 	BankItems_Frame:SetUserPlaced(nil)	-- Temporary
-	PlaySound("igMainMenuOpen")
+	PlaySound(850)
 	BankItems_PopulateFrame()
 end
 
 function BankItems_Frame_OnHide(self)
-	PlaySound("igMainMenuOpen")
+	PlaySound(850)
 	for _, i in ipairs(BAGNUMBERS) do
 		if BagContainerAr[i] then
 			BagContainerAr[i]:Hide()
@@ -1174,6 +1152,7 @@ function BankItems_Frame_OnEvent(self, event, ...)
 		BankItems_SaveZone()
 	elseif event == "PLAYER_ENTERING_WORLD" then
 		BankItems_SaveInvItems()
+		BankItems_SaveReagentBank()
 		BankItems_SaveMoney()
 		BankItems_SaveZone()
 		BankItems_SaveFaction()
@@ -1255,7 +1234,6 @@ function BankItems_Frame_OnEvent(self, event, ...)
 		BankItems_UpgradeDataToPanda()
 		BankItems_UpgradeDataTo60200()
 		BankItems_UpgradeDataToLegion()
-		BankItems_FixLegionMailCounts()
 		BankItems_Initialize()
 		BankItems_Generate_ItemCache()
 		self:UnregisterEvent(event)
@@ -1266,7 +1244,6 @@ function BankItems_Frame_OnEvent(self, event, ...)
 		BankItems_UpgradeDataToPanda = nil
 		BankItems_UpgradeDataTo60200 = nil
 		BankItems_UpgradeDataToLegion = nil
-		BankItems_FixLegionMailCounts = nil
 		BankItems_Initialize = nil
 
 	elseif event == "VARIABLES_LOADED" then
@@ -1421,11 +1398,11 @@ function BankItems_GBFrame_OnShow()
 		BankItems_GBFrame.infotext:Show()
 		BankItems_GuildDropdownText:SetText("")
 	end
-	PlaySound("GuildVaultOpen")
+	PlaySound(12188)
 end
 
 function BankItems_GBFrame_OnHide()
-	PlaySound("GuildVaultClose")
+	PlaySound(12189)
 end
 
 function BankItems_GBFrame_OnEvent(self, event, ...)
@@ -1494,12 +1471,12 @@ function BankItems_RBFrame_OnShow()
 	BankItems_CreateFrames()
 	BankItems_RBFrame:SetUserPlaced(nil)	-- Temporary
 	BankItems_PopulateReagentBank()
-	PlaySound("igMainMenuOpen")
+	PlaySound(850)
 	BagButtonAr[105].HighlightTexture:Show()
 end
 
 function BankItems_RBFrame_OnHide()
-	PlaySound("igMainMenuClose")
+	PlaySound(851)
 	BagButtonAr[105].HighlightTexture:Hide()
 end
 
@@ -1531,17 +1508,17 @@ function BankItems_VoidFrame_OnShow()
 
 	if not voidVersionChecked then
 		if bankPlayer.Bag104 then
-			bankPlayer.Bag104.outOfDate = isOutOfDate("6.2.0.1", bankPlayer.Bag104.Ver)
+			bankPlayer.Bag104.outOfDate = (bankPlayer.Bag104.VerNum or 0) < 6020001
 		end
 		voidVersionChecked = true
 	end
 	BankItems_PopulateVoidStorage(BankItems_VoidFrame.currentTab)
-	PlaySound("UI_EtherealWindow_Open")
+	PlaySound(25716)
 	BagButtonAr[104].HighlightTexture:Show()
 end
 
 function BankItems_VoidFrame_OnHide()
-	PlaySound("UI_EtherealWindow_Close")
+	PlaySound(25717)
 	BagButtonAr[104].HighlightTexture:Hide()
 end
 
@@ -1892,11 +1869,11 @@ function BankItems_CreateFrames()
 	BankItems_ShowAllRealms_Check:SetScript("OnClick", function(self)
 		BankItems_Save.ShowAllRealms = self:GetChecked()
 		if BankItems_Save.ShowAllRealms then
-			PlaySound("igMainMenuOptionCheckBoxOff")
+			PlaySound(857)
 			BlizzardOptionsPanel_CheckButton_Disable(BankItems_ShowOppositeFaction_Check)
 			BlizzardOptionsPanel_CheckButton_Disable(BankItems_ShowOppositeFaction_GBCheck)
 		else
-			PlaySound("igMainMenuOptionCheckBoxOn")
+			PlaySound(856)
 			BlizzardOptionsPanel_CheckButton_Enable(BankItems_ShowOppositeFaction_Check)
 			BlizzardOptionsPanel_CheckButton_Enable(BankItems_ShowOppositeFaction_GBCheck)
 		end
@@ -1920,9 +1897,9 @@ function BankItems_CreateFrames()
 	BankItems_ShowOppositeFaction_Check:SetScript("OnClick", function(self)
 		BankItems_Save.ShowOppositeFaction = self:GetChecked()
 		if BankItems_Save.ShowOppositeFaction then
-			PlaySound("igMainMenuOptionCheckBoxOff")
+			PlaySound(857)
 		else
-			PlaySound("igMainMenuOptionCheckBoxOn")
+			PlaySound(856)
 		end
 		BankItems_UserDropdownGenerateKeys(sortedKeys, BankItems_Save)
 		BankItems_UpdateMoney()
@@ -2227,11 +2204,11 @@ function BankItems_CreateFrames()
 	BankItems_ShowAllRealms_GBCheck:SetScript("OnClick", function(self)
 		BankItems_Save.ShowAllRealms = self:GetChecked()
 		if BankItems_Save.ShowAllRealms then
-			PlaySound("igMainMenuOptionCheckBoxOff")
+			PlaySound(857)
 			BlizzardOptionsPanel_CheckButton_Disable(BankItems_ShowOppositeFaction_Check)
 			BlizzardOptionsPanel_CheckButton_Disable(BankItems_ShowOppositeFaction_GBCheck)
 		else
-			PlaySound("igMainMenuOptionCheckBoxOn")
+			PlaySound(856)
 			BlizzardOptionsPanel_CheckButton_Enable(BankItems_ShowOppositeFaction_Check)
 			BlizzardOptionsPanel_CheckButton_Enable(BankItems_ShowOppositeFaction_GBCheck)
 		end
@@ -2253,9 +2230,9 @@ function BankItems_CreateFrames()
 	BankItems_ShowOppositeFaction_GBCheck:SetScript("OnClick", function(self)
 		BankItems_Save.ShowOppositeFaction = self:GetChecked()
 		if BankItems_Save.ShowOppositeFaction then
-			PlaySound("igMainMenuOptionCheckBoxOff")
+			PlaySound(857)
 		else
-			PlaySound("igMainMenuOptionCheckBoxOn")
+			PlaySound(856)
 		end
 		BankItems_UserDropdownGenerateKeys(sortedKeys, BankItems_Save)
 		BankItems_UpdateMoney()
@@ -3136,14 +3113,14 @@ function BankItems_UpgradeDataToPanda()
 end
 
 function BankItems_UpgradeDataTo60200()
-	--5.0.1 old = item:itemID:enchant:gemID1:gemID2:gemID3:gemID4:suffixID:uniqueID:linkLevel:reforgeId:upgradeID     11 : sections
-	--6.0   old = item:itemID:enchant:gemID1:gemID2:gemID3:gemID4:suffixID:uniqueID:linkLevel:upgradeID:instanceDifficultyID:numBonusIDs:bonusID1:bonusID2:...     min 12 : sections, reforgeId removed, instanceDifficultyID and numBonusIDs added plus varibable number of bonusID sections
-	--6.2   new = item:itemID:enchant:gemID1:gemID2:gemID3:gemID4:suffixID:uniqueID:linkLevel:specializationID:upgradeTypeID:instanceDifficultyID:numBonusIDs:bonusID1:bonusID2:...:upgradeID      min 13 : sections,if upgradeTypeID is 4 then UpgradeID from pre 6.2 is moved after all bonusIDs (can be left off without creating lua errors) - only upgradeTypeID before 6.2 appears to be the MoP ilvl upgrading
+	--5.0.1 old = item:itemID:enchant:gemID1:gemID2:gemID3:gemID4:suffixID:uniqueID:linkLevel:reforgeId:upgradeValue     11 : sections
+	--6.0   old = item:itemID:enchant:gemID1:gemID2:gemID3:gemID4:suffixID:uniqueID:linkLevel:upgradeValue:instanceDifficultyID:numBonusIDs:bonusID1:bonusID2:...     min 12 : sections, reforgeId removed, instanceDifficultyID and numBonusIDs added plus varibable number of bonusID sections
+	--6.2   new = item:itemID:enchant:gemID1:gemID2:gemID3:gemID4:suffixID:uniqueID:linkLevel:specializationID:upgradeTypeID:instanceDifficultyID:numBonusIDs:bonusID1:bonusID2:...:upgradeValue      min 13 : sections,if upgradeTypeID is 4 then UpgradeID from pre 6.2 is moved after all bonusIDs (can be left off without creating lua errors) - only upgradeTypeID before 6.2 appears to be the MoP ilvl upgrading
 	if TOC < 60200 then return end
 	if not BankItems_Save then return end
 	if BankItems_Save.Upgraded and BankItems_Save.Upgraded >= 6.2 then return end
 
-	local _, bagString, partCount, numBonusIDs, upgradeID
+	local _, bagString, partCount, numBonusIDs, upgradeValue
 	for key, value in pairs(BankItems_Save) do
 		if type(value) == "table" and key ~= "Behavior" and key ~= "Behavior2" then
 			if not value.bankTOC or value.bankTOC < 60200 then
@@ -3153,9 +3130,9 @@ function BankItems_UpgradeDataTo60200()
 							_, partCount = gsub(value[num].link,"(:[-%d]+)","%1") --count the number of non-name : sections in the link
 							numBonusIDs = tonumber(value[num].link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-)[:|]")) or 0
 							if partCount < 12 then --still MoP data
-								upgradeID =  tonumber(value[num].link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-)[:|]"))
-								if upgradeID and upgradeID ~= 0 then
-									value[num].link = gsub(value[num].link, "(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-)(:[-%d]-)(:[-%d]-)|h","%1:0:4:0:0%3|h") --insert specializationID placeholder of 0, set upgradeTypeID to 4, and place upgradeID after numBonusIDs
+								upgradeValue =  tonumber(value[num].link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-)[:|]"))
+								if upgradeValue and upgradeValue ~= 0 then
+									value[num].link = gsub(value[num].link, "(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-)(:[-%d]-)(:[-%d]-)|h","%1:0:4:0:0%3|h") --insert specializationID placeholder of 0, set upgradeTypeID to 4, and place upgradeValue after numBonusIDs
 								else
 									value[num].link = gsub(value[num].link, "(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-)(:[-%d]-)(:[-%d]-)|h","%1:0:0:0:0|h") --insert specializationID placeholder of 0
 								end
@@ -3166,10 +3143,10 @@ function BankItems_UpgradeDataTo60200()
 									value[num].link =  gsub(value[num].link, "(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-):","%1:0:") --insert specializationID placeholder of 0
 								end
 								_, partCount = gsub(value[num].link,"(:[-%d]+)","%1")
-								upgradeID, numBonusIDs = value[num].link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:([-%d]-)[:|]")
-								upgradeID, numBonusIDs = tonumber(upgradeID), tonumber(numBonusIDs)
-								if upgradeID and upgradeID ~= 0 and upgradeID ~= 4 and partCount < numBonusIDs + 14 then --if upgradeID is now something other than 0 or 4 then check partCount to determine if this is an upgradeTypeID or an upgradeID that needs to move
-									--move upgradeID to the new location and set upgradeTypeID to 4
+								upgradeValue, numBonusIDs = value[num].link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:([-%d]-)[:|]")
+								upgradeValue, numBonusIDs = tonumber(upgradeValue), tonumber(numBonusIDs)
+								if upgradeValue and upgradeValue ~= 0 and upgradeValue ~= 4 and partCount < numBonusIDs + 14 then --if upgradeValue is now something other than 0 or 4 then check partCount to determine if this is an upgradeTypeID or an upgradeValue that needs to move
+									--move upgradeValue to the new location and set upgradeTypeID to 4
 									value[num].link = gsub(value[num].link,"(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-):([-%d]-):(.-)(|h%[)", "%1:4:%3:%2%4")
 								end
 							end
@@ -3193,7 +3170,7 @@ function BankItems_UpgradeDataTo60200()
 							_, partCount = gsub(value[bagString].link,"(:[-%d]+)","%1")
 							numBonusIDs = tonumber(value[bagString].link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-)[:|]")) or 0
 							if partCount < 12 then
-								value[bagString].link = gsub(value[bagString].link, "(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-)(:[-%d]-)(:[-%d]-)|h","%1:0:0:0:0|h") --bags so no need to worry about upgradeIDs or bonusIDs
+								value[bagString].link = gsub(value[bagString].link, "(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-)(:[-%d]-)(:[-%d]-)|h","%1:0:0:0:0|h") --bags so no need to worry about upgradeValues or bonusIDs
 							else
 								if not numBonusIDs or numBonusIDs > 15 or partCount < numBonusIDs + 13 then
 									value[bagString].link =  gsub(value[bagString].link, "(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-):","%1:0:")
@@ -3206,8 +3183,8 @@ function BankItems_UpgradeDataTo60200()
 									_, partCount = gsub(value[bagString][bagItem].link,"(:[-%d]+)","%1")
 									numBonusIDs = tonumber(value[bagString][bagItem].link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-)[:|]")) or 0
 									if partCount < 12 then
-										upgradeID =  tonumber(value[bagString][bagItem].link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-)[:|]"))
-										if upgradeID and upgradeID ~= 0 then
+										upgradeValue =  tonumber(value[bagString][bagItem].link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-)[:|]"))
+										if upgradeValue and upgradeValue ~= 0 then
 											value[bagString][bagItem].link = gsub(value[bagString][bagItem].link, "(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-)(:[-%d]-)(:[-%d]-)|h","%1:0:4:0:0%3|h")
 										else
 											value[bagString][bagItem].link = gsub(value[bagString][bagItem].link, "(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-)(:[-%d]-)(:[-%d]-)|h","%1:0:0:0:0|h")
@@ -3217,9 +3194,9 @@ function BankItems_UpgradeDataTo60200()
 											value[bagString][bagItem].link =  gsub(value[bagString][bagItem].link, "(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-):","%1:0:")
 										end
 										_, partCount = gsub(value[bagString][bagItem].link,"(:[-%d]+)","%1")
-										upgradeID, numBonusIDs = value[bagString][bagItem].link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:([-%d]-)[:|]")
-										upgradeID, numBonusIDs = tonumber(upgradeID), tonumber(numBonusIDs)
-										if upgradeID and upgradeID ~= 0 and upgradeID ~= 4 and partCount < numBonusIDs + 14 then
+										upgradeValue, numBonusIDs = value[bagString][bagItem].link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:([-%d]-)[:|]")
+										upgradeValue, numBonusIDs = tonumber(upgradeValue), tonumber(numBonusIDs)
+										if upgradeValue and upgradeValue ~= 0 and upgradeValue ~= 4 and partCount < numBonusIDs + 14 then
 											value[bagString][bagItem].link = gsub(value[bagString][bagItem].link,"(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-):([-%d]-):(.-)(|h%[)", "%1:4:%3:%2%4")
 										end
 									end
@@ -3241,8 +3218,8 @@ function BankItems_UpgradeDataTo60200()
 							_, partCount = gsub(value[i][j].link,"(:[-%d]+)","%1")
 							numBonusIDs = tonumber(value[i][j].link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-)[:|]")) or 0
 							if partCount < 12 then
-								upgradeID =  tonumber(value[i][j].link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-)[:|]"))
-								if upgradeID and upgradeID ~= 0 then
+								upgradeValue =  tonumber(value[i][j].link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-)[:|]"))
+								if upgradeValue and upgradeValue ~= 0 then
 									value[i][j].link = gsub(value[i][j].link, "(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-)(:[-%d]-)(:[-%d]-)|h","%1:0:4:0:0%3|h")
 								else
 									value[i][j].link = gsub(value[i][j].link, "(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-)(:[-%d]-)(:[-%d]-)|h","%1:0:0:0:0|h")
@@ -3252,9 +3229,9 @@ function BankItems_UpgradeDataTo60200()
 									value[i][j].link =  gsub(value[i][j].link, "(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-):","%1:0:")
 								end
 								_, partCount = gsub(value[i][j].link,"(:[-%d]+)","%1")
-								upgradeID, numBonusIDs = value[i][j].link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:([-%d]-)[:|]")
-								upgradeID, numBonusIDs = tonumber(upgradeID), tonumber(numBonusIDs)	
-								if upgradeID and upgradeID ~= 0 and upgradeID ~= 4 and partCount < numBonusIDs + 14 then
+								upgradeValue, numBonusIDs = value[i][j].link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:([-%d]-)[:|]")
+								upgradeValue, numBonusIDs = tonumber(upgradeValue), tonumber(numBonusIDs)	
+								if upgradeValue and upgradeValue ~= 0 and upgradeValue ~= 4 and partCount < numBonusIDs + 14 then
 									value[i][j].link = gsub(value[i][j].link,"(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-):([-%d]-):(.-)(|h%[)", "%1:4:%3:%2%4")
 								end
 							end
@@ -3268,13 +3245,14 @@ function BankItems_UpgradeDataTo60200()
 end
 
 -- Removal of lone 0's from item links (e.g. :0:0:0: = ::::)
+-- Fix itemID stored as counts in mail post Legion update
+-- Convert stored BankItems versions to comparable numbers instead of text
 function BankItems_UpgradeDataToLegion()
 	if TOC < 70000 then return end
 	if not BankItems_Save then return end
-	if BankItems_Save.Upgraded and BankItems_Save.Upgraded >= 7 then return end
-
-
-	local _, bagString
+	if BankItems_Save.Upgraded and BankItems_Save.Upgraded >= 7.2 then return end
+	local strrep = strrep
+	local _, bagString, upgradeTypeID, numBonusIDs, bonusAndUpgrade
 	for key, value in pairs(BankItems_Save) do
 		if type(value) == "table" and key ~= "Behavior" and key ~= "Behavior2" then
 			if not value.bankTOC or value.bankTOC < 70000 then
@@ -3282,9 +3260,26 @@ function BankItems_UpgradeDataToLegion()
 					if value[num] then
 						if value[num].link and value[num].link:find("item:%d+") then
 							value[num].link = gsub(value[num].link, ":0", ":")
+							--item:itemID:enchant:gemID1:gemID2:gemID3:gemID4:suffixID:uniqueID:linkLevel:specializationID:upgradeTypeID:instanceDifficultyID:numBonusIDs:bonusID1:bonusID2:...(:upgradeValue):unknown1:unknown2:unknown3
+							upgradeTypeID, numBonusIDs = value[num].link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:([-%d]-)[:|]")
+							upgradeTypeID = upgradeTypeID and tonumber(upgradeTypeID) or 0
+							numBonusIDs = numBonusIDs and tonumber(numBonusIDs) or 0
+							if upgradeTypeID == 0 then --no upgradeValue in this string
+								numBonusIDs = numBonusIDs - 1 --reduce numBonusIDs count by 1 so the string pattern below doesn't trying looking for an upgradeValue
+							end
+							bonusAndUpgrade = strrep(":[-%d]-",numBonusIDs+1) -- +1 for upgradeValue
+							if not value[num].link:find("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-"..bonusAndUpgrade..":[-%d]-:[-%d]-:[-%d]-|") then
+								value[num].link = gsub(value[num].link, "(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-"..bonusAndUpgrade..")|", "%1:::|")
+							end
 						end
 					end
 				end
+			end
+			if value.Ver and BankItems_Save.Upgraded <= 7.1 then --convert character version numbers, type accepts nil values so no nil check needed
+				value.VerNum = strVerToIntVer(value.Ver)
+			end
+			if value.bankVer and BankItems_Save.Upgraded <= 7.1 then --convert bank version numbers
+				value.bankVerNum = strVerToIntVer(value.bankVer)
 			end
 			local TOC
 			for _, bagNum in ipairs(BAGNUMBERS) do
@@ -3296,15 +3291,57 @@ function BankItems_UpgradeDataToLegion()
 				else --everything else
 					TOC = value.TOC
 				end
-				if not TOC or TOC < 70000 then
-					if value[bagString] then
+				if value[bagString] then
+					if not TOC or TOC < 70000 or bagNum == 105 then --no need to update if seen with a version of BankItems that recorded the 7.0.3 TOC unless it is the reagent bank since that may not have saved at login with older BankItems versions
 						if value[bagString].link and value[bagString].link:find("item:%d+") then
 							value[bagString].link = gsub(value[bagString].link, ":0", ":") --bags
+							upgradeTypeID, numBonusIDs = value[bagString].link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:([-%d]-)[:|]")
+							upgradeTypeID = upgradeTypeID and tonumber(upgradeTypeID) or 0
+							numBonusIDs = numBonusIDs and tonumber(numBonusIDs) or 0
+							if upgradeTypeID == 0 then --no upgradeValue in this string
+								numBonusIDs = numBonusIDs - 1 --reduce numBonusIDs count by 1 so the string pattern below doesn't trying looking for an upgradeValue
+							end
+							bonusAndUpgrade = strrep(":[-%d]-",numBonusIDs+1)
+							if not value[bagString].link:find("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-"..bonusAndUpgrade..":[-%d]-:[-%d]-:[-%d]-|") then
+								value[bagString].link = gsub(value[bagString].link, "(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-"..bonusAndUpgrade..")|", "%1:::|")
+							end
 						end
 						for bagItem = 0, value[bagString].realSize or max(value[bagString].size or 0, #value[bagString]) do
 							if value[bagString][bagItem] then
 								if type(value[bagString][bagItem].link) == "string" and value[bagString][bagItem].link:find("item:%d+") then
 									value[bagString][bagItem].link = gsub(value[bagString][bagItem].link, ":0", ":")
+									upgradeTypeID, numBonusIDs = value[bagString][bagItem].link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:([-%d]-)[:|]")
+									upgradeTypeID = upgradeTypeID and tonumber(upgradeTypeID) or 0
+									numBonusIDs = numBonusIDs and tonumber(numBonusIDs) or 0
+									if upgradeTypeID == 0 then --no upgradeValue in this string
+										numBonusIDs = numBonusIDs - 1 --reduce numBonusIDs count by 1 so the string pattern below doesn't trying looking for an upgradeValue
+									end
+									bonusAndUpgrade = strrep(":[-%d]-",numBonusIDs+1)
+									if not value[bagString][bagItem].link:find("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-"..bonusAndUpgrade..":[-%d]-:[-%d]-:[-%d]-|") then
+										value[bagString][bagItem].link = gsub(value[bagString][bagItem].link, "(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-"..bonusAndUpgrade..")|", "%1:::|")
+									end
+								end
+							end
+						end
+					end
+					if value[bagString].Ver and BankItems_Save.Upgraded <= 7.1 then --convert bag type version numbers
+						value[bagString].VerNum = strVerToIntVer(value[bagString].Ver)
+					end
+				end
+			end
+			if value.Bag101 then --Fix itemID stored as counts in mail post Legion update 
+				local itemID, count
+				if BankItems_Save.Upgraded and BankItems_Save.Upgraded < 7.03 and value.Bag101.TOC and value.Bag101.TOC >= 70000 and value.Bag101.VerNum and value.Bag101.VerNum < 7000302 then
+					for bagItem = 0, value.Bag101.size or #value.Bag101 do
+						if value.Bag101[bagItem] then
+							if value.Bag101[bagItem].link and type(value.Bag101[bagItem].link) == "string" then
+								itemID = tonumber(strmatch(value.Bag101[bagItem].link, "item:(%d+)"))
+								count = value.Bag101[bagItem].count and tonumber(value.Bag101[bagItem].count) or nil
+								if count and count > 200 and count % itemID == 0 then
+									value.Bag101[bagItem].count = nil
+									--set item count to nil (1) if count is over the standard max stack of 200 and the count is a multiple of the items itemID
+									--this means the data was affected by the legion updates and had the itemID stored as the sent/received count
+									value.Bag101.outOfDate = true --a possible error was found and adjusted so flag mail data as out of date for this character
 								end
 							end
 						end
@@ -3314,53 +3351,38 @@ function BankItems_UpgradeDataToLegion()
 		end
 	end
 	for key, value in pairs(BankItems_SaveGuild) do
+		if value.Ver and BankItems_Save.Upgraded <= 7.1 then --convert character version numbers
+			value.VerNum = strVerToIntVer(value.Ver)
+		end
 		for i = 1, MAX_GUILDBANK_TABS do
 			--if value[i] then
-			if value[i] and (not value[i].TOC or value[i].TOC < 70000) then
-				for j = 1, 98 do
-					if value[i][j] then
-						if value[i][j].link and value[i][j].link:find("item:%d+") then
-							value[i][j].link = gsub(value[i][j].link, ":0", ":")
-						end
-					end
+			if value[i] then
+				if value[i].Ver and BankItems_Save.Upgraded <= 7.1 then --convert gbank version numbers
+					value[i].VerNum = strVerToIntVer(value[i].Ver)
 				end
-			end
-		end
-	end
-	BankItems_Save.Upgraded = 7
-end
-
--- Fix itemID stored as counts in mail post Legion update
-function BankItems_FixLegionMailCounts()
-	if TOC < 70000 then return end
-	if not BankItems_Save then return end
-	if BankItems_Save.Upgraded and BankItems_Save.Upgraded >= 7.03 then return end
-
-	local itemID, count
-	for key, value in pairs(BankItems_Save) do
-		itemID = nil
-		count = nil
-		if type(value) == "table" and key ~= "Behavior" and key ~= "Behavior2" then
-			if value.Bag101 and value.Bag101.TOC and value.Bag101.TOC >= 70000 and value.Bag101.Ver and isOutOfDate("7.0.3.2", value.Bag101.Ver) then
-				for bagItem = 0, value.Bag101.size or #value.Bag101 do
-					if value.Bag101[bagItem] then
-						if value.Bag101[bagItem].link and type(value.Bag101[bagItem].link) == "string" then
-							itemID = tonumber(strmatch(value.Bag101[bagItem].link, "item:(%d+)"))
-							count = value.Bag101[bagItem].count and tonumber(value.Bag101[bagItem].count) or nil
-							if count and count > 200 and count == itemID then
-								value.Bag101[bagItem].count = nil
-								--set item count to nil (1) if count is over the standard max stack of 200 and the count is equal the the items own itemID
-								--this means the data was affected by the legion updates and had the itemID stored as the sent/received count
-								value.Bag101.outOfDate = true --a possible error was found and adjusted so flag mail data as out of date for this character
+				if not value[i].TOC or value[i].TOC < 70000 then
+					for j = 1, 98 do
+						if value[i][j] then
+							if value[i][j].link and value[i][j].link:find("item:%d+") then
+								value[i][j].link = gsub(value[i][j].link, ":0", ":")
+								upgradeTypeID, numBonusIDs = value[i][j].link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:([-%d]-)[:|]")
+								upgradeTypeID = upgradeTypeID and tonumber(upgradeTypeID) or 0
+								numBonusIDs = numBonusIDs and tonumber(numBonusIDs) or 0
+								if upgradeTypeID == 0 then --no upgradeValue in this string
+									numBonusIDs = numBonusIDs - 1 --reduce numBonusIDs count by 1 so the string pattern below doesn't trying looking for an upgradeValue
+								end
+								bonusAndUpgrade = strrep(":[-%d]-",numBonusIDs+1)
+								if not value[i][j].link:find("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-"..bonusAndUpgrade..":[-%d]-:[-%d]-:[-%d]-|") then
+									value[i][j].link = gsub(value[i][j].link, "(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-"..bonusAndUpgrade..")|", "%1:::|")
+								end
 							end
 						end
 					end
 				end
-			
 			end
 		end
 	end
-	BankItems_Save.Upgraded = 7.03
+	BankItems_Save.Upgraded = 7.2
 end
 
 function BankItems_SlashHandler(message)
@@ -3492,7 +3514,7 @@ function BankItems_Initialize()
 	BankItems_Save[selfPlayerName] = BankItems_Save[selfPlayerName] or newTable()
 	selfPlayer = BankItems_Save[selfPlayerName]
 	selfPlayer.TOC = TOC --track TOC version for last save
-	selfPlayer.Ver = BANKITEMS_VERSION --track addon version for last save
+	selfPlayer.VerNum = BANKITEMS_VERSION --track addon version for last save
 	selfPlayer.outOfDate = nil
 end
 
@@ -3779,7 +3801,7 @@ function BankItems_SaveItems(skipBags)
 			end
 		end
 		selfPlayer.bankTOC = TOC --track TOC version for last bank save
-		selfPlayer.bankVer = BANKITEMS_VERSION --track addon version for last bank save
+		selfPlayer.bankVerNum = BANKITEMS_VERSION --track addon version for last bank save
 
 		if BankItems_Frame:IsVisible() and bankPlayer == selfPlayer then
 			BankItems_PopulateFrame()
@@ -3963,7 +3985,7 @@ function BankItems_SaveMailbox()
 		BagButtonAr[101]:Click()
 	end
 	selfPlayer.Bag101.TOC = TOC --track TOC version for last mail save
-	selfPlayer.Bag101.Ver = BANKITEMS_VERSION --track addon version for last mail save
+	selfPlayer.Bag101.VerNum = BANKITEMS_VERSION --track addon version for last mail save
 	selfPlayer.Bag101.outOfDate = nil
 	
 	--delete auction items with max expiration over an hour ago since the mailbox
@@ -4080,7 +4102,7 @@ function BankItems_SaveVoidStorage()
 		end
 	end
 	selfPlayer.Bag104.TOC = TOC --track TOC version for last void storage save
-	selfPlayer.Bag104.Ver = BANKITEMS_VERSION --track addon version for last void storage save
+	selfPlayer.Bag104.VerNum = BANKITEMS_VERSION --track addon version for last void storage save
 	selfPlayer.Bag104.outOfDate = nil
 end
 
@@ -4133,6 +4155,8 @@ function BankItems_SaveReagentBank()
 			BagButtonAr[105]:Click()
 		end
 	end
+	--selfPlayer.Bag105.TOC = TOC --track TOC version for last reagent bank save --should be the same as inventory TOC
+	--selfPlayer.Bag105.VerNum = BANKITEMS_VERSION --track addon version for last reagent bank save --should be the same as inventory BankItems version
 end;
 
 function BankItems_SaveAuctions()
@@ -4168,7 +4192,7 @@ function BankItems_SaveAuctions()
 		BagButtonAr[103]:Click()
 	end
 	selfPlayer.Bag103.TOC = TOC --track TOC version for last auction save
-	selfPlayer.Bag103.Ver = BANKITEMS_VERSION --track addon version for last auction save
+	selfPlayer.Bag103.VerNum = BANKITEMS_VERSION --track addon version for last auction save
 	selfPlayer.Bag103.outOfDate = nil
 end
 
@@ -4640,9 +4664,9 @@ function BankItems_PopulateBag(bagID)
 					button.searchOverlay:Hide()
 				elseif type(link) == "string" then
 					local itemEquipLoc = select(9,GetItemInfo(link))
-					local temp = BankItems_SpecialCharactersLocalization(strlower(strmatch(link, "%[(.*)%]")))
-					local filterlocalized=BankItems_SpecialCharactersLocalization(strlower(filterSearchText))
-					if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(strlower(_G[itemEquipLoc])), filterlocalized, 1, true)) then
+					local temp = BankItems_SpecialCharactersLocalization(strmatch(link, "%[(.*)%]"))
+					local filterlocalized=BankItems_SpecialCharactersLocalization(filterSearchText)
+					if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(_G[itemEquipLoc]), filterlocalized, 1, true)) then
 						button.searchOverlay:Hide()
 					else
 						button.searchOverlay:Show()
@@ -4677,14 +4701,21 @@ function SetItemSearch(text, ...)
 end
 
 --Remove accents to make filter not accent sensitive like Blizzard UI search and filters
-local accentedChars = {"à","á","â","ã","ä","å","æ","ç","è","é","ê","ë","ì","í","î","ï","ñ","ò","ó","ô","õ","ö","ø","ù","ú","û","ü","ý","ÿ","œ","š","ž","ƒ"}
-local standardChars = {"a","a","a","a","a","a","ae","c","e","e","e","e","i","i","i","i","n","o","o","o","o","o","o","u","u","u","u","y","y","oe","s","z","f"}
 function BankItems_SpecialCharactersLocalization(text)
-	for char = 1, #accentedChars do
-		if strfind(text, accentedChars[char]) then
-			text = gsub(text, accentedChars[char], standardChars[char])
-		end
-	end
+	text=strlower(text)
+	text=gsub(text,"\195[\160-\165]","a")
+	text=gsub(text,"æ","ae")
+	text=gsub(text,"ç","c")
+	text=gsub(text,"\195[\168-\171]","e")
+	text=gsub(text,"ƒ","f")
+	text=gsub(text,"\195[\172-\175]","i")
+	text=gsub(text,"ñ","n")
+	text=gsub(text,"\195[\178-\182\184]","o")
+	text=gsub(text,"œ","oe")
+	text=gsub(text,"š","s")
+	text=gsub(text,"\195[\185-\188]","u")
+	text=gsub(text,"ž","z")
+	text=gsub(text,"\195[\189\191]","y")
 	return text
 end
 
@@ -4723,13 +4754,13 @@ function BankItems_FilterBags()
 			GBTabFrameAr[num].searchOverlay:Hide()
 		end
 	else
-		local filterlocalized=BankItems_SpecialCharactersLocalization(strlower(filterSearchText))
+		local filterlocalized=BankItems_SpecialCharactersLocalization(filterSearchText)
 		for num = 1, NUM_BANKGENERIC_SLOTS do
 			if bankPlayer[num] then
 				--local itemName, _, _, _, _, _, _, _, itemEquipLoc  = GetItemInfo(bankPlayer[num].link)
 				local itemEquipLoc = select(9,GetItemInfo(bankPlayer[num].link))
-				local temp = BankItems_SpecialCharactersLocalization(strlower(strmatch(bankPlayer[num].link, "%[(.*)%]")))
-				if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(strlower(_G[itemEquipLoc])), filterlocalized, 1, true)) then
+				local temp = BankItems_SpecialCharactersLocalization(strmatch(bankPlayer[num].link, "%[(.*)%]"))
+				if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(_G[itemEquipLoc]), filterlocalized, 1, true)) then
 					ItemButtonAr[num].searchOverlay:Hide()
 				else
 					ItemButtonAr[num].searchOverlay:Show()
@@ -4743,8 +4774,8 @@ function BankItems_FilterBags()
 				if bankPlayer.Bag105 and bankPlayer.Bag105[num] then
 					--local itemName, _, _, _, _, _, _, _, itemEquipLoc  = GetItemInfo(bankPlayer.Bag105[num].link)
 					local itemEquipLoc = select(9,GetItemInfo(bankPlayer.Bag105[num].link))
-					local temp = BankItems_SpecialCharactersLocalization(strlower(strmatch(bankPlayer.Bag105[num].link, "%[(.*)%]")))
-					if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(strlower(_G[itemEquipLoc])), filterlocalized, 1, true)) then
+					local temp = BankItems_SpecialCharactersLocalization(strmatch(bankPlayer.Bag105[num].link, "%[(.*)%]"))
+					if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(_G[itemEquipLoc]), filterlocalized, 1, true)) then
 						RBButtonAr[num].searchOverlay:Hide()
 						BagButtonAr[105].searchOverlay:Hide()
 						BagButtonAr[105].showOverlay = false
@@ -4771,8 +4802,8 @@ function BankItems_FilterBags()
 						if bankPlayer.Bag104[num] then
 							--local itemName, _, _, _, _, _, _, _, itemEquipLoc = GetItemInfo(bankPlayer.Bag104[num].link)
 							local itemEquipLoc = select(9,GetItemInfo(bankPlayer.Bag104[num].link))
-							local temp = BankItems_SpecialCharactersLocalization(strlower(strmatch(bankPlayer.Bag104[num].link, "%[(.*)%]")))
-							if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(strlower(_G[itemEquipLoc])), filterlocalized, 1, true)) then
+							local temp = BankItems_SpecialCharactersLocalization(bankPlayer.Bag104[num].link, "%[(.*)%]")
+							if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(_G[itemEquipLoc]), filterlocalized, 1, true)) then
 								if  tab == current then
 									VoidButtonAr[num - ((tab-1) * VOID_STORAGE_MAX)].searchOverlay:Hide()
 								end
@@ -4814,8 +4845,8 @@ function BankItems_FilterBags()
 							if selfGuild[tab][num] then
 								--local itemName, _, _, _, _, _, _, _, itemEquipLoc = GetItemInfo(selfGuild[tab][num].link)
 								local itemEquipLoc = select(9,GetItemInfo(selfGuild[tab][num].link))
-								local temp = BankItems_SpecialCharactersLocalization(strlower(strmatch(selfGuild[tab][num].link, "%[(.*)%]")))
-								if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(strlower(_G[itemEquipLoc])), filterlocalized, 1, true)) then
+								local temp = BankItems_SpecialCharactersLocalization(strmatch(selfGuild[tab][num].link, "%[(.*)%]"))
+								if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(_G[itemEquipLoc]), filterlocalized, 1, true)) then
 									if tab == current then
 										GBButtonAr[num].searchOverlay:Hide()
 									end
@@ -4861,8 +4892,8 @@ function BankItems_FilterBags()
 						if type(theBag[idx].link) == "string" then
 							--local itemName, _, _, _, _, _, _, _, itemEquipLoc  = GetItemInfo(theBag[idx].link)
 							local itemEquipLoc = select(9,GetItemInfo(theBag[idx].link))
-							local temp = BankItems_SpecialCharactersLocalization(strlower(strmatch(theBag[idx].link, "%[(.*)%]")))
-							if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(strlower(_G[itemEquipLoc])), filterlocalized, 1, true)) then
+							local temp = BankItems_SpecialCharactersLocalization(strmatch(theBag[idx].link, "%[(.*)%]"))
+							if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(_G[itemEquipLoc]), filterlocalized, 1, true)) then
 								button.searchOverlay:Hide()
 								BagButtonAr[bagID].searchOverlay:Hide()
 								BagButtonAr[bagID].showOverlay = false
@@ -5065,14 +5096,14 @@ function BankItems_UserDropdown_OnClick(button, playerName, text)
 	BankItems_Frame_OnHide()
 	BankItems_PopulateFrame()
 	if not BankItems_Save.voidBags and BankItems_VoidFrame and BankItems_VoidFrame:IsVisible() then --update Void Storage Frame on character change if not displayed as a bag
-		if bankPlayer.Bag104 and bankPlayer.Bag104.Ver then
-			bankPlayer.Bag104.outOfDate = isOutOfDate("6.2.0.1", bankPlayer.Bag104.Ver)
+		if bankPlayer.Bag104 and bankPlayer.Bag104.VerNum then
+			bankPlayer.Bag104.outOfDate = (bankPlayer.Bag104.VerNum or 0) < 6020001
 		end
 		voidVersionChecked = true
 		BankItems_PopulateVoidStorage(BankItems_VoidFrame.currentTab)
 	end
-	if bankPlayer.Bag101 and bankPlayer.Bag101.TOC and bankPlayer.Bag101.Ver then
-		bankPlayer.Bag101.outOfDate = bankPlayer.Bag101.outOfDate or bankPlayer.Bag101.TOC >= 70000 and isOutOfDate("7.0.3.1", bankPlayer.Bag101.Ver) or nil
+	if bankPlayer.Bag101 and bankPlayer.Bag101.TOC and bankPlayer.Bag101.VerNum then
+		bankPlayer.Bag101.outOfDate = bankPlayer.Bag101.outOfDate or bankPlayer.Bag101.TOC >= 70000 and bankPlayer.Bag101.VerNum < 7000301 or nil
 	end
 	mailVersionChecked = true
 	if bankPlayer.Bag101 and bankPlayer.Bag101.outOfDate then
@@ -5262,7 +5293,7 @@ function BankItems_Search(searchText)
 	local temp
 	local count
 	local searchTextOrg=searchText
-	searchText = BankItems_SpecialCharactersLocalization(strlower(searchText))
+	searchText = BankItems_SpecialCharactersLocalization(searchText)
 
 	-- Search filter setup
 	local searchFilter = newTable()
@@ -5288,7 +5319,7 @@ function BankItems_Search(searchText)
 					for num = 1, NUM_BANKGENERIC_SLOTS do
 						if bankPlayer[num] then
 							temp = strmatch(bankPlayer[num].link, "%[(.*)%]")
-							templocalized = BankItems_SpecialCharactersLocalization(strlower(strmatch(bankPlayer[num].link, "%[(.*)%]")))
+							templocalized = BankItems_SpecialCharactersLocalization(strmatch(bankPlayer[num].link, "%[(.*)%]"))
 							if strfind(templocalized, searchText, 1, true) then
 								data[temp] = data[temp] or newTable()
 								data[temp][key] = data[temp][key] or newTable()
@@ -5310,7 +5341,7 @@ function BankItems_Search(searchText)
 						for bagItem = 1, realSize or 0 do -- if realSize is nil skip the loop since table is empty or has an error
 							if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
 								temp = strmatch(theBag[bagItem].link, "%[(.*)%]")
-								templocalized = BankItems_SpecialCharactersLocalization(strlower(strmatch(theBag[bagItem].link, "%[(.*)%]")))
+								templocalized = BankItems_SpecialCharactersLocalization(strmatch(theBag[bagItem].link, "%[(.*)%]"))
 								if strfind(templocalized, searchText, 1, true) then
 									data[temp] = data[temp] or newTable()
 									data[temp][key] = data[temp][key] or newTable()
@@ -5335,7 +5366,7 @@ function BankItems_Search(searchText)
 						end
 						if type(theBag.link) == "string" then
 							temp = strmatch(theBag.link, "%[(.*)%]")
-							templocalized = BankItems_SpecialCharactersLocalization(strlower(strmatch(theBag.link, "%[(.*)%]")))
+							templocalized = BankItems_SpecialCharactersLocalization(strmatch(theBag.link, "%[(.*)%]"))
 							if strfind(templocalized, searchText, 1, true) then
 								data[temp] = data[temp] or newTable()
 								data[temp][key] = data[temp][key] or newTable()
@@ -5359,7 +5390,7 @@ function BankItems_Search(searchText)
 							for bagItem = 1, 98 do
 								if theBag[bagItem] then
 									temp = strmatch(theBag[bagItem].link, "%[(.*)%]")
-									templocalized = BankItems_SpecialCharactersLocalization(strlower(strmatch(theBag[bagItem].link, "%[(.*)%]")))
+									templocalized = BankItems_SpecialCharactersLocalization(strmatch(theBag[bagItem].link, "%[(.*)%]"))
 									if strfind(templocalized, searchText, 1, true) then
 										data[temp] = data[temp] or newTable()
 										data[temp][key] = data[temp][key] or newTable()
@@ -5437,7 +5468,7 @@ function BankItems_Search(searchText)
 							if BankItems_Save.ExportPrefix then
 								prefix = "     "..L["Bank Item %d:"]:format(num).." "
 							end
-							temp = BankItems_SpecialCharactersLocalization(strlower(strmatch(bankPlayer[num].link, "%[(.*)%]")))
+							temp = BankItems_SpecialCharactersLocalization(strmatch(bankPlayer[num].link, "%[(.*)%]"))
 							if strfind(temp, searchText, 1, true) then
 								count = count + 1
 								if count == 1 then
@@ -5476,7 +5507,7 @@ function BankItems_Search(searchText)
 										prefix = "     "..L["Bag %d Item %d:"]:format(bagNum, bagItem).." "
 									end
 								end
-								temp = BankItems_SpecialCharactersLocalization(strlower(strmatch(theBag[bagItem].link, "%[(.*)%]")))
+								temp = BankItems_SpecialCharactersLocalization(strmatch(theBag[bagItem].link, "%[(.*)%]"))
 								if strfind(temp, searchText, 1, true) then
 									count = count + 1
 									if count == 1 then
@@ -5489,7 +5520,7 @@ function BankItems_Search(searchText)
 							end
 						end
 						if type(theBag.link) == "string" then
-							temp = BankItems_SpecialCharactersLocalization(strlower(strmatch(theBag.link, "%[(.*)%]")))
+							temp = BankItems_SpecialCharactersLocalization(strmatch(theBag.link, "%[(.*)%]"))
 							if strfind(temp, searchText, 1, true) then
 								count = count + 1
 								if count == 1 then
@@ -5523,7 +5554,7 @@ function BankItems_Search(searchText)
 									if BankItems_Save.ExportPrefix then
 										prefix = "     "..L["Tab %d Item %d:"]:format(tab, bagItem).." "
 									end
-									temp = BankItems_SpecialCharactersLocalization(strlower(strmatch(theBag[bagItem].link, "%[(.*)%]")))
+									temp = BankItems_SpecialCharactersLocalization(strmatch(theBag[bagItem].link, "%[(.*)%]"))
 									if strfind(temp, searchText, 1, true) then
 										count = count + 1
 										if count == 1 then
@@ -5789,12 +5820,17 @@ function BankItems_Cache_ItemName(itemId, link)
 end
 
 local function BankItems_createUniqueItem(link)
-	--6.2 format = item:itemID:enchant:gemID1:gemID2:gemID3:gemID4:suffixID:uniqueID:linkLevel:specializationID:upgradeTypeID:instanceDifficultyID:numBonusIDs:bonusID1:bonusID2:...:upgradeID
+	
+	--7.0.3 format = item:itemID:enchant:gemID1:gemID2:gemID3:gemID4:suffixID:uniqueID:linkLevel:specializationID:upgradeTypeID:instanceDifficultyID:numBonusIDs[:bonusID1:bonusID2:...][:upgradeValue1:upgradeValue2:...]:relic1NumBonusIDs[:relic1BonusID1:relic1BonusID2:...]:relic2NumBonusIDs[:relic2BonusID1:relic2BonusID2:...]:relic3NumBonusIDs[:relic3BonusID1:relic3BonusID2:...]
 	if not link or not BankItems_Save.TTUnique then return end
+	local itemID = link:match("item:([-%d]+)")
+
+	if not itemID then return end
 	local uniqueItem = link:match("(item:[-%d]-):[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:0?:[-%d]-:[-%d]-:[-%d]-:0?:0?:0?")
 	--                                   itemID                              suffixID                 upType instdif numBonus
 	if uniqueItem then return uniqueItem end
 	
+	if not link:match(":::|") or itemID == "138019" then return end --artifact weapon or mythic keystone
 	local suffixID, upgradeTypeID, numBonusIDs = link:match("item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:([-%d]-)[:|]")
 	
 	upgradeTypeID = upgradeTypeID and tonumber(upgradeTypeID) or 0
@@ -5805,13 +5841,17 @@ local function BankItems_createUniqueItem(link)
 	--if itemEquipLoc == "" and numBonusIDs == 0 then return link:match("(item:[-%d]+)") end --return as base item since I am pretty sure non-equippable items need a bonusID to change them in a meaningful way (e.g. hellfire tier tokens) and some have different instanceDifficultyID's with no meaningful differences
 	
 	if numBonusIDs ~= 0 or suffixID ~=0 or (upgradeTypeID ~= 0 and upgradeTypeID ~= 4) then
-		link = link:match("(item:[-:%d]+|)h%[")
-		if upgradeTypeID ~= 0 and upgradeTypeID ~= 512 then --skip saving upgradeID unless it is timewarped
-			uniqueItem = gsub(link,"(item:[-%d]-):[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:([-:%d]+):[-%d]-|", "%1:%2:%3:%4") --pretty sure instance difficulty itself doesn't make meaningful changes (bonus ID's do the work) but can cause matching problems if included
-			--                      (     itemID)                                   (suffixID)                    (upType)         (numBon+bonuses) up
+		uniqueItem = link:match("(item:[-:%d]+|)h%[")
+		if uniqueItem then
+			if upgradeTypeID ~= 0 and upgradeTypeID ~= 512 then --skip saving upgradeValue unless it is timewarped
+				uniqueItem = gsub(uniqueItem,"(item:[-%d]-):[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:([-:%d]+):[-%d]-:[-%d]-:[-%d]-:[-%d]-|", "%1:%2:%3:%4") --pretty sure instance difficulty itself doesn't make meaningful changes (bonus ID's do the work) but can cause matching problems if included
+				--                            (     itemID)                                   (suffixID)                    (upType)         (numBon+bonuses) upVal
+			else --if upgradeTypeID == 0 or nil this will return only the bonusID's
+				uniqueItem = gsub(uniqueItem,"(item:[-%d]-):[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:([-:%d]+):[-%d]-:[-%d]-:[-%d]-|", "%1:%2:%3:%4")
+				--                            (     itemID)                                   (suffixID)                    (upType) 	       (numBon+bonus+UpVal)
+			end
 		else
-			uniqueItem = gsub(link,"(item:[-%d]-):[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:[-%d]-:[-%d]-:([-%d]-):[-%d]-:([-:%d]+)|", "%1:%2:%3:%4")
-			--                      (     itemID)                                   (suffixID)                    (upType) 	       (numBon+bonus+Up)
+			uniqueItem = link:match("(item:[-%d]+)")
 		end
 	else
 		uniqueItem = link:match("(item:[-%d]+)")
@@ -6286,9 +6326,7 @@ function BankItems_Hooktooltip(tooltip)
 	
 	local j = tooltip.SetRecipeReagentItem --tooltip.SetTradeSkillItem removed in 7.0 and replaced with this
 	tooltip.SetRecipeReagentItem = function(self, ...)
-		--GameTooltip:SetRecipeReagentItem(self.selectedRecipeID, reagentButton.reagentIndex);
-		--C_TradeSkillUI.GetRecipeReagentItemLink(recipeID, reagentIndex)
-		self.BankItems_Link = C_TradeSkillUI.GetRecipeReagentItemLink(...)
+		self.BankItems_Link = GetRecipeReagentItemLink(...)
 		j(self, ...)
 	end
 
@@ -6490,7 +6528,7 @@ function BankItems_SaveGuildBankItems()
 					end
 				end
 				selfGuild[i].TOC = TOC --track TOC version for last guild bank tab save
-				selfGuild[i].Ver = BANKITEMS_VERSION --track addon version for last guild bank tab save
+				selfGuild[i].VerNum = BANKITEMS_VERSION --track addon version for last guild bank tab save
 				selfGuild[i].outOfDate = nil
 			end
 		end
@@ -6499,7 +6537,7 @@ function BankItems_SaveGuildBankItems()
 			BankItems_PopulateGuildBank(BankItems_GuildDropdown.selectedValue, BankItems_GBFrame.currentTab)
 		end
 		selfGuild.TOC = TOC --track TOC version for last guild bank save
-		selfGuild.Ver = BANKITEMS_VERSION --track addon version for last guild bank save
+		selfGuild.VerNum = BANKITEMS_VERSION --track addon version for last guild bank save
 	end
 end
 
