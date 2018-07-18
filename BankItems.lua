@@ -493,7 +493,7 @@ local GetMoney, IsReagentBankUnlocked = GetMoney, IsReagentBankUnlocked
 local GetGuildBankTabInfo, GetGuildBankItemInfo, GetGuildBankItemLink = GetGuildBankTabInfo, GetGuildBankItemInfo, GetGuildBankItemLink
 local GetInboxHeaderInfo, GetInboxItem, GetInboxItemLink = GetInboxHeaderInfo, GetInboxItem, GetInboxItemLink
 local GetMerchantItemCostItem, GetBackpackCurrencyInfo, GetAuctionItemLink = GetMerchantItemCostItem, GetBackpackCurrencyInfo, GetAuctionItemLink
-local GetRecipeReagentItemLink, GetQuestLogItemLink, GetQuestItemLink = C_TradeSkillUI.GetRecipeReagentItemLink, GetQuestLogItemLink, GetQuestItemLink
+local GetRecipeItemLink, GetRecipeReagentItemLink, GetQuestLogItemLink, GetQuestItemLink = C_TradeSkillUI.GetRecipeItemLink, C_TradeSkillUI.GetRecipeReagentItemLink, GetQuestLogItemLink, GetQuestItemLink
 local GetItemIcon, GetItemInfo, GetItemCount = GetItemIcon, GetItemInfo, GetItemCount
 local GetPetInfoBySpeciesID = C_PetJournal.GetPetInfoBySpeciesID
 local ShowInspectCursor, ResetCursor, GetMouseFocus, IsControlKeyDown = ShowInspectCursor, ResetCursor, GetMouseFocus, IsControlKeyDown
@@ -1148,7 +1148,7 @@ function BankItems_Frame_OnEvent(self, event, ...)
 	elseif event == "PLAYER_MONEY" then
 		BankItems_SaveMoney()
 
-	elseif event == "MINIMAP_ZONE_CHANGED" or strfind(event, "ZONE_CHANGED") then
+	elseif event == "ZONE_CHANGED" or event == "ZONE_CHANGED_INDOORS" or event == "ZONE_CHANGED_NEW_AREA" then
 		BankItems_SaveZone()
 	elseif event == "PLAYER_ENTERING_WORLD" then
 		BankItems_SaveInvItems()
@@ -1570,7 +1570,6 @@ BankItems_Frame:RegisterEvent("ADDON_LOADED")
 BankItems_Frame:RegisterEvent("VARIABLES_LOADED")
 BankItems_Frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 BankItems_Frame:RegisterEvent("PLAYER_MONEY")
-BankItems_Frame:RegisterEvent("MINIMAP_ZONE_CHANGED")
 BankItems_Frame:RegisterEvent("ZONE_CHANGED")
 BankItems_Frame:RegisterEvent("ZONE_CHANGED_INDOORS")
 BankItems_Frame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
@@ -1584,7 +1583,6 @@ BankItems_Frame:RegisterEvent("BAG_UPDATE")
 BankItems_Frame:RegisterEvent("UNIT_INVENTORY_CHANGED")
 BankItems_Frame:RegisterEvent("MAIL_SHOW")
 BankItems_Frame:RegisterEvent("MAIL_CLOSED")
-BankItems_Frame:RegisterEvent("KNOWN_CURRENCY_TYPES_UPDATE")
 BankItems_Frame:RegisterEvent("CURRENCY_DISPLAY_UPDATE")
 BankItems_Frame:RegisterEvent("VOID_STORAGE_CONTENTS_UPDATE")
 BankItems_Frame:RegisterEvent("VOID_TRANSFER_DONE")
@@ -6111,6 +6109,10 @@ function BankItems_AddTooltipData(self, ...)
 		link = self.BankItems_Link
 		item = link and (tonumber(link:match("item:(%d+)")) or link:match("(currency:%d+)"))
 	end
+	if BankItems_Save.TTUnique and self.BankItemsStripLink then --need to strip irrelevant bonusID and instance difficulty data for this item
+		link = gsub(link,"(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:)[-%d]-:[-%d]-([:|])","%1:%2")
+		self.BankItemsStripLink = false
+	end
 	if not item or item == 0 then return ... end --if no link or a link from item id 0 was passed then stop function
 	if item == 6948 or item == 110560 then --Ignore Hearthstone and Garrison Hearthstone
 		self.BankItemsDone = true
@@ -6380,6 +6382,12 @@ function BankItems_Hooktooltip(tooltip)
 		if self.BankItems_Link and strfind(self.BankItems_Link, "currency:%d+") then
 			BankItems_AddTooltipData(self)
 		end
+	end
+	local s = tooltip.SetRecipeResultItem
+	tooltip.SetRecipeResultItem = function(self, ...)
+		--flag to strip irrelevant bonusID and instance difficulty data for this item
+		self.BankItemsStripLink = true
+		s(self, ...)
 	end
 	local lfg = tooltip.SetLFGDungeonReward
 	tooltip.SetLFGDungeonReward = function(self, ...)
