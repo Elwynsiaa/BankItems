@@ -720,22 +720,75 @@ function BankItems_Bag_OnClick(self, button)
 		local bgTexture1Slot = _G[name.."Background1Slot"];
 		local columns = NUM_CONTAINER_COLUMNS;
 		local rows = ceil(size / columns);
+		local extraRows = 0;
 		-- if id = 0 then its the backpack
 		if ( bagID == 0 ) then
 			bgTexture1Slot:Hide();
 			--_G[name.."MoneyFrame"]:Show();
+			--Check to see if backpack was extended by an authenticator
+			local extended = size > BACKPACK_BASE_SIZE;
 			-- Set Backpack texture
 			bgTextureTop:SetTexture("Interface\\ContainerFrame\\UI-BackpackBackground");
-			bgTextureTop:SetHeight(256);
-			bgTextureTop:SetTexCoord(0, 1, 0, 1);
+			if (extended) then
+				extraRows = math.ceil((size - BACKPACK_BASE_SIZE) / columns);
+				bgTextureTop:SetHeight(BACKPACK_EXTENDED_TOPHEIGHT);
+				bgTextureTop:SetTexCoord(0, 1, 0, BACKPACK_EXTENDED_TOPHEIGHT / BACKPACK_DEFAULT_TOPHEIGHT);
+			else
+				bgTextureTop:SetHeight(BACKPACK_DEFAULT_TOPHEIGHT);
+				bgTextureTop:SetTexCoord(0, 1, 0, 1);
+			end
 			bgTextureTop:Show();
-	
+			bgTextureBottom:Hide();
+			
 			-- Hide unused textures
 			for i=1, MAX_BG_TEXTURES do
+				_G[name.."BackgroundMiddle"..i]:SetTexture("Interface\\ContainerFrame\\UI-Bag-Components");
 				_G[name.."BackgroundMiddle"..i]:Hide();
 			end
-			bgTextureBottom:Hide();
-			frame:SetHeight(BACKPACK_HEIGHT);
+			
+			local middleBgHeight = 0;
+
+			if (extended) then
+				local height
+				local rowHeight = 41;
+				-- Subtract four, since the top part of the backpack texture contains four rows already
+				local remainingRows = extraRows;
+				
+				-- Calculate the number of background textures we're going to need
+				bgTextureCount = ceil(remainingRows/ROWS_IN_BG_TEXTURE);
+				
+				-- Try to cycle all the middle bg textures
+				local firstRowPixelOffset = 9;
+				local firstRowTexCoordOffset = 0.353515625;
+				for i=1, bgTextureCount do
+					bgTextureMiddle = _G[name.."BackgroundMiddle"..i];
+					if ( remainingRows > ROWS_IN_BG_TEXTURE ) then
+						-- If more rows left to draw than can fit in a texture then draw the max possible
+						height = ( ROWS_IN_BG_TEXTURE*rowHeight ) - firstRowPixelOffset
+						bgTextureMiddle:SetHeight(ROWS_IN_BG_TEXTURE*rowHeight);
+						bgTextureMiddle:SetTexCoord(0, 1, firstRowTexCoordOffset, ( height/BG_TEXTURE_HEIGHT + firstRowTexCoordOffset) );
+						bgTextureMiddle:Show();
+						remainingRows = remainingRows - ROWS_IN_BG_TEXTURE;
+						middleBgHeight = middleBgHeight + ROWS_IN_BG_TEXTURE+rowHeight;
+					else
+						-- If not its a huge bag
+						bgTextureMiddle:Show();
+						height = remainingRows*rowHeight-firstRowPixelOffset;
+						bgTextureMiddle:SetHeight(remainingRows*rowHeight);
+						bgTextureMiddle:SetTexCoord(0, 1, firstRowTexCoordOffset, ( height/BG_TEXTURE_HEIGHT + firstRowTexCoordOffset) );
+						middleBgHeight = middleBgHeight + remainingRows*rowHeight;
+					end
+				end
+				
+				-- Position and setup bottom texture
+				bgTextureBottom:SetPoint("TOP", bgTextureMiddle:GetName(), "BOTTOM", 0, 0);
+				bgTextureBottom:SetTexture("Interface\\ContainerFrame\\UI-BackpackBackground");
+				bgTextureBottom:SetHeight(BACKPACK_DEFAULT_TOPHEIGHT - BACKPACK_EXTENDED_TOPHEIGHT);
+				bgTextureBottom:SetTexCoord(0, 1, BACKPACK_EXTENDED_TOPHEIGHT / BACKPACK_DEFAULT_TOPHEIGHT, 1);
+				bgTextureBottom:Show();
+			end
+
+			frame:SetHeight(BACKPACK_BASE_HEIGHT + middleBgHeight);
 		else
 			if (size == 1) then
 				-- Halloween gag gift
@@ -859,7 +912,7 @@ function BankItems_Bag_OnClick(self, button)
 				if ( i == 1 ) then
 					-- Anchor the first item differently if its the backpack frame
 					if ( bagID == 0 ) then
-						itemButton:SetPoint("BOTTOMRIGHT", name, "TOPRIGHT", -12, -220);
+						itemButton:SetPoint("BOTTOMRIGHT", name, "TOPRIGHT", -12, FIRST_BACKPACK_BUTTON_OFFSET_BASE - (FIRST_BACKPACK_BUTTON_OFFSET_PER_EXTRA_ROW*extraRows));
 					else
 						itemButton:SetPoint("BOTTOMRIGHT", name, "BOTTOMRIGHT", -12, 9);
 					end
