@@ -602,7 +602,9 @@ BINDING_NAME_TOGGLEBANKITEMSGUILDBANK	= L["Toggle BankItems Guild Bank"]
 -- OnFoo scripts of the various widget
 function BankItems_Generic_OnEnter(self)
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-	GameTooltip:SetText(self.tooltiptext, nil, nil, nil, nil, 1)
+	if self.tooltiptext then
+		GameTooltip:SetText(self.tooltiptext, nil, nil, nil, nil, 1)
+	end
 end
 
 function BankItems_Frame_CursorUpdate(self, elapsed)
@@ -1765,7 +1767,7 @@ function BankItems_CreateFrames()
 
 	-- Create the 28 main bank buttons (NUM_BANKGENERIC_SLOTS == 28)
 	for i = 1, NUM_BANKGENERIC_SLOTS do
-		ItemButtonAr[i] = CreateFrame("Button", "BankItems_Item"..i, BankItems_Frame, "ItemButtonTemplate")
+		ItemButtonAr[i] = CreateFrame("ItemButton", "BankItems_Item"..i, BankItems_Frame)
 		ItemButtonAr[i]:SetID(i)
 		if i == 1 then
 			ItemButtonAr[i]:SetPoint("TOPLEFT", 40, -73)
@@ -1774,12 +1776,12 @@ function BankItems_CreateFrames()
 		else
 			ItemButtonAr[i]:SetPoint("TOPLEFT", ItemButtonAr[i-1], "TOPRIGHT", 12, 0)
 		end
-		--texture and count keys no longer being used since ItemButtonTemplate already creates local keys ("Count" and "icon")
+		--texture and count keys no longer being used since the ItemButton widget already creates local keys ("Count" and "icon")
 	end
 
 	-- Create the 14 bag buttons
 	for _, i in ipairs(BAGNUMBERS) do
-		BagButtonAr[i] = CreateFrame("Button", "BankItems_Bag"..i, BankItems_Frame, "ItemButtonTemplate")
+		BagButtonAr[i] = CreateFrame("ItemButton", "BankItems_Bag"..i, BankItems_Frame)
 		BagButtonAr[i]:SetID(i)
 		BagButtonAr[i].isBag = 1
 		BagButtonAr[i].showOverlay = false
@@ -1788,7 +1790,7 @@ function BankItems_CreateFrames()
 		BagButtonAr[i].HighlightTexture:SetAllPoints(BagButtonAr[i])
 		BagButtonAr[i].HighlightTexture:SetTexture("Interface\\Buttons\\CheckButtonHilight")
 		BagButtonAr[i].HighlightTexture:SetBlendMode("ADD")
-		--texture and count keys no longer being used since ItemButtonTemplate already creates local keys ("Count" and "icon")
+		--texture and count keys no longer being used since the ItemButton widget already creates local keys ("Count" and "icon")
 	end
 	BagButtonAr[5]:SetPoint("TOPLEFT", ItemButtonAr[22], "BOTTOMLEFT", 0, -32)
 	BagButtonAr[6]:SetPoint("TOPLEFT", BagButtonAr[5], "TOPRIGHT", 12, 0)
@@ -1876,7 +1878,7 @@ function BankItems_CreateFrames()
 		BagContainerAr[i].background1Slot:SetPoint("TOPLEFT", 0, 0)
 		BagContainerAr[i].background1Slot:SetTexCoord(0, 0.7734375, 0, 0.578125)
 		for j = 1, MAX_CONTAINER_ITEMS do
-			BagContainerAr[i][j] = CreateFrame("Button", name.."Item"..j, BagContainerAr[i], "ItemButtonTemplate")
+			BagContainerAr[i][j] = CreateFrame("ItemButton", name.."Item"..j, BagContainerAr[i])
 			--BagContainerAr[i][j]:SetID(j)
 			if i == 102 then -- currency bag
 				BagContainerAr[i][j].Count:SetFontObject(TextStatusBarText)
@@ -1885,7 +1887,7 @@ function BankItems_CreateFrames()
 				BagContainerAr[i][j].Count:SetWidth(BagContainerAr[i][j]:GetWidth())
 				BagContainerAr[i][j].Count:SetNonSpaceWrap(true)
 			end
-			--texture and count keys no longer being used since ItemButtonTemplate already creates local keys ("Count" and "icon")
+			--texture and count keys no longer being used since the ItemButton widget already creates local keys ("Count" and "icon")
 		end
 		BagContainerAr[i].PortraitButton = CreateFrame("Button", name.."PortraitButton", BagContainerAr[i])
 		BagContainerAr[i].PortraitButton:SetWidth(40)
@@ -2164,7 +2166,7 @@ function BankItems_CreateFrames()
 
 	-- Create the 98 guild bank buttons
 	for i = 1, 98 do
-		GBButtonAr[i] = CreateFrame("Button", nil, BankItems_GBFrame, "ItemButtonTemplate") --shouldn't need a global for the button names anymore
+		GBButtonAr[i] = CreateFrame("ItemButton", nil, BankItems_GBFrame) --shouldn't need a global for the button names anymore
 		GBButtonAr[i]:SetID(i)
 		if i == 1 then
 			GBButtonAr[i]:SetPoint("TOPLEFT", 37, -73)
@@ -2175,7 +2177,7 @@ function BankItems_CreateFrames()
 		else
 			GBButtonAr[i]:SetPoint("TOPLEFT", GBButtonAr[i-1], "BOTTOMLEFT", 0, -7)
 		end
-		--texture and count keys no longer being used since ItemButtonTemplate already creates local keys ("Count" and "icon")
+		--texture and count keys no longer being used since the ItemButton widget already creates local keys ("Count" and "icon")
 	end
 
 	-- Create the Money frame
@@ -2436,7 +2438,7 @@ function BankItems_CreateFrames()
 
 	-- Create the 98 reagent bank buttons
 	for i = 1, NUM_REAGENTBANKGENERIC_SLOTS do
-		RBButtonAr[i] = CreateFrame("Button", nil, BankItems_RBFrame, "ItemButtonTemplate")
+		RBButtonAr[i] = CreateFrame("ItemButton", nil, BankItems_RBFrame)
 		RBButtonAr[i]:SetID(i)
 		if i == 1 then
 			RBButtonAr[i]:SetPoint("TOPLEFT", 22, -53)
@@ -2571,7 +2573,7 @@ function BankItems_CreateFrames()
 	
 	-- Create the 80 void storage buttons
 	for i = 1, 80 do
-		VoidButtonAr[i] = CreateFrame("Button", nil, BankItems_VoidFrame.StorageFrame, "ItemButtonTemplate")
+		VoidButtonAr[i] = CreateFrame("ItemButton", nil, BankItems_VoidFrame.StorageFrame)
 		VoidButtonAr[i]:SetID(i)
 		VoidButtonAr[i].bg = VoidButtonAr[i]:CreateTexture(nil, "BACKGROUND")
 		VoidButtonAr[i].bg:SetSize(41,41)
@@ -2897,6 +2899,31 @@ function BankItems_GetCoinTextureString(money)
 		return GetCoinTextureString(s*100).." "..GetCoinTextureString(c)
 	else
 		return GetCoinTextureString(c)
+	end
+end
+
+function BankItems_GetBrokenUpCoinTextureString(money)
+	local g, s, c, spad, cpad
+	g = floor(money / 10000)
+	money = money % 10000
+	s = floor(money / 100)
+	if s < 10 then
+		spad = "   "
+	else
+		spad = " "
+	end
+	c = money % 100 % 100
+	if c < 10 then
+		cpad = "   "
+	else
+		cpad = " "
+	end
+	if g > 0 then
+		return BreakUpLargeNumbers(g)..format("|TInterface\\MoneyFrame\\UI-GoldIcon:12:12:2:0|t%s%d|TInterface\\MoneyFrame\\UI-SilverIcon:12:12:2:0|t%s%d|TInterface\\MoneyFrame\\UI-CopperIcon:12:12:2:0|t",spad,s,cpad,c)
+	elseif s > 0 then
+		return format("%d|TInterface\\MoneyFrame\\UI-SilverIcon:12:12:2:0|t%s%d|TInterface\\MoneyFrame\\UI-CopperIcon:12:12:2:0|t",s,cpad,c)
+	else
+		return format("%d|TInterface\\MoneyFrame\\UI-CopperIcon:12:12:2:0|t",c)
 	end
 end
 
@@ -4492,6 +4519,29 @@ function BankItems_OpenBagsByBehavior(bank, inv, equip, mail, currency, auction,
 	end
 end
 
+function BankItems_MoneyTooltip(self)
+	if not BankItems_Save.MoneyTooltip then return end
+	local tooltip = GameTooltip
+	tooltip:ClearLines()
+	tooltip:AddDoubleLine("Character", "Gold")
+	for key, value in pairs(BankItems_Save) do
+		if type(value) == "table" and key ~= "Behavior" and key ~= "Behavior2" then
+			local name, realm = strsplit("|", key)
+			if value.money > 0 then
+				if BankItems_Save.ShowAllRealms or (realm == selfPlayerRealm and (BankItems_Save.ShowOppositeFaction or value.faction == selfPlayer.faction)) then
+					if realm == selfPlayerRealm then
+						tooltip:AddDoubleLine(name, BankItems_GetBrokenUpCoinTextureString(value.money), 255, 255, 255, 255, 255, 255)
+					else
+						tooltip:AddDoubleLine(gsub(key, "|", "-"), BankItems_GetBrokenUpCoinTextureString(value.money), 255, 255, 255, 255, 255, 255)
+					end
+				end
+			end
+		end
+	end
+	tooltip:AddDoubleLine("Total:", BankItems_GetBrokenUpCoinTextureString(BankItems_MoneyFrameTotal.staticMoney))
+	tooltip:Show()
+end
+
 function BankItems_UpdateMoney()
 	local total = 0
 	for key, value in pairs(BankItems_Save) do
@@ -4504,6 +4554,10 @@ function BankItems_UpdateMoney()
 	end
 	MoneyFrame_Update("BankItems_MoneyFrameTotal", total)
 	MoneyFrame_Update("BankItems_MoneyFrame", bankPlayer.money or 0)
+	BankItems_MoneyFrameTotal.showTooltip = BankItems_Save.MoneyTooltip
+	BankItems_MoneyFrameTotalGoldButton:HookScript("OnEnter", BankItems_MoneyTooltip)
+	BankItems_MoneyFrameTotalSilverButton:HookScript("OnEnter", BankItems_MoneyTooltip)
+	BankItems_MoneyFrameTotalCopperButton:HookScript("OnEnter", BankItems_MoneyTooltip)
 end
 
 function BankItems_PopulateFrame()
@@ -7408,9 +7462,21 @@ do
 		end
 	end)
 	
+	-- Add Money Tooltip checkbox
+	BankItems_OptionsFrame_MoneyTooltip = CreateFrame("CheckButton", "BankItems_OptionsFrame_MoneyTooltip", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
+	BankItems_OptionsFrame_MoneyTooltip:SetPoint("TOPLEFT", 16, -211)
+	BankItems_OptionsFrame_MoneyTooltip:SetHitRectInsets(0, -300, 0, 0)
+	BankItems_OptionsFrame_MoneyTooltipText:SetText(L["Show character gold in total gold tooltip"])
+	BankItems_OptionsFrame_MoneyTooltip:SetScript("OnClick", function(self)
+		BankItems_Save.MoneyTooltip = not BankItems_Save.MoneyTooltip
+		if BankItems_Frame:IsVisible() then
+			BankItems_UpdateMoney()
+		end
+	end)
+	
 	-- Guildtooltip dropdown --align with other dropdown
 	BankItems_GTTDropDown = CreateFrame("Frame", "BankItems_GTTDropDown", BankItems_OptionsFrame, "UIDropDownMenuTemplate")
-	BankItems_GTTDropDown:SetPoint("TOPLEFT", 5, -228)
+	BankItems_GTTDropDown:SetPoint("TOPLEFT", 5, -250)
 	BankItems_GTTDropDown:SetHitRectInsets(16, 16, 0, 0)
 	UIDropDownMenu_SetWidth(BankItems_GTTDropDown, 320)
 	UIDropDownMenu_EnableDropDown(BankItems_GTTDropDown)
@@ -7420,7 +7486,7 @@ do
 
 	-- Behavior dropdown
 	BankItems_BehaviorDropDown = CreateFrame("Frame", "BankItems_BehaviorDropDown", BankItems_OptionsFrame, "UIDropDownMenuTemplate")
-	BankItems_BehaviorDropDown:SetPoint("TOPLEFT", 5, -268)
+	BankItems_BehaviorDropDown:SetPoint("TOPLEFT", 5, -290)
 	BankItems_BehaviorDropDown:SetHitRectInsets(16, 16, 0, 0)
 	UIDropDownMenu_SetWidth(BankItems_BehaviorDropDown, 320)
 	UIDropDownMenu_EnableDropDown(BankItems_BehaviorDropDown)
@@ -7432,7 +7498,7 @@ do
 	BankItems_ButtonRadiusSlider = CreateFrame("Slider", "BankItems_ButtonRadiusSlider", BankItems_OptionsFrame, "OptionsSliderTemplate")
 	BankItems_ButtonRadiusSlider:SetWidth(335)
 	BankItems_ButtonRadiusSlider:SetHeight(16)
-	BankItems_ButtonRadiusSlider:SetPoint("TOPLEFT", 25, -312)
+	BankItems_ButtonRadiusSlider:SetPoint("TOPLEFT", 25, -334)
 	BankItems_ButtonRadiusSliderLow:SetText("0")
 	BankItems_ButtonRadiusSliderHigh:SetText("200")
 	BankItems_ButtonRadiusSlider:SetMinMaxValues(0,200)
@@ -7447,7 +7513,7 @@ do
 	BankItems_ButtonPosSlider = CreateFrame("Slider", "BankItems_ButtonPosSlider", BankItems_OptionsFrame, "OptionsSliderTemplate")
 	BankItems_ButtonPosSlider:SetWidth(335)
 	BankItems_ButtonPosSlider:SetHeight(16)
-	BankItems_ButtonPosSlider:SetPoint("TOPLEFT", 25, -345)
+	BankItems_ButtonPosSlider:SetPoint("TOPLEFT", 25, -367)
 	BankItems_ButtonPosSliderLow:SetText("0")
 	BankItems_ButtonPosSliderHigh:SetText("360")
 	BankItems_ButtonPosSlider:SetMinMaxValues(0, 360)
@@ -7462,7 +7528,7 @@ do
 	BankItems_TransparencySlider = CreateFrame("Slider", "BankItems_TransparencySlider", BankItems_OptionsFrame, "OptionsSliderTemplate")
 	BankItems_TransparencySlider:SetWidth(335)
 	BankItems_TransparencySlider:SetHeight(16)
-	BankItems_TransparencySlider:SetPoint("TOPLEFT", 25, -378)
+	BankItems_TransparencySlider:SetPoint("TOPLEFT", 25, -400)
 	BankItems_TransparencySliderLow:SetText("25%")
 	BankItems_TransparencySliderHigh:SetText("100%")
 	BankItems_TransparencySlider:SetMinMaxValues(25, 100)
@@ -7480,7 +7546,7 @@ do
 	BankItems_ScaleSlider = CreateFrame("Slider", "BankItems_ScaleSlider", BankItems_OptionsFrame, "OptionsSliderTemplate")
 	BankItems_ScaleSlider:SetWidth(335)
 	BankItems_ScaleSlider:SetHeight(16)
-	BankItems_ScaleSlider:SetPoint("TOPLEFT", 25, -411)
+	BankItems_ScaleSlider:SetPoint("TOPLEFT", 25, -433)
 	BankItems_ScaleSliderLow:SetText("50%")
 	BankItems_ScaleSliderHigh:SetText("100%")
 	BankItems_ScaleSlider:SetMinMaxValues(50, 100)
@@ -7512,7 +7578,7 @@ do
 	
 	-- Data Deletion dropdowns
 	BankItems_DelUserDropdown = CreateFrame("Frame", "BankItems_DelUserDropdown", BankItems_OptionsFrame, "UIDropDownMenuTemplate")
-	BankItems_DelUserDropdown:SetPoint("TOPLEFT", 5, -477)
+	BankItems_DelUserDropdown:SetPoint("TOPLEFT", 5, -479)
 	BankItems_DelUserDropdown:SetHitRectInsets(16, 16, 0, 0)
 	UIDropDownMenu_SetWidth(BankItems_DelUserDropdown, 320)
 	UIDropDownMenu_EnableDropDown(BankItems_DelUserDropdown)
@@ -7521,7 +7587,7 @@ do
 	BankItems_DelUserDropdownLabel:SetText(L["Delete a Character:"]) --new text string to localize
 	
 	BankItems_DelGuildDropdown = CreateFrame("Frame", "BankItems_DelGuildDropdown", BankItems_OptionsFrame, "UIDropDownMenuTemplate")
-	BankItems_DelGuildDropdown:SetPoint("TOPLEFT", 5, -522)
+	BankItems_DelGuildDropdown:SetPoint("TOPLEFT", 5, -524)
 	BankItems_DelGuildDropdown:SetHitRectInsets(16, 16, 0, 0)
 	UIDropDownMenu_SetWidth(BankItems_DelGuildDropdown, 320)
 	UIDropDownMenu_EnableDropDown(BankItems_DelGuildDropdown)
@@ -7581,6 +7647,10 @@ function BankItems_Options_Init(self, event)
 	if BankItems_Save.reagentBags == nil then
 		BankItems_Save.reagentBags = false
 	end
+	if BankItems_Save.MoneyTooltip == nil then
+		BankItems_Save.MoneyTooltip = false
+	end
+	
 
 	-- Apply saved settings
 	if BankItems_Save.LockWindow then
@@ -7810,6 +7880,7 @@ function BankItems_Options_OnShow()
 	BankItems_OptionsFrame_VoidBag:SetChecked(BankItems_Save.voidBags)
 	BankItems_OptionsFrame_ReagentBag:SetChecked(BankItems_Save.reagentBags)
 	BankItems_OptionsFrame_TooltipInfo:SetChecked(BankItems_Save.TooltipInfo)
+	BankItems_OptionsFrame_MoneyTooltip:SetChecked(BankItems_Save.MoneyTooltip)
 	BankItems_ButtonRadiusSlider:SetValue(BankItems_Save.ButtonRadius)
 	BankItems_ButtonPosSlider:SetValue(BankItems_Save.ButtonPosition)
 	BankItems_TransparencySlider:SetValue(BankItems_Save.Transparency)
