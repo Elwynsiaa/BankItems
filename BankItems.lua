@@ -492,7 +492,7 @@ local GetCurrencyListInfo, GetCurrencyListLink, GetCurrencyListSize = GetCurrenc
 local GetMoney, IsReagentBankUnlocked = GetMoney, IsReagentBankUnlocked
 local GetGuildBankTabInfo, GetGuildBankItemInfo, GetGuildBankItemLink = GetGuildBankTabInfo, GetGuildBankItemInfo, GetGuildBankItemLink
 local GetInboxHeaderInfo, GetInboxItem, GetInboxItemLink = GetInboxHeaderInfo, GetInboxItem, GetInboxItemLink
-local GetMerchantItemCostItem, GetBackpackCurrencyInfo, GetAuctionItemLink = GetMerchantItemCostItem, GetBackpackCurrencyInfo, GetAuctionItemLink
+local GetMerchantItemCostItem, GetBackpackCurrencyInfo = GetMerchantItemCostItem, GetBackpackCurrencyInfo
 local GetRecipeItemLink, GetRecipeReagentItemLink, GetQuestLogItemLink, GetQuestItemLink = C_TradeSkillUI.GetRecipeItemLink, C_TradeSkillUI.GetRecipeReagentItemLink, GetQuestLogItemLink, GetQuestItemLink
 local GetItemIcon, GetItemInfo, GetItemCount = GetItemIcon, GetItemInfo, GetItemCount
 local GetPetInfoBySpeciesID = C_PetJournal.GetPetInfoBySpeciesID
@@ -586,6 +586,24 @@ local BankItems_ExportFrame_Scroll
 local BankItems_ExportFrame_ScrollText
 local GetCurrencyString, UpdateClosedBankCounts, bankStackReduction, BankItems_Frame_CursorUpdate
 local voidVersionChecked, mailVersionChecked, AdjustExpiredMail
+local ahFirstLoad = true
+
+--8.3 switched these ContainerFrame variables to local so replicate them here for reference
+local MAX_CONTAINER_ITEMS = 36;
+local NUM_CONTAINER_COLUMNS = 4;
+local ROWS_IN_BG_TEXTURE = 6;
+local MAX_BG_TEXTURES = 2;
+local BG_TEXTURE_HEIGHT = 512;
+local CONTAINER_WIDTH = 192;
+local CONTAINER_SPACING = 0;
+local VISIBLE_CONTAINER_SPACING = 3;
+local CONTAINER_SCALE = 0.75;
+local BACKPACK_BASE_HEIGHT = 255;
+local BACKPACK_DEFAULT_TOPHEIGHT = 255;
+local BACKPACK_EXTENDED_TOPHEIGHT = 226;
+local BACKPACK_BASE_SIZE = 16;
+local FIRST_BACKPACK_BUTTON_OFFSET_BASE = -225;
+local FIRST_BACKPACK_BUTTON_OFFSET_PER_EXTRA_ROW = 41;
 
 -------------------------------------------------
 -- Constants for the keybindings menu
@@ -723,11 +741,15 @@ function BankItems_Bag_OnClick(self, button)
 		local columns = NUM_CONTAINER_COLUMNS;
 		local rows = ceil(size / columns);
 		local extraRows = 0;
+		
+		local BG_TEXTURE_HEIGHT = 512;
+		
 		-- if id = 0 then its the backpack
 		if ( bagID == 0 ) then
 			bgTexture1Slot:Hide();
 			--_G[name.."MoneyFrame"]:Show();
 			--Check to see if backpack was extended by an authenticator
+
 			local extended = size > BACKPACK_BASE_SIZE;
 			-- Set Backpack texture
 			bgTextureTop:SetTexture("Interface\\ContainerFrame\\UI-BackpackBackground");
@@ -912,6 +934,8 @@ function BankItems_Bag_OnClick(self, button)
 				itemButton:SetID(index);
 				-- Set first button
 				if ( i == 1 ) then
+					local FIRST_BACKPACK_BUTTON_OFFSET_BASE = -225;
+					local FIRST_BACKPACK_BUTTON_OFFSET_PER_EXTRA_ROW = 41;
 					-- Anchor the first item differently if its the backpack frame
 					if ( bagID == 0 ) then
 						itemButton:SetPoint("BOTTOMRIGHT", name, "TOPRIGHT", -12, FIRST_BACKPACK_BUTTON_OFFSET_BASE - (FIRST_BACKPACK_BUTTON_OFFSET_PER_EXTRA_ROW*extraRows));
@@ -1062,10 +1086,10 @@ function BankItems_BagItem_OnEnter(self)
 				local e = item.AHexpiry
 				local snaptime = bankPlayer.Bag103.time
 				local elapsed = time() - snaptime
-				if (e == 1 and elapsed > 30*60) or (e == 2 and elapsed > 2*60*60) or (e == 3 and elapsed > 12*60*60) or (e == 4 and elapsed > 48*60*60) then
+				if elapsed >= e then
 					GameTooltip:AddLine(ERR_MAIL_ATTACHMENT_EXPIRED, 0.2890625, 0.6953125, 0.8359375)
 				else
-					GameTooltip:AddLine(CLOSES_IN..": ".._G[format("AUCTION_TIME_LEFT%d_DETAIL", e)].." "..GUILD_BANK_LOG_TIME:format(SecondsToTime(elapsed)), 0.2890625, 0.6953125, 0.8359375)
+					GameTooltip:AddLine(CLOSES_IN..": "..SecondsToTime(e), 0.2890625, 0.6953125, 0.8359375)
 				end
 			end
 		end
@@ -1271,7 +1295,7 @@ function BankItems_Frame_OnEvent(self, event, ...)
 		bagsToUpdate.elap = bagsToUpdate.elap or .3 --use a longer delay than normal since the events can be spread over more than one update period
 		BankItems_UpdateFrame:SetScript("OnUpdate", BankItems_UpdateFrame_OnUpdate)		
 
-	elseif event == "AUCTION_OWNED_LIST_UPDATE" or event == "AUCTION_HOUSE_SHOW" then
+	elseif event == "OWNED_AUCTIONS_UPDATED" or event == "AUCTION_HOUSE_SHOW" then
 		BankItems_SaveAuctions()
 		BankItems_Generate_SelfItemCache()
 
@@ -1646,7 +1670,7 @@ BankItems_Frame:RegisterEvent("VOID_STORAGE_OPEN")
 BankItems_Frame:RegisterEvent("VOID_STORAGE_CLOSE")
 BankItems_Frame:RegisterEvent("PLAYER_GUILD_UPDATE")
 BankItems_Frame:RegisterEvent("AUCTION_HOUSE_SHOW")
-BankItems_Frame:RegisterEvent("AUCTION_OWNED_LIST_UPDATE")
+BankItems_Frame:RegisterEvent("OWNED_AUCTIONS_UPDATED") --Added in 8.3
 BankItems_Frame:RegisterEvent("INVENTORY_SEARCH_UPDATE")
 
 BankItems_GBFrame = CreateFrame("Frame", "BankItems_GBFrame", UIParent)
@@ -4078,7 +4102,7 @@ function BankItems_SaveMailbox()
 				if selfPlayer.Bag103[i-removed] then
 					e = selfPlayer.Bag103[i-removed].AHexpiry
 					if e then
-						if (e == 1 and elapsed > 30*60 + 3600) or (e == 2 and elapsed > 2*60*60 + 3600) or (e == 3 and elapsed > 12*60*60 + 3600) or (e == 4 and elapsed > 48*60*60 + 3600) then
+						if elapsed >= e then
 							--print(i, i-removed, selfPlayer.Bag103[i-removed].link)
 							delTable(tremove(selfPlayer.Bag103,i-removed))
 							removed = removed + 1
@@ -4238,9 +4262,10 @@ function BankItems_SaveReagentBank()
 end;
 
 function BankItems_SaveAuctions()
-	local name, texture, count, saleStatus, itemPointer
-	local _, totalAuctions = GetNumAuctionItems("owner")
+	local itemPointer
+	local totalAuctions = C_AuctionHouse.GetNumOwnedAuctions()
 	local j = 0
+	local data
 
 	-- Save Auctions as bag 103
 	selfPlayer.Bag103 = selfPlayer.Bag103 or newTable()
@@ -4248,15 +4273,14 @@ function BankItems_SaveAuctions()
 	selfPlayer.Bag103.time = time()
 
 	for i = 1, totalAuctions do
-		name, texture, count, _, _, _, _, _, _, _, _, _, _, _, _, saleStatus = GetAuctionItemInfo("owner", i)
-		--name, texture, count, quality, canUse, level, levelColHeader, minBid, minIncrement, buyoutPrice, bidAmount, highBidder, bidderFullName, owner, ownerFullName, saleStatus, itemId, hasAllInfo = GetAuctionItemInfo("owner", i)
-		if name and saleStatus ~= 1 then
+		data = C_AuctionHouse.GetOwnedAuctionInfo(i)
+		if data and data["itemLink"] and data["status"] ~= 1 then
 			j = j + 1
 			selfPlayer.Bag103[j] = selfPlayer.Bag103[j] or newTable()
 			itemPointer = selfPlayer.Bag103[j]
-			itemPointer.link = GetAuctionItemLink("owner", i)
-			itemPointer.count = count and count > 1 and count or nil
-			itemPointer.AHexpiry = GetAuctionItemTimeLeft("owner", i)
+			itemPointer.link = data["itemLink"]
+			itemPointer.count = data["quantity"] and data["quantity"] > 1 and data["quantity"] or nil
+			itemPointer.AHexpiry = data["timeLeftSeconds"]
 		end
 	end
 
@@ -5101,7 +5125,7 @@ function BankItems_updateContainerFrameAnchors()
 			leftLimit = BankItems_Frame:GetRight() * BankItems_Frame:GetScale()
 		end
 	end
-
+	
 	while containerScale > CONTAINER_SCALE do
 		screenHeight = GetScreenHeight() / containerScale
 		-- Adjust the start anchor for bags depending on the multibars
@@ -6467,11 +6491,11 @@ function BankItems_Hooktooltip(tooltip)
 		self.BankItems_Link = GetGuildBankItemLink(...)
 		return o(self, ...)
 	end
-	local p = tooltip.SetAuctionItem --returns values, need to hook for some recipe items to display counts
-	tooltip.SetAuctionItem = function(self, ...)
-		self.BankItems_Link = GetAuctionItemLink(...)
-		return p(self, ...)
-	end
+	--local p = tooltip.SetAuctionItem --returns values, need to hook for some recipe items to display counts
+	--tooltip.SetAuctionItem = function(self, ...)
+	--	self.BankItems_Link = GetAuctionItemLink(...) --GetAuctionItemLink removed in 8.3
+	--	return p(self, ...)
+	--end
 	local q = tooltip.SetInboxItem --returns values, need to hook for some recipe items to display counts
 	tooltip.SetInboxItem = function(self, ...)
 		local arg1, arg2 = ...
@@ -6726,7 +6750,7 @@ function BankItems_SaveGuildBankTabard()
 			BankItems_UserDropdownGenerateKeys(sortedDelGuildKeys, BankItems_SaveGuild, true)
 		end
 
-		local tabardBackgroundUpper, tabardBackgroundLower, tabardEmblemUpper, tabardEmblemLower, tabardBorderUpper, tabardBorderLower = GetGuildTabardFileNames()
+		local tabardBackgroundUpper, tabardBackgroundLower, tabardEmblemUpper, tabardEmblemLower, tabardBorderUpper, tabardBorderLower = GetGuildTabardFiles()
 		if not tabardEmblemUpper then
 			tabardBackgroundUpper = "Textures\\GuildEmblems\\Background_49_TU_U"
 			tabardBackgroundLower = "Textures\\GuildEmblems\\Background_49_TL_U"
