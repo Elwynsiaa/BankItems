@@ -362,39 +362,40 @@ Xinhuan's Note:
 -- FIXED: Mailing across realm (character-realm) will track inventory correctly
 ]]
 
-BankItems_Save           = {}		-- table, SavedVariable, can't be local
-BankItems_SaveGuild      = {}		-- table, another SavedVariable
-local bankPlayer         = nil		-- table reference
-local bankPlayerName     = nil		-- string
-local selfPlayer         = nil		-- table reference
-local selfPlayerName     = nil		-- string
-local selfPlayerRealm    = nil		-- string
-local isBankOpen         = false	-- boolean, whether the real bank is open
-local isVoidReadable     = false	-- boolean, whether the real void storage is open
-local isGuildBankOpen    = false	-- boolean, whether the real guild bank is open
-local dontUpdateClosedBank = false	-- boolean, whether we should skip updating the closed bank's counts due to out-of-date data
-local mailPage           = 1		-- integer, current page of bag 101
-local AHPage             = 1		-- integer, current page of bag 103
-local voidPage           = 1		-- integer, current page of bag 104
-local voidPageSize       = 18		-- integer, size of pages for bag 104
-local reagentBankPage    = 1		-- integer, current page of bag 105 (Reagent Bank)
-local reagentBankPageSize= 28		-- integer, size of pages for bag 105 (Reagent Bank)
-local BankItems_Quantity = 1		-- integer, used for hooking EnhTooltip data
-local bagsToUpdate       = {}		-- table, stores data about bags to update on next OnUpdate
-local bankSlotsToUpdate  = {}		-- table, stores data about bank slots to update on next OnUpdate
-local mailItem           = {}		-- table, stores data about the item to be mailed
-local sortedKeys         = {}		-- table, for sorted player drop-down menu
-local sortedDelUserKeys  = {}		-- table, for sorted player deletion drop-down menu
-local sortedDelGuildKeys = {}		-- table, for sorted guild deletion drop-down menu
-local sortedGuildKeys    = {}		-- table, for sorted guild drop-down menu
-local info               = {}		-- table, for drop-down menu generation
-local CurrencyStringCache = {}		-- table, stores data of currency strings for currency names
-local BankItemsMouseover = nil		-- frame reference, current button with mouseover
-local BankItemsCFrames   = {		-- table, own bag position tracking
+BankItems_Save           	= {}		-- table, SavedVariable, can't be local
+BankItems_SaveGuild      	= {}		-- table, another SavedVariable
+local bankPlayer         	= nil		-- table reference
+local bankPlayerName     	= nil		-- string
+local selfPlayer         	= nil		-- table reference
+local selfPlayerName     	= nil		-- string
+local selfPlayerRealm    	= nil		-- string
+local isBankOpen         	= false		-- boolean, whether the real bank is open
+local isVoidReadable     	= false		-- boolean, whether the real void storage is open
+local isGuildBankOpen    	= false		-- boolean, whether the real guild bank is open
+local dontUpdateClosedBank 	= false		-- boolean, whether we should skip updating the closed bank's counts due to out-of-date data
+local mailPage           	= 1			-- integer, current page of bag 101
+local AHPage             	= 1			-- integer, current page of bag 103
+local voidPage           	= 1			-- integer, current page of bag 104
+local voidPageSize       	= 18		-- integer, size of pages for bag 104
+local reagentBankPage   	= 1			-- integer, current page of bag 105 (Reagent Bank)
+local reagentBankPageSize	= 28		-- integer, size of pages for bag 105 (Reagent Bank)
+local BankItems_Quantity	= 1			-- integer, used for hooking EnhTooltip data
+local bagsToUpdate			= {}		-- table, stores data about bags to update on next OnUpdate
+local bankSlotsToUpdate		= {}		-- table, stores data about bank slots to update on next OnUpdate
+local mailItem				= {}		-- table, stores data about the item to be mailed
+local sortedKeys			= {}		-- table, for sorted player drop-down menu
+local sortedDelUserKeys		= {}		-- table, for sorted player deletion drop-down menu
+local sortedDelGuildKeys	= {}		-- table, for sorted guild deletion drop-down menu
+local sortedGuildKeys		= {}		-- table, for sorted guild drop-down menu
+local selfPlayerConRealms	= {}		-- table, for list of realms connected to current character's realm
+local info					= {}		-- table, for drop-down menu generation
+local CurrencyStringCache	= {}		-- table, stores data of currency strings for currency names
+local BankItemsMouseover	= nil		-- frame reference, current button with mouseover
+local BankItemsCFrames		= {			-- table, own bag position tracking
 	bags      = {},
 	bagsShown = 0,
 }
-local slotAdjust 		= {  		-- table, contains adjustments for finding non-nil values in updated reagent bank and void storage saved variables
+local slotAdjust			= {  		-- table, contains adjustments for finding non-nil values in updated reagent bank and void storage saved variables
 	[104] = {},
 	[105] = {},
 }
@@ -483,7 +484,7 @@ local ICON_Equipped_Items = "Interface\\Icons\\INV_Shirt_White_01"
 local _G = getfenv(0)
 local pairs, ipairs = pairs, ipairs
 local tinsert, tremove, sort, wipe = tinsert, tremove, sort, wipe
-local gsub, strfind, strlower, strmatch, strsplit, strtrim = gsub, strfind, strlower, strmatch, strsplit, strtrim
+local gsub, strfind, strlower, strmatch, strsplit, strtrim, tContains, time = gsub, strfind, strlower, strmatch, strsplit, strtrim, tContains, time
 local format = format
 local GetContainerItemInfo, GetContainerNumSlots = GetContainerItemInfo, GetContainerNumSlots
 local GetInventoryItemLink, GetInventoryItemTexture, GetInventoryItemCount = GetInventoryItemLink, GetInventoryItemTexture, GetInventoryItemCount
@@ -587,6 +588,9 @@ local BankItems_ExportFrame_ScrollText
 local GetCurrencyString, UpdateClosedBankCounts, bankStackReduction, BankItems_Frame_CursorUpdate
 local voidVersionChecked, mailVersionChecked, AdjustExpiredMail
 local ahFirstLoad = true
+local lastErrorTime
+local lastErrorItemID = 0
+local lastErrorSearch = ""
 
 --8.3 switched these ContainerFrame variables to local so replicate them here for reference
 local MAX_CONTAINER_ITEMS = 36;
@@ -716,7 +720,7 @@ function BankItems_Bag_OnClick(self, button)
 			elseif bagID == 104 then
 				BankItems_Chat(L["%s data not found. Please visit the Void Storage on this character."]:format(VOID_STORAGE))
 			elseif bagID == 105 then
-				BankItems_Chat(L["%s data not found. Please log on this character."]:format(REAGENT_BANK))
+				BankItems_Chat(L["%s data not found. Please visit the Bank on this character."]:format(REAGENT_BANK))
 			end
 			return
 		end
@@ -1210,7 +1214,7 @@ function BankItems_Frame_OnDragStop(self)
 end
 
 function BankItems_Frame_OnEvent(self, event, ...)
-	local arg1 = ...
+	local arg1, arg2 = ...
 
 	if event == "UNIT_INVENTORY_CHANGED" and arg1 == "player" then
 		-- Delay updating to the next frame as multiple UNIT_INVENTORY_CHANGED events can occur in 1 frame
@@ -1260,6 +1264,7 @@ function BankItems_Frame_OnEvent(self, event, ...)
 		isBankOpen = true
 		dontUpdateClosedBank = false
 		BankItems_SaveItems()
+		BankItems_SaveReagentBank()
 		BankItems_Generate_SelfItemCache()
 	elseif event == "BANKFRAME_CLOSED" then
 		isBankOpen = false
@@ -1314,7 +1319,6 @@ function BankItems_Frame_OnEvent(self, event, ...)
 		BankItems_UpgradeDataTo60200()
 		BankItems_UpgradeDataToLegion()
 		BankItems_Initialize()
-		BankItems_Generate_ItemCache()
 		self:UnregisterEvent(event)
 		BankItems_UpgradeDataToTBC = nil
 		BankItems_UpgradeDataTo24001 = nil
@@ -1323,13 +1327,50 @@ function BankItems_Frame_OnEvent(self, event, ...)
 		BankItems_UpgradeDataToPanda = nil
 		BankItems_UpgradeDataTo60200 = nil
 		BankItems_UpgradeDataToLegion = nil
-		BankItems_Initialize = nil
-
+		if selfPlayer then
+			BankItems_Generate_ItemCache()
+			BankItems_Initialize = nil
+		end
+	elseif event == "PLAYER_LOGIN" then
+		if not selfPlayer and BankItems_Initialize then
+			--selfPlayer didn't set at ADDON_LOADED so try initializing again now
+			BankItems_Initialize()
+			BankItems_Generate_ItemCache()
+			BankItems_Initialize = nil
+		end
+		BankItems_Initialize3()
+		BankItems_Initialize3 = nil
 	elseif event == "VARIABLES_LOADED" then
 		-- This overrides layout-cache.txt and also ensures all non-LoD addons have already loaded
 		BankItems_Initialize2()
 		BankItems_Initialize2 = nil
-
+	elseif event == "GET_ITEM_INFO_RECEIVED" then
+		if time() - lastErrorTime > 0 then
+			--stop looking if it's been a second or more
+			BankItems_Frame:UnregisterEvent("GET_ITEM_INFO_RECEIVED")
+			--print("timed out")
+		else
+			if arg1 == lastErrorItemID then
+				if arg2 then
+					--run the export again now that the last missing item is ready
+					--print("found "..arg1)
+					if BankItems_ExportFrame.mode == "search" then
+						BankItems_Search(lastErrorSearch)
+					elseif BankItems_ExportFrame.mode == "export" then
+						BankItems_GenerateExportText()
+					elseif BankItems_ExportFrame.mode == "exportguild" then
+						BankItems_GenerateGuildExportText()
+					else
+						BankItems_VerifyAllLinks()
+					end
+				--else
+					--print("failed to find "..arg1)
+				end
+				lastErrorSearch = ""
+				lastErrorTime = 0
+				BankItems_Frame:UnregisterEvent("GET_ITEM_INFO_RECEIVED")
+			end
+		end
 	end
 end
 
@@ -1647,6 +1688,7 @@ BankItems_Frame:SetScript("OnDragStart", BankItems_Frame_OnDragStart)
 BankItems_Frame:SetScript("OnDragStop", BankItems_Frame_OnDragStop)
 BankItems_Frame:RegisterEvent("ADDON_LOADED")
 BankItems_Frame:RegisterEvent("VARIABLES_LOADED")
+BankItems_Frame:RegisterEvent("PLAYER_LOGIN")
 BankItems_Frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 BankItems_Frame:RegisterEvent("PLAYER_MONEY")
 BankItems_Frame:RegisterEvent("ZONE_CHANGED")
@@ -2888,6 +2930,37 @@ function BankItems_ParseLink(link)
 	return strmatch(link, "%[(.*)%]") or link
 end
 
+-- Check if we can extract an item name from a link at the specified location
+-- If the name is not found using BankItems_ParseLink try to pull the item information from the server
+-- If found on the server then correct the original link
+-- Return the itemName or a blank string if not found
+function BankItems_ParseAndCorrectLink(theBag,bagItem)
+	if theBag then
+		local link, itemName, itemLink = "", "", ""
+		if bagItem then
+			link = theBag[bagItem].link
+		else
+			link = theBag.link
+		end
+		itemName = BankItems_ParseLink(link) --parse the saved link
+		if itemName == "" then
+			itemName, itemLink = GetItemInfo(link)
+			if itemName then
+				if bagItem then
+					theBag[bagItem].link = itemLink --fix saved link since item name was found
+				else
+					theBag.link = itemLink
+				end
+			else
+				itemName = ""
+			end
+		end
+		return itemName
+	else
+		--no bag given
+		return ""
+	end
+end
 -- Create and cache a currency string for a given currency name
 function GetCurrencyString(name1)
 	if CurrencyStringCache[name1] then return CurrencyStringCache[name1] end
@@ -3514,11 +3587,6 @@ function BankItems_SlashHandler(message)
 		if BankItems_Frame:IsVisible() then
 			BankItems_DelPlayer(bankPlayerName)
 			BankItems_UserDropdown_OnClick(nil, selfPlayerName)
-			if bankPlayerName == selfPlayerName then
-				BankItems_Generate_SelfItemCache()
-			else
-				BankItems_Generate_ItemCache()
-			end
 		end
 		return
 	elseif msg == "clearall" then
@@ -3533,8 +3601,6 @@ function BankItems_SlashHandler(message)
 		BankItems_DelPlayer(selfPlayerName)
 		BankItems_Chat(L["All players' data have been cleared."])
 		BankItems_UserDropdown_OnClick(nil, selfPlayerName)
-		BankItems_Generate_ItemCache()
-		BankItems_Generate_SelfItemCache()
 		return
 	elseif msg == "all" then
 		allBags = 3
@@ -3753,6 +3819,14 @@ function BankItems_Initialize2()
 	end
 end
 
+function BankItems_Initialize3()
+	-- Fires at PLAYER_LOGIN
+	selfPlayerConRealms = GetAutoCompleteRealms(selfPlayerConRealms)
+	--[[for k, v in pairs(selfPlayerConRealms) do
+		print(v)
+	end ]]--debug connected realms list
+end
+
 function BankItems_SetPlayer(playerName)
 	if not BankItems_Save[playerName] then return end
 	bankPlayerName = playerName
@@ -3784,8 +3858,11 @@ function BankItems_DelPlayer(playerName, dropdownUsed)
 	-- Need to check selfPlayer reference
 	if selfPlayer == BankItems_Save[playerName] then
 		-- Deleting yourself
-		BankItems_Save[playerName] = delTable(BankItems_Save[playerName])
+		if bankPlayerName == selfPlayerName then
+			bankPlayer =  nil
+		end
 		selfPlayer = nil
+		BankItems_Save[playerName] = delTable(BankItems_Save[playerName])
 
 		-- Create new table and reassign references to it
 		BankItems_Save[selfPlayerName] = newTable()
@@ -3798,6 +3875,7 @@ function BankItems_DelPlayer(playerName, dropdownUsed)
 		-- Save data about self again
 		if isBankOpen then
 			BankItems_SaveItems()
+			BankItems_SaveReagentBank()
 		end
 		if isVoidReadable then
 			BankItems_SaveVoidStorage()
@@ -3807,11 +3885,13 @@ function BankItems_DelPlayer(playerName, dropdownUsed)
 		BankItems_SaveZone()
 		BankItems_SaveFaction()
 		BankItems_SaveCurrency()
+		BankItems_Generate_SelfItemCache()
 	else
 		-- Deleting someone else
 		BankItems_Save[playerName] = delTable(BankItems_Save[playerName])
 		BankItems_UserDropdownGenerateKeys(sortedKeys, BankItems_Save)
 		BankItems_UserDropdownGenerateKeys(sortedDelUserKeys, BankItems_Save, true)
+		BankItems_Generate_ItemCache()
 	end
 end
 
@@ -4552,7 +4632,7 @@ function BankItems_MoneyTooltip(self)
 		if type(value) == "table" and key ~= "Behavior" and key ~= "Behavior2" then
 			local name, realm = strsplit("|", key)
 			if value.money > 0 then
-				if BankItems_Save.ShowAllRealms or (realm == selfPlayerRealm and (BankItems_Save.ShowOppositeFaction or value.faction == selfPlayer.faction)) then
+				if BankItems_Save.ShowAllRealms or ((tContains(selfPlayerConRealms, realm) or realm == selfPlayerRealm) and (BankItems_Save.ShowOppositeFaction or value.faction == selfPlayer.faction)) then
 					if realm == selfPlayerRealm then
 						tooltip:AddDoubleLine(name, BankItems_GetBrokenUpCoinTextureString(value.money), 255, 255, 255, 255, 255, 255)
 					else
@@ -4571,7 +4651,7 @@ function BankItems_UpdateMoney()
 	for key, value in pairs(BankItems_Save) do
 		if type(value) == "table" and key ~= "Behavior" and key ~= "Behavior2" then
 			local _, realm = strsplit("|", key)
-			if BankItems_Save.ShowAllRealms or (realm == selfPlayerRealm and (BankItems_Save.ShowOppositeFaction or value.faction == selfPlayer.faction)) then
+			if BankItems_Save.ShowAllRealms or ((tContains(selfPlayerConRealms, realm) or realm == selfPlayerRealm) and (BankItems_Save.ShowOppositeFaction or value.faction == selfPlayer.faction)) then
 				total = total + (value.money or 0)
 			end
 		end
@@ -4691,6 +4771,7 @@ function BankItems_PopulateFrame()
 	else
 		BankItems_TitleText:SetText(gsub(bankPlayerName, "|", L[" of "]))
 	end
+	BankItems_VerifyAllLinks()
 end
 
 function BankItems_PopulateBag(bagID)
@@ -5205,7 +5286,7 @@ function BankItems_UserDropdownGenerateKeys(sortTable, saveTable, showAll)
 	for key, value in pairs(saveTable) do
 		if type(value) == "table" and key ~= "Behavior" and key ~= "Behavior2" then
 			local _, realm = strsplit("|", key)
-			if showAll or BankItems_Save.ShowAllRealms or (realm == selfPlayerRealm and (BankItems_Save.ShowOppositeFaction or value.faction == selfPlayer.faction)) then
+			if showAll or BankItems_Save.ShowAllRealms or ((tContains(selfPlayerConRealms, realm) or realm == selfPlayerRealm) and (BankItems_Save.ShowOppositeFaction or value.faction == selfPlayer.faction)) then
 				tinsert(sortTable, key)
 			end
 		end
@@ -5251,6 +5332,7 @@ function BankItems_UserDropdown_Initialize()
 		elseif f == "Horde" then f = FACTION_HORDE
 		else f = UNKNOWN
 		end
+		info.notCheckable = false
 		info.text = gsub(key, "|", L[" of "]).." ("..f..")"
 		info.arg1 = key
 		info.arg2 = gsub(key, "|", L[" of "])
@@ -5262,12 +5344,70 @@ function BankItems_UserDropdown_Initialize()
 	end
 end
 
+function BankItems_VerifyAllLinks()
+	local itemName, itemLink = "", ""
+	local errorflag = false
+	BankItems_ExportFrame.mode = ""
+	BankItems_Frame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+	lastErrorItemID = 0
+	lastErrorTime = time()
+	lastErrorSearch = ""
+	
+	-- Don't group similar items together in the report
+	for num = 1, NUM_BANKGENERIC_SLOTS do
+		if bankPlayer[num] then
+			itemName = BankItems_ParseAndCorrectLink(bankPlayer, num)
+			if itemName == "" then
+				errorflag = true
+				lastErrorItemID = tonumber(bankPlayer[num].link:match("item:([-%d]+)"))
+				lastErrorTime = time()
+			end
+		end
+	end
+	for _, bagNum in ipairs(BAGNUMBERS) do
+		local theBag = bankPlayer[format("Bag%d", bagNum)]
+		if bagNum ~= 103 and theBag then
+		--if theBag then
+			local realSize = theBag.size or 0
+			if bagNum == 101 then
+				realSize = #theBag
+			elseif bagNum == 104 or bagNum == 105 then
+				realSize = theBag.realSize or #theBag
+			end
+			for bagItem = 1, realSize or 0 do -- if realSize is nil skip the loop since table is empty or has an error
+				if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
+					itemName = BankItems_ParseAndCorrectLink(theBag, bagItem)
+					if itemName == "" then
+						errorflag = true
+						lastErrorItemID = tonumber(theBag[bagItem].link:match("item:([-%d]+)"))
+						lastErrorTime = time()
+					end
+				end
+			end
+			if type(theBag.link) == "string" then
+				itemName = BankItems_ParseAndCorrectLink(theBag)
+				if itemName == "" then
+					errorflag = true
+					lastErrorItemID = tonumber(theBag.link:match("item:([-%d]+)"))
+					lastErrorTime = time()
+				end
+			end
+		end
+	end
+	if not errorflag then
+		BankItems_Frame:UnregisterEvent("GET_ITEM_INFO_RECEIVED")
+	--else
+		--print(lastErrorItemID..", "..lastErrorTime)
+	end
+end
+
 function BankItems_GenerateExportText()
 	local t = newTable()
 	local line = 1
 	t[1] = L["Contents of:"].." "..gsub(bankPlayerName, "|", L[" of "]).."\n"
 	local prefix = ""
 	local errorflag = false
+	local itemName, itemLink = "", ""
 	BankItems_ExportFrame.mode = "export"
 	BankItems_ExportFrame_ResetButton:SetText(RESET)
 	BankItems_ExportFrame_SearchTextbox:Hide()
@@ -5277,20 +5417,36 @@ function BankItems_GenerateExportText()
 	BankItems_ExportFrame_SearchDropDown:Hide()
 	BankItems_ExportFrame_Scroll:SetHeight(310)
 	BankItems_ExportFrame_ScrollText:SetHeight(304)
-
+	BankItems_Frame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+	lastErrorItemID = 0
+	lastErrorTime = time()
+	lastErrorSearch = ""
+	
 	if BankItems_Save.GroupExportData then
 		-- Group similar items together in the report
 		local data = newTable()
-		local _, itemName, itemType
+		local _, itemType
 		for num = 1, NUM_BANKGENERIC_SLOTS do
 			if bankPlayer[num] then
-				itemName, _, _, _, _, itemType = GetItemInfo(bankPlayer[num].link)
+				itemName, itemLink, _, _, _, itemType = GetItemInfo(bankPlayer[num].link)
 				--itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(bankPlayer[num].link)
+				if not itemType and bankPlayer[num].link:find("battlepet:") then
+					itemName = BankItems_ParseLink(bankPlayer[num].link)
+					_, _, _, _, _, itemType = GetItemInfo(82800) --get item type from generic caged battle pet
+				end
 				if itemType then
+					if bankPlayer[num].link ~= itemLink then
+						if itemLink and BankItems_ParseLink(itemLink) ~= "" then
+							--the server link appears complete so update the saved link
+							bankPlayer[num].link = itemLink
+						end
+					end
 					data[itemType] = data[itemType] or newTable()
 					data[itemType][itemName] = (data[itemType][itemName] or 0) + (bankPlayer[num].count or 1)
 				else
 					errorflag = true
+					lastErrorItemID = tonumber(bankPlayer[num].link:match("item:([-%d]+)"))
+					lastErrorTime = time()
 				end
 			end
 		end
@@ -5304,26 +5460,16 @@ function BankItems_GenerateExportText()
 				elseif bagNum == 104 or bagNum == 105 then
 					realSize = theBag.realSize or #theBag --users of new version that haven't had void or reagent banks update on a character use #theBag since it will still work and others use the realSize saved variable
 				end
-				for bagItem = 1, realSize or 0 do -- if realSize is nil skip the loop since table is empty or has an error
-					if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
-						itemName, _, _, _, _, itemType = GetItemInfo(theBag[bagItem].link)
-						--itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(theBag[bagItem].link)
-						if itemType then
-							data[itemType] = data[itemType] or newTable()
-							data[itemType][itemName] = (data[itemType][itemName] or 0) + (theBag[bagItem].count or 1)
-						elseif strmatch(theBag[bagItem].link, "(currency:%d+)") then
-							itemName = BankItems_ParseLink(theBag[bagItem].link)
-							data[CURRENCY] = data[CURRENCY] or newTable()
-							data[CURRENCY][itemName] = (data[CURRENCY][itemName] or 0) + (theBag[bagItem].count or 1)
-						else
-							errorflag = true
-						end
-					end
-				end
 				if type(theBag.link) == "string" then
-					itemName, _, _, _, _, itemType = GetItemInfo(theBag.link)
+					itemName, itemLink, _, _, _, itemType = GetItemInfo(theBag.link)
 					--itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(theBag.link)
 					if itemType then
+						if itemLink and theBag.link ~= itemLink then
+							if BankItems_ParseLink(itemLink) ~= "" then
+								--the server link appears complete so update the saved link
+								theBag.link = itemLink:match("item:([-%d]+)")
+							end
+						end
 						data[itemType] = data[itemType] or newTable()
 						data[itemType][itemName] = (data[itemType][itemName] or 0) + 1
 					elseif strmatch(theBag.link, "(currency:%d+)") then
@@ -5332,6 +5478,36 @@ function BankItems_GenerateExportText()
 						data[CURRENCY][itemName] = (data[CURRENCY][itemName] or 0) + 1
 					else
 						errorflag = true
+						lastErrorItemID = tonumber(theBag.link:match("item:([-%d]+)"))
+						lastErrorTime = time()
+					end
+				end
+				for bagItem = 1, realSize or 0 do -- if realSize is nil skip the loop since table is empty or has an error
+					if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
+						itemName, itemLink, _, _, _, itemType = GetItemInfo(theBag[bagItem].link)
+						--itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(theBag[bagItem].link)
+						if not itemType and theBag[bagItem].link:find("battlepet:") then
+							itemName = BankItems_ParseLink(theBag[bagItem].link)
+							_, _, _, _, _, itemType = GetItemInfo(82800) --get item type from generic caged battle pet
+						end
+						if itemType then
+							if theBag[bagItem].link ~= itemLink then
+								if itemLink and BankItems_ParseLink(itemLink) ~= "" then
+									--the server link appears complete so update the saved link
+									theBag[bagItem].link = itemLink
+								end
+							end
+							data[itemType] = data[itemType] or newTable()
+							data[itemType][itemName] = (data[itemType][itemName] or 0) + (theBag[bagItem].count or 1)
+						elseif strmatch(theBag[bagItem].link, "(currency:%d+)") then
+							itemName = BankItems_ParseLink(theBag[bagItem].link)
+							data[CURRENCY] = data[CURRENCY] or newTable()
+							data[CURRENCY][itemName] = (data[CURRENCY][itemName] or 0) + (theBag[bagItem].count or 1)
+						else
+							errorflag = true
+							lastErrorItemID = tonumber(theBag[bagItem].link:match("item:([-%d]+)"))
+							lastErrorTime = time()
+						end
 					end
 				end
 			end
@@ -5348,10 +5524,6 @@ function BankItems_GenerateExportText()
 			line = line + 1
 			t[line] = ""
 		end
-		if errorflag then
-			line = line + 1
-			t[line] = L["BANKITEMS_CAUTION_TEXT"]
-		end
 		delTable(data)
 	else
 		-- Don't group similar items together in the report
@@ -5360,8 +5532,15 @@ function BankItems_GenerateExportText()
 				if BankItems_Save.ExportPrefix then
 					prefix = format(L["Bank Item %d:"], num).." "
 				end
-				line = line + 1
-				t[line] = format("%s%d %s", prefix, bankPlayer[num].count or 1, BankItems_ParseLink(bankPlayer[num].link))
+				itemName = BankItems_ParseAndCorrectLink(bankPlayer, num)
+				if itemName == "" then
+					errorflag = true
+					lastErrorItemID = tonumber(bankPlayer[num].link:match("item:([-%d]+)"))
+					lastErrorTime = time()
+				else
+					line = line + 1
+					t[line] = format("%s%d %s", prefix, bankPlayer[num].count or 1, itemName)
+				end
 			end
 		end
 		for _, bagNum in ipairs(BAGNUMBERS) do
@@ -5373,6 +5552,20 @@ function BankItems_GenerateExportText()
 					realSize = #theBag
 				elseif bagNum == 104 or bagNum == 105 then
 					realSize = theBag.realSize or #theBag
+				end
+				if type(theBag.link) == "string" then
+					if BankItems_Save.ExportPrefix then
+						prefix = L["Equipped"]..": "
+					end
+					itemName = BankItems_ParseAndCorrectLink(theBag)
+					if itemName == "" then
+						errorflag = true
+						lastErrorItemID = tonumber(theBag.link:match("item:([-%d]+)"))
+						lastErrorTime = time()
+					else
+						line = line + 1
+						t[line] = format("%s%d %s", prefix, 1, itemName)
+					end
 				end
 				for bagItem = 1, realSize or 0 do -- if realSize is nil skip the loop since table is empty or has an error
 					if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
@@ -5391,38 +5584,61 @@ function BankItems_GenerateExportText()
 								prefix = format(L["Bag %d Item %d:"], bagNum, bagItem).." "
 							end
 						end
-						line = line + 1
-						t[line] = format("%s%d %s", prefix, theBag[bagItem].count or 1, BankItems_ParseLink(theBag[bagItem].link))
+						itemName = BankItems_ParseAndCorrectLink(theBag, bagItem)
+						if itemName == "" then
+							errorflag = true
+							lastErrorItemID = tonumber(theBag[bagItem].link:match("item:([-%d]+)"))
+							lastErrorTime = time()
+						else
+							line = line + 1
+							t[line] = format("%s%d %s", prefix, theBag[bagItem].count or 1, itemName)
+						end
 					end
-				end
-				if type(theBag.link) == "string" then
-					if BankItems_Save.ExportPrefix then
-						prefix = L["Equipped"]..": "
-					end
-					line = line + 1
-					t[line] = format("%s%d %s", prefix, 1, BankItems_ParseLink(theBag.link))
 				end
 			end
 		end
 	end
-
+	if not BankItems_Save.GroupExportData then
+		line = line + 1
+		t[line] = ""
+	end
+	if errorflag then
+		line = line + 1
+		t[line] = L["BANKITEMS_CAUTION_TEXT"]
+	end
 	if bankPlayer.money then
 		line = line + 1
-		t[line] = "\n"..L["Money:"].." "..BankItem_ParseMoney(bankPlayer.money).."\n"
+		t[line] = L["Money:"].." "..BankItem_ParseMoney(bankPlayer.money).."\n"
 	end
 
 	BankItems_ExportFrame_ScrollText:SetText(table.concat(t, "\n"))
 	delTable(t)
+	if not errorflag then
+		BankItems_Frame:UnregisterEvent("GET_ITEM_INFO_RECEIVED")
+	--else
+		--print(lastErrorItemID..", "..lastErrorTime)
+	end
 end
 
 function BankItems_Search(searchText)
 	local t = newTable()
 	local line = 0
 	local prefix = "     "
-	local temp
+	local itemName, itemLink
+	local errorflag = false
 	local count
 	local searchTextOrg=searchText
-	searchText = BankItems_SpecialCharactersLocalization(searchText)
+	local lineLimit = 2000
+	local errorCharactersList = newTable()
+	
+	lastErrorSearch = searchText
+	if searchText ~= "" then
+		BankItems_Frame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+		searchText = BankItems_SpecialCharactersLocalization(searchText)
+	end
+	
+	lastErrorItemID = 0
+	lastErrorTime = time()
 
 	-- Search filter setup
 	local searchFilter = newTable()
@@ -5441,19 +5657,29 @@ function BankItems_Search(searchText)
 	if BankItems_Save.GroupExportData then
 		-- Group similar items together in the report
 		local data = newTable()
+		local itemName = ""
 		for key, bankPlayer in pairs(BankItems_Save) do
 			local _, realm = strsplit("|", key)
-			if type(bankPlayer) == "table" and (BankItems_Save.SearchAllRealms or (realm == selfPlayerRealm and bankPlayer.faction == selfPlayer.faction)) and key ~= "Behavior" and key ~= "Behavior2" then
+			if type(bankPlayer) == "table" and (BankItems_Save.SearchAllRealms or ((tContains(selfPlayerConRealms, realm) or realm == selfPlayerRealm) and bankPlayer.faction == selfPlayer.faction)) and key ~= "Behavior" and key ~= "Behavior2" then
 				if BankItems_Save.Behavior2[1] then
 					for num = 1, NUM_BANKGENERIC_SLOTS do
 						if bankPlayer[num] then
-							temp = strmatch(bankPlayer[num].link, "%[(.*)%]")
-							templocalized = BankItems_SpecialCharactersLocalization(strmatch(bankPlayer[num].link, "%[(.*)%]"))
-							if strfind(templocalized, searchText, 1, true) then
-								data[temp] = data[temp] or newTable()
-								data[temp][key] = data[temp][key] or newTable()
-								data[temp][key].count = (data[temp][key].count or 0) + (bankPlayer[num].count or 1)
-								data[temp][key].bank = (data[temp][key].bank or 0) + (bankPlayer[num].count or 1)
+							itemName = BankItems_ParseAndCorrectLink(bankPlayer, num)
+							if itemName == "" then
+								errorflag = true
+								errorCharactersList[key] = key
+								lastErrorItemID = tonumber(bankPlayer[num].link:match("item:([-%d]+)"))
+								lastErrorTime = time()
+							else
+								if searchText ~= "" then
+									templocalized = BankItems_SpecialCharactersLocalization(itemName)
+								end
+								if searchText == "" or strfind(templocalized, searchText, 1, true) then
+									data[itemName] = data[itemName] or newTable()
+									data[itemName][key] = data[itemName][key] or newTable()
+									data[itemName][key].count = (data[itemName][key].count or 0) + (bankPlayer[num].count or 1)
+									data[itemName][key].bank = (data[itemName][key].bank or 0) + (bankPlayer[num].count or 1)
+								end
 							end
 						end
 					end
@@ -5467,40 +5693,58 @@ function BankItems_Search(searchText)
 						elseif bagNum == 104 or bagNum == 105 then
 							realSize = theBag.realSize or #theBag
 						end
-						for bagItem = 1, realSize or 0 do -- if realSize is nil skip the loop since table is empty or has an error
-							if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
-								temp = strmatch(theBag[bagItem].link, "%[(.*)%]")
-								templocalized = BankItems_SpecialCharactersLocalization(strmatch(theBag[bagItem].link, "%[(.*)%]"))
-								if strfind(templocalized, searchText, 1, true) then
-									data[temp] = data[temp] or newTable()
-									data[temp][key] = data[temp][key] or newTable()
-									data[temp][key].count = (data[temp][key].count or 0) + (theBag[bagItem].count or 1)
-									if bagNum >= 0 and bagNum <= 4 then
-										data[temp][key].inv = (data[temp][key].inv or 0) + (theBag[bagItem].count or 1)
-									elseif bagNum == 100 then
-										data[temp][key].equipped = (data[temp][key].equipped or 0) + (theBag[bagItem].count or 1)
-									elseif bagNum == 102 then
-										data[temp][key].currency = (data[temp][key].currency or 0) + (theBag[bagItem].count or 1)
-									elseif bagNum == 101 then
-										data[temp][key].mail = (data[temp][key].mail or 0) + (theBag[bagItem].count or 1)
-									elseif bagNum == 104 then
-										data[temp][key].voidstorage = (data[temp][key].voidstorage or 0) + (theBag[bagItem].count or 1)
-									elseif bagNum == 105 then
-										data[temp][key].reagentbank = (data[temp][key].reagentbank or 0) + (theBag[bagItem].count or 1)
-									else
-										data[temp][key].bank = (data[temp][key].bank or 0) + (theBag[bagItem].count or 1)
-									end
+						if type(theBag.link) == "string" then
+							itemName = BankItems_ParseAndCorrectLink(theBag)
+							if itemName == "" then
+								errorflag = true
+								errorCharactersList[key] = key
+								lastErrorItemID = tonumber(theBag.link:match("item:([-%d]+)"))
+								lastErrorTime = time()
+							else
+								if searchText ~= "" then
+									templocalized = BankItems_SpecialCharactersLocalization(itemName)
+								end
+								if searchText == "" or strfind(templocalized, searchText, 1, true) then
+									data[itemName] = data[itemName] or newTable()
+									data[itemName][key] = data[itemName][key] or newTable()
+									data[itemName][key].count = (data[itemName][key].count or 0) + (theBag.count or 1)
+									data[itemName][key].equipped = (data[itemName][key].equipped or 0) + (theBag.count or 1)
 								end
 							end
 						end
-						if type(theBag.link) == "string" then
-							temp = strmatch(theBag.link, "%[(.*)%]")
-							templocalized = BankItems_SpecialCharactersLocalization(strmatch(theBag.link, "%[(.*)%]"))
-							if strfind(templocalized, searchText, 1, true) then
-								data[temp] = data[temp] or newTable()
-								data[temp][key] = data[temp][key] or newTable()
-								data[temp][key].count = (data[temp][key].count or 0) + (theBag.count or 1)
-								data[temp][key].equipped = (data[temp][key].equipped or 0) + (theBag.count or 1)
+						for bagItem = 1, realSize or 0 do -- if realSize is nil skip the loop since table is empty or has an error
+							if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
+								itemName = BankItems_ParseAndCorrectLink(theBag, bagItem)
+								if itemName == "" then
+									errorflag = true
+									errorCharactersList[key] = key
+									lastErrorItemID = tonumber(theBag[bagItem].link:match("item:([-%d]+)"))
+									lastErrorTime = time()
+								else
+									if searchText ~= "" then
+										templocalized = BankItems_SpecialCharactersLocalization(itemName)
+									end
+									if searchText == "" or strfind(templocalized, searchText, 1, true) then
+										data[itemName] = data[itemName] or newTable()
+										data[itemName][key] = data[itemName][key] or newTable()
+										data[itemName][key].count = (data[itemName][key].count or 0) + (theBag[bagItem].count or 1)
+										if bagNum >= 0 and bagNum <= 4 then
+											data[itemName][key].inv = (data[itemName][key].inv or 0) + (theBag[bagItem].count or 1)
+										elseif bagNum == 100 then
+											data[itemName][key].equipped = (data[itemName][key].equipped or 0) + (theBag[bagItem].count or 1)
+										elseif bagNum == 102 then
+											data[itemName][key].currency = (data[itemName][key].currency or 0) + (theBag[bagItem].count or 1)
+										elseif bagNum == 101 then
+											data[itemName][key].mail = (data[itemName][key].mail or 0) + (theBag[bagItem].count or 1)
+										elseif bagNum == 104 then
+											data[itemName][key].voidstorage = (data[itemName][key].voidstorage or 0) + (theBag[bagItem].count or 1)
+										elseif bagNum == 105 then
+											data[itemName][key].reagentbank = (data[itemName][key].reagentbank or 0) + (theBag[bagItem].count or 1)
+										else
+											data[itemName][key].bank = (data[itemName][key].bank or 0) + (theBag[bagItem].count or 1)
+										end
+									end
+								end
 							end
 						end
 					end
@@ -5511,20 +5755,29 @@ function BankItems_Search(searchText)
 		if BankItems_Save.Behavior2[5] then	-- Search guild banks too
 			for key, bankPlayer in pairs(BankItems_SaveGuild) do
 				local _, realm = strsplit("|", key)
-				if type(bankPlayer) == "table" and (BankItems_Save.SearchAllRealms or (realm == selfPlayerRealm and bankPlayer.faction == selfPlayer.faction)) then
+				if type(bankPlayer) == "table" and (BankItems_Save.SearchAllRealms or ((tContains(selfPlayerConRealms, realm) or realm == selfPlayerRealm) and bankPlayer.faction == selfPlayer.faction)) then
 					for tab = 1, MAX_GUILDBANK_TABS do
 						if bankPlayer[tab] and bankPlayer[tab].seen then
 							-- Tab exists and seen before
 							local theBag = bankPlayer[tab]
 							for bagItem = 1, 98 do
 								if theBag[bagItem] then
-									temp = strmatch(theBag[bagItem].link, "%[(.*)%]")
-									templocalized = BankItems_SpecialCharactersLocalization(strmatch(theBag[bagItem].link, "%[(.*)%]"))
-									if strfind(templocalized, searchText, 1, true) then
-										data[temp] = data[temp] or newTable()
-										data[temp][key] = data[temp][key] or newTable()
-										data[temp][key].count = (data[temp][key].count or 0) + (theBag[bagItem].count or 1)
-										data[temp][key].gbank = (data[temp][key].gbank or 0) + (theBag[bagItem].count or 1)
+									itemName = BankItems_ParseAndCorrectLink(theBag, bagItem)
+									if itemName == "" then
+										errorflag = true
+										errorCharactersList[key] = key
+										lastErrorItemID = tonumber(theBag[bagItem].link:match("item:([-%d]+)"))
+										lastErrorTime = time()
+									else
+										if searchText ~= "" then
+											templocalized = BankItems_SpecialCharactersLocalization(itemName)
+										end
+										if searchText == "" or strfind(templocalized, searchText, 1, true) then
+											data[itemName] = data[itemName] or newTable()
+											data[itemName][key] = data[itemName][key] or newTable()
+											data[itemName][key].count = (data[itemName][key].count or 0) + (theBag[bagItem].count or 1)
+											data[itemName][key].gbank = (data[itemName][key].gbank or 0) + (theBag[bagItem].count or 1)
+										end
 									end
 								end
 							end
@@ -5545,7 +5798,8 @@ function BankItems_Search(searchText)
 			{ REAGENT_BANK }
 		}
 		-- Generate the report
-		for itemName, whotable in pairs(data) do
+		for itemNameKey, whotable in pairs(data) do
+			if lineLimit and line > lineLimit then break end
 			line = line + 1
 			local line2 = line
 			local totalCount = 0
@@ -5579,7 +5833,7 @@ function BankItems_Search(searchText)
 				line2 = line2 + 1
 				t[line2] = text
 			end
-			t[line] = format("%s (%d)", itemName, totalCount)
+			t[line] = format("%s (%d)", itemNameKey, totalCount)
 			line2 = line2 + 1
 			t[line2] = ""
 			line = line2
@@ -5588,8 +5842,9 @@ function BankItems_Search(searchText)
 	else
 		-- Don't group similar items together in the report
 		for key, bankPlayer in pairs(BankItems_Save) do
+			if lineLimit and line > lineLimit then break end
 			local _, realm = strsplit("|", key)
-			if type(bankPlayer) == "table" and (BankItems_Save.SearchAllRealms or (realm == selfPlayerRealm and bankPlayer.faction == selfPlayer.faction)) and key ~= "Behavior" and key ~= "Behavior2" then
+			if type(bankPlayer) == "table" and (BankItems_Save.SearchAllRealms or ((tContains(selfPlayerConRealms, realm) or realm == selfPlayerRealm) and bankPlayer.faction == selfPlayer.faction)) and key ~= "Behavior" and key ~= "Behavior2" then
 				count = 0
 				if BankItems_Save.Behavior2[1] then
 					for num = 1, NUM_BANKGENERIC_SLOTS do
@@ -5597,15 +5852,25 @@ function BankItems_Search(searchText)
 							if BankItems_Save.ExportPrefix then
 								prefix = "     "..L["Bank Item %d:"]:format(num).." "
 							end
-							temp = BankItems_SpecialCharactersLocalization(strmatch(bankPlayer[num].link, "%[(.*)%]"))
-							if strfind(temp, searchText, 1, true) then
-								count = count + 1
-								if count == 1 then
-									line = line + 1
-									t[line] = L["Contents of:"].." "..gsub(key, "|", L[" of "])
+							itemName = BankItems_ParseAndCorrectLink(bankPlayer, num)
+							if itemName == "" then
+								errorflag = true
+								errorCharactersList[key] = key
+								lastErrorItemID = tonumber(bankPlayer[num].link:match("item:([-%d]+)"))
+								lastErrorTime = time()
+							else
+								if searchText ~= "" then
+									itemName = BankItems_SpecialCharactersLocalization(itemName)
 								end
-								line = line + 1
-								t[line] = format("%s%d %s", prefix, bankPlayer[num].count or 1, BankItems_ParseLink(bankPlayer[num].link))
+								if searchText == "" or strfind(itemName, searchText, 1, true) then
+									count = count + 1
+									if count == 1 then
+										line = line + 1
+										t[line] = L["Contents of:"].." "..gsub(key, "|", L[" of "])
+									end
+									line = line + 1
+									t[line] = format("%s%d %s", prefix, bankPlayer[num].count or 1, BankItems_ParseLink(bankPlayer[num].link))
+								end
 							end
 						end
 					end
@@ -5618,6 +5883,29 @@ function BankItems_Search(searchText)
 							realSize = #theBag
 						elseif bagNum == 104 or bagNum == 105 then
 							realSize = theBag.realSize or #theBag
+						end
+						if type(theBag.link) == "string" then
+							prefix = "     "..L["Bag %d:"]:format(bagNum)
+							itemName = BankItems_ParseAndCorrectLink(theBag)
+							if itemName == "" then
+								errorflag = true
+								errorCharactersList[key] = key
+								lastErrorItemID = tonumber(theBag.link:match("item:([-%d]+)"))
+								lastErrorTime = time()
+							else
+								if searchText ~= "" then
+									itemName = BankItems_SpecialCharactersLocalization(itemName)
+								end
+								if searchText == "" or strfind(itemName, searchText, 1, true) then
+									count = count + 1
+									if count == 1 then
+										line = line + 1
+										t[line] = L["Contents of:"].." "..gsub(key, "|", L[" of "])
+									end
+									line = line + 1
+									t[line] = format("%s %s", prefix, BankItems_ParseLink(theBag.link))
+								end
+							end
 						end
 						for bagItem = 1, realSize or 0 do -- if realSize is nil skip the loop since table is empty or has an error
 							if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
@@ -5636,28 +5924,26 @@ function BankItems_Search(searchText)
 										prefix = "     "..L["Bag %d Item %d:"]:format(bagNum, bagItem).." "
 									end
 								end
-								temp = BankItems_SpecialCharactersLocalization(strmatch(theBag[bagItem].link, "%[(.*)%]"))
-								if strfind(temp, searchText, 1, true) then
-									count = count + 1
-									if count == 1 then
-										line = line + 1
-										t[line] = L["Contents of:"].." "..gsub(key, "|", L[" of "])
+								itemName = BankItems_ParseAndCorrectLink(theBag, bagItem)
+								if itemName == "" then
+									errorflag = true
+									errorCharactersList[key] = key
+									lastErrorItemID = tonumber(theBag[bagItem].link:match("item:([-%d]+)"))
+									lastErrorTime = time()
+								else
+									if searchText ~= "" then
+										itemName = BankItems_SpecialCharactersLocalization(itemName)
 									end
-									line = line + 1
-									t[line] = format("%s%d %s", prefix, theBag[bagItem].count or 1, BankItems_ParseLink(theBag[bagItem].link))
+									if searchText == "" or strfind(itemName, searchText, 1, true) then
+										count = count + 1
+										if count == 1 then
+											line = line + 1
+											t[line] = L["Contents of:"].." "..gsub(key, "|", L[" of "])
+										end
+										line = line + 1
+										t[line] = format("%s%d %s", prefix, theBag[bagItem].count or 1, BankItems_ParseLink(theBag[bagItem].link))
+									end
 								end
-							end
-						end
-						if type(theBag.link) == "string" then
-							temp = BankItems_SpecialCharactersLocalization(strmatch(theBag.link, "%[(.*)%]"))
-							if strfind(temp, searchText, 1, true) then
-								count = count + 1
-								if count == 1 then
-									line = line + 1
-									t[line] = L["Contents of:"].." "..gsub(key, "|", L[" of "])
-								end
-								line = line + 1
-								t[line] = format("%s%d %s", prefix, 1, BankItems_ParseLink(theBag.link))
 							end
 						end
 					end
@@ -5671,8 +5957,9 @@ function BankItems_Search(searchText)
 
 		if BankItems_Save.Behavior2[5] then	-- Search guild banks too
 			for key, bankPlayer in pairs(BankItems_SaveGuild) do
+				if lineLimit and line > lineLimit then break end
 				local _, realm = strsplit("|", key)
-				if type(bankPlayer) == "table" and (BankItems_Save.SearchAllRealms or (realm == selfPlayerRealm and bankPlayer.faction == selfPlayer.faction)) then
+				if type(bankPlayer) == "table" and (BankItems_Save.SearchAllRealms or ((tContains(selfPlayerConRealms, realm) or realm == selfPlayerRealm) and bankPlayer.faction == selfPlayer.faction)) then
 					count = 0
 					for tab = 1, MAX_GUILDBANK_TABS do
 						if bankPlayer[tab] and bankPlayer[tab].seen then
@@ -5683,15 +5970,25 @@ function BankItems_Search(searchText)
 									if BankItems_Save.ExportPrefix then
 										prefix = "     "..L["Tab %d Item %d:"]:format(tab, bagItem).." "
 									end
-									temp = BankItems_SpecialCharactersLocalization(strmatch(theBag[bagItem].link, "%[(.*)%]"))
-									if strfind(temp, searchText, 1, true) then
-										count = count + 1
-										if count == 1 then
-											line = line + 1
-											t[line] = L["Contents of:"].." "..gsub(key, "(.*)|", "<%1>"..L[" of "])
+									itemName = BankItems_ParseAndCorrectLink(theBag, bagItem)
+									if itemName == "" then
+										errorflag = true
+										errorCharactersList[key] = key
+										lastErrorItemID = tonumber(theBag[bagItem].link:match("item:([-%d]+)"))
+										lastErrorTime = time()
+									else
+										if searchText ~= "" then
+											itemName = BankItems_SpecialCharactersLocalization(itemName)
 										end
-										line = line + 1
-										t[line] = format("%s%d %s", prefix, theBag[bagItem].count or 1, BankItems_ParseLink(theBag[bagItem].link))
+										if searchText == "" or strfind(itemName, searchText, 1, true) then
+											count = count + 1
+											if count == 1 then
+												line = line + 1
+												t[line] = L["Contents of:"].." "..gsub(key, "(.*)|", "<%1>"..L[" of "])
+											end
+											line = line + 1
+											t[line] = format("%s%d %s", prefix, theBag[bagItem].count or 1, BankItems_ParseLink(theBag[bagItem].link))
+										end
 									end
 								end
 							end
@@ -5701,13 +5998,33 @@ function BankItems_Search(searchText)
 			end
 		end
 	end
-
-	line = line + 1
-	t[line] = "\n"..format(L[ [[Search for "%s" complete.]] ], searchTextOrg).."\n"
-
+	
+	if line <= lineLimit then
+		line = line + 1
+		t[line] = "\n"..format(L[ [[Search for "%s" complete.]] ], searchTextOrg).."\n"
+	else
+		line = line + 1
+		t[line] = "\n"..format(L[ [[Search for "%s" exceeded the %d line limit. Please try a more specific search term.]] ], searchTextOrg, lineLimit).."\n"
+	end
+	if errorflag then
+		line = line + 1
+		t[line] = L["BANKITEMS_CAUTION_TEXT_2"]
+		for k,v in pairs(errorCharactersList) do
+			line = line + 1
+			t[line] = format("          %s", k)
+		end
+		line = line + 1
+		t[line] = ""
+	end
 	BankItems_DisplaySearch()
-	BankItems_ExportFrame_ScrollText:SetText(table.concat(t, "\n"))
+	BankItems_ExportFrame_ScrollText:SetText(table.concat(t, "\n")) --concatenating too many results at once can freeze the game or throw an error, primarily an issue with searches for empty string which return all items
 	delTable(t)
+	delTable(errorCharactersList)
+	if not errorflag then
+		BankItems_Frame:UnregisterEvent("GET_ITEM_INFO_RECEIVED")
+	--else
+		--print(lastErrorItemID..", "..lastErrorTime)
+	end
 end
 
 function BankItems_DisplaySearch()
@@ -5997,7 +6314,7 @@ function BankItems_Generate_ItemCache()
 	local data = newTable()
 	for key, bankPlayer in pairs(BankItems_Save) do
 		local _, realm = strsplit("|", key)
-		if type(bankPlayer) == "table" and selfPlayer ~= bankPlayer and (BankItems_Save.ShowAllRealms or (realm == selfPlayerRealm and (BankItems_Save.ShowOppositeFaction or bankPlayer.faction == selfPlayer.faction))) and key ~= "Behavior" and key ~= "Behavior2" then
+		if type(bankPlayer) == "table" and selfPlayer ~= bankPlayer and (BankItems_Save.ShowAllRealms or ((tContains(selfPlayerConRealms, realm) or realm == selfPlayerRealm) and (BankItems_Save.ShowOppositeFaction or bankPlayer.faction == selfPlayer.faction))) and key ~= "Behavior" and key ~= "Behavior2" then
 			BankItems_FactionCache[key] = bankPlayer.faction
 			for num = 1, NUM_BANKGENERIC_SLOTS do
 				if bankPlayer[num] then
@@ -6190,7 +6507,7 @@ function BankItems_Generate_GuildItemCache()
 
 	for key, bankPlayer in pairs(BankItems_SaveGuild) do
 		local _, realm = strsplit("|", key)
-		if bankPlayer.track and (BankItems_Save.ShowAllRealms or (realm == selfPlayerRealm and (BankItems_Save.ShowOppositeFaction or bankPlayer.faction == selfPlayer.faction))) then
+		if bankPlayer.track and (BankItems_Save.ShowAllRealms or ((tContains(selfPlayerConRealms, realm) or realm == selfPlayerRealm) and (BankItems_Save.ShowOppositeFaction or bankPlayer.faction == selfPlayer.faction))) then
 			BankItems_GFactionCache[key] = bankPlayer.faction
 			for tab = 1, MAX_GUILDBANK_TABS do
 				if bankPlayer[tab] and bankPlayer[tab].seen then
@@ -6777,6 +7094,7 @@ function BankItems_GuildDropdown_Initialize()
 		elseif f == "Horde" then f = FACTION_HORDE
 		else f = UNKNOWN
 		end
+		info.notCheckable = false
 		info.text = gsub(key, "(.*)|", "<%1>"..L[" of "]).." ("..f..")"
 		info.arg1 = key
 		info.arg2 = gsub(key, "(.*)|", "<%1>"..L[" of "])
@@ -6930,11 +7248,15 @@ function BankItems_GenerateGuildExportText()
 	BankItems_ExportFrame_SearchDropDown:Hide()
 	BankItems_ExportFrame_Scroll:SetHeight(310)
 	BankItems_ExportFrame_ScrollText:SetHeight(304)
+	BankItems_Frame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+	lastErrorItemID = 0
+	lastErrorTime = time()
+	lastErrorSearch = ""
 
 	if BankItems_Save.GroupExportData then
 		-- Group similar items together in the report
 		local data = newTable()
-		local _, itemName,itemType
+		local _, itemName, itemLink, itemType
 
 		for tab = 1, MAX_GUILDBANK_TABS do
 			if selfGuild[tab] and selfGuild[tab].seen then
@@ -6942,13 +7264,25 @@ function BankItems_GenerateGuildExportText()
 				local theBag = selfGuild[tab]
 				for bagItem = 1, 98 do
 					if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
-						itemName, _, _, _, _, itemType = GetItemInfo(theBag[bagItem].link)
+						itemName, itemLink, _, _, _, itemType = GetItemInfo(theBag[bagItem].link)
 						--itemName, itemLink, itemRarity, itemLevel, itemMinLevel, itemType, itemSubType, itemStackCount, itemEquipLoc, itemTexture = GetItemInfo(theBag[bagItem].link)
+						if not itemType and theBag[bagItem].link:find("battlepet:") then
+							itemName = BankItems_ParseLink(theBag[bagItem].link)
+							_, _, _, _, _, itemType = GetItemInfo(82800) --get item type from generic caged battle pet
+						end
 						if itemType then
+							if theBag[bagItem].link ~= itemLink then
+								if itemLink and BankItems_ParseLink(itemLink) ~= "" then
+									--the server link appears complete so update the saved link
+									theBag[bagItem].link = itemLink
+								end
+							end
 							data[itemType] = data[itemType] or newTable()
 							data[itemType][itemName] = (data[itemType][itemName] or 0) + (theBag[bagItem].count or 1)
 						else
 							errorflag = true
+							lastErrorItemID = tonumber(theBag[bagItem].link:match("item:([-%d]+)"))
+							lastErrorTime = time()
 						end
 					end
 				end
@@ -6966,33 +7300,49 @@ function BankItems_GenerateGuildExportText()
 			line = line + 1
 			t[line] = ""
 		end
-		if errorflag then
-			line = line + 1
-			t[line] = L["BANKITEMS_CAUTION_TEXT"]
-		end
 		delTable(data)
 	else
 		-- Don't group similar items together in the report
 		for tab = 1, MAX_GUILDBANK_TABS do
 			if selfGuild[tab] and selfGuild[tab].seen then
 				-- Tab exists and seen before
+				if not BankItems_Save.ExportPrefix then
+					line = line + 1
+					t[line] = format(L["Tab %d"], tab)
+				end
 				local theBag = selfGuild[tab]
 				for bagItem = 1, 98 do
 					if theBag[bagItem] and type(theBag[bagItem].link) == "string" then
 						if BankItems_Save.ExportPrefix then
 							prefix = format(L["Tab %d Item %d:"], tab, bagItem).." "
 						end
-						line = line + 1
-						t[line] = format("%s%d %s", prefix, theBag[bagItem].count or 1, BankItems_ParseLink(theBag[bagItem].link))
+						itemName = BankItems_ParseAndCorrectLink(theBag, bagItem)
+						if itemName == "" then
+							errorflag = true
+							lastErrorItemID = tonumber(theBag[bagItem].link:match("item:([-%d]+)"))
+							lastErrorTime = time()
+						else
+							line = line + 1
+							t[line] = format("%s%d %s", prefix, theBag[bagItem].count or 1, itemName)
+						end
 					end
 				end
+				line = line + 1
+				t[line] = ""
 			end
 		end
 	end
-
+	if not BankItems_Save.GroupExportData then
+		line = line + 1
+		t[line] = ""
+	end
+	if errorflag then
+		line = line + 1
+		t[line] = L["BANKITEMS_CAUTION_TEXT"]
+	end
 	if selfGuild.money then
 		line = line + 1
-		t[line] = "\n"..L["Money:"].." "..BankItem_ParseMoney(selfGuild.money).."\n"
+		t[line] = L["Money:"].." "..BankItem_ParseMoney(selfGuild.money).."\n"
 	end
 
 	BankItems_ExportFrame_ScrollText:SetText(table.concat(t, "\n"))
@@ -7107,7 +7457,7 @@ function BankItems_PopulateReagentBank()
 		if bankPlayer == selfPlayer and not IsReagentBankUnlocked() then
 			BankItems_RBFrame.infotext:SetFormattedText(L["%s not unlocked on this character."]:format(REAGENT_BANK))
 		else
-			BankItems_RBFrame.infotext:SetFormattedText(L["%s data not found. Please log on this character."]:format(REAGENT_BANK))
+			BankItems_RBFrame.infotext:SetFormattedText(L["%s data not found. Please visit the Bank on this character."]:format(REAGENT_BANK))
 		end
 		BankItems_RBFrame.infotext:Show()
 		for i = 1, 7 do
@@ -7735,6 +8085,7 @@ end
 
 function BankItems_BehaviorDropDown_Initialize()
 	for i = 1, #BANKITEMS_BEHAVIORLIST do
+		info.notCheckable = false
 		info.checked		= BankItems_Save.Behavior[i]
 		info.text		= BANKITEMS_BEHAVIORLIST[i]
 		info.func		= BankItems_BehaviorDropDown_OnClick
@@ -7757,6 +8108,7 @@ function BankItems_GuildTTDropdown_Initialize()
 		elseif f == "Horde" then f = FACTION_HORDE
 		else f = UNKNOWN
 		end
+		info.notCheckable = false
 		info.text = gsub(key, "(.*)|", "<%1>"..L[" of "]).." ("..f..")"
 		info.arg1 = key
 		info.arg2 = gsub(key, "(.*)|", "<%1>"..L[" of "])
@@ -7785,11 +8137,11 @@ function BankItems_DelUserDropdown_Initialize()
 		elseif f == "Horde" then f = FACTION_HORDE
 		else f = UNKNOWN
 		end
+		info.notCheckable = true
 		info.text = gsub(key, "|", L[" of "]).." ("..f..")"
 		info.arg1 = key
 		info.arg2 = gsub(key, "|", L[" of "])
 		info.func = BankItems_DelUserDropdown_OnClick
-		info.notCheckable = true
 		info.keepShownOnClick = nil
 		UIDropDownMenu_AddButton(info)
 	end
@@ -7802,11 +8154,11 @@ function BankItems_DelGuildDropdown_Initialize()
 		elseif f == "Horde" then f = FACTION_HORDE
 		else f = UNKNOWN
 		end
+		info.notCheckable = true
 		info.text = gsub(key, "(.*)|", "<%1>"..L[" of "]).." ("..f..")"
 		info.arg1 = key
 		info.arg2 = gsub(key, "(.*)|", "<%1>"..L[" of "])
 		info.func = BankItems_DelGuildDropdown_OnClick
-		info.notCheckable = true
 		info.keepShownOnClick = nil
 		UIDropDownMenu_AddButton(info)
 	end
@@ -7975,7 +8327,10 @@ do
 		self:SetChecked(BankItems_Save.GroupExportData)
 		BankItems_ExportFrame_ShowBagPrefix:SetChecked(false)
 		BankItems_Save.ExportPrefix = false
-		BankItems_ExportFrame_ResetButton:Click()
+		if BankItems_ExportFrame.mode ~= "search" or strtrim(BankItems_ExportFrame_SearchTextbox:GetText()) ~= "" then
+			--if search is empty we don't want to immediately perform a search for all items as this could freeze WoW for a while
+			BankItems_ExportFrame_ResetButton:Click()
+		end
 	end)
 
 	-- Show Bag Prefix checkbox
@@ -7992,7 +8347,10 @@ do
 		self:SetChecked(BankItems_Save.ExportPrefix)
 		BankItems_ExportFrame_GroupData:SetChecked(false)
 		BankItems_Save.GroupExportData = false
-		BankItems_ExportFrame_ResetButton:Click()
+		if BankItems_ExportFrame.mode ~= "search" or strtrim(BankItems_ExportFrame_SearchTextbox:GetText()) ~= "" then
+			--if search is empty we don't want to immediately perform a search for all items as this could freeze WoW for a while
+			BankItems_ExportFrame_ResetButton:Click()
+		end
 	end)
 
 	-- Search Filter dropdown
@@ -8006,6 +8364,7 @@ do
 	end
 	BankItems_ExportFrame_SearchDropDown.initialize = function()
 		for i = 1, #BANKITEMS_BEHAVIORLIST2 do
+			info.notCheckable = false
 			info.checked		= BankItems_Save.Behavior2[i]
 			info.text		= BANKITEMS_BEHAVIORLIST2[i]
 			info.func		= BankItems_ExportFrame_SearchDropDown_OnClick
@@ -8045,7 +8404,10 @@ do
 			BankItems_Save.SearchAllRealms = true
 		end
 		self:SetChecked(BankItems_Save.SearchAllRealms)
-		BankItems_ExportFrame_ResetButton:Click()
+		if BankItems_ExportFrame.mode ~= "search" or strtrim(BankItems_ExportFrame_SearchTextbox:GetText()) ~= "" then
+			--if search is empty we don't want to immediately perform a search for all items as this could freeze WoW for a while
+			BankItems_ExportFrame_ResetButton:Click()
+		end
 	end)
 
 	-- Reset/Search button
