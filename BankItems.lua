@@ -489,15 +489,27 @@ local format = format
 local GetContainerItemInfo, GetContainerNumSlots = GetContainerItemInfo, GetContainerNumSlots
 local GetInventoryItemLink, GetInventoryItemTexture, GetInventoryItemCount = GetInventoryItemLink, GetInventoryItemTexture, GetInventoryItemCount
 local GetVoidItemInfo, GetVoidItemHyperlinkString = GetVoidItemInfo, GetVoidItemHyperlinkString
-local GetCurrencyListInfo, GetCurrencyListLink, GetCurrencyListSize = GetCurrencyListInfo, GetCurrencyListLink, GetCurrencyListSize
 local GetMoney, IsReagentBankUnlocked = GetMoney, IsReagentBankUnlocked
 local GetGuildBankTabInfo, GetGuildBankItemInfo, GetGuildBankItemLink = GetGuildBankTabInfo, GetGuildBankItemInfo, GetGuildBankItemLink
 local GetInboxHeaderInfo, GetInboxItem, GetInboxItemLink = GetInboxHeaderInfo, GetInboxItem, GetInboxItemLink
-local GetMerchantItemCostItem, GetBackpackCurrencyInfo = GetMerchantItemCostItem, GetBackpackCurrencyInfo
+local GetMerchantItemCostItem = GetMerchantItemCostItem
 local GetRecipeItemLink, GetRecipeReagentItemLink, GetQuestLogItemLink, GetQuestItemLink = C_TradeSkillUI.GetRecipeItemLink, C_TradeSkillUI.GetRecipeReagentItemLink, GetQuestLogItemLink, GetQuestItemLink
 local GetItemIcon, GetItemInfo, GetItemCount = GetItemIcon, GetItemInfo, GetItemCount
 local GetPetInfoBySpeciesID = C_PetJournal.GetPetInfoBySpeciesID
 local ShowInspectCursor, ResetCursor, GetMouseFocus, IsControlKeyDown = ShowInspectCursor, ResetCursor, GetMouseFocus, IsControlKeyDown
+
+-- Localize globals changing in Shadowlands
+local GetCurrencyListInfo, GetCurrencyListLink, GetCurrencyListSize, GetBackpackCurrencyInfo, LE_ITEM_QUALITY_COMMON
+if TOC < 90000 then
+	--BFA
+	GetCurrencyListInfo, GetCurrencyListLink, GetCurrencyListSize, GetBackpackCurrencyInfo = _G.GetCurrencyListInfo, _G.GetCurrencyListLink, _G.GetCurrencyListSize, _G.GetBackpackCurrencyInfo
+	LE_ITEM_QUALITY_COMMON = _G.LE_ITEM_QUALITY_COMMON
+else
+	--Shadowlands
+	GetCurrencyListInfo, GetCurrencyListLink, GetCurrencyListSize, GetBackpackCurrencyInfo = C_CurrencyInfo.GetCurrencyListInfo, C_CurrencyInfo.GetCurrencyListLink, C_CurrencyInfo.GetCurrencyListSize, C_CurrencyInfo.GetBackpackCurrencyInfo
+	LE_ITEM_QUALITY_COMMON = Enum.ItemQuality.Common
+end
+
 
 -- Localize some frame references
 local BankItems_Frame
@@ -2965,7 +2977,14 @@ end
 function GetCurrencyString(name1)
 	if CurrencyStringCache[name1] then return CurrencyStringCache[name1] end
 	for i=1, GetCurrencyListSize() do
-		local name2 = GetCurrencyListInfo(i)
+		local name2
+		if TOC < 90000 then
+			--BFA
+			name2 = GetCurrencyListInfo(i)
+		else
+			--Shadowlands
+			name2 = GetCurrencyListInfo(i).name
+		end
 		if name1 == name2 then
 			CurrencyStringCache[name1] = strmatch(GetCurrencyListLink(i), "(currency:%d+)")
 			return CurrencyStringCache[name1]
@@ -4208,8 +4227,19 @@ function BankItems_SaveCurrency()
 	selfPlayer.Bag102.icon = ICON_Currency
 
 	for i = 1, GetCurrencyListSize() do
-		name, isHeader, _, _, _, count, icon = GetCurrencyListInfo(i)
-		--name, isHeader, isExpanded, isUnused, isWatched, count, icon = GetCurrencyListInfo(i)
+		if TOC < 90000 then
+			--BFA
+			--name, isHeader, isExpanded, isUnused, isWatched, count, icon = GetCurrencyListInfo(i)
+			name, isHeader, _, _, _, count, icon = GetCurrencyListInfo(i)
+		else
+			--Shadowlands
+			local t = GetCurrencyListInfo(i)
+			name = t.name
+			isHeader = t.isHeader
+			count = t.quantity
+			icon = t.iconFileID
+		end
+
 		if name and name ~= "" and not isHeader and count > 0 then
 			j = j + 1
 			selfPlayer.Bag102[j] = selfPlayer.Bag102[j] or newTable()
@@ -6769,7 +6799,13 @@ function BankItems_Hooktooltip(tooltip)
 	end
 	local i = tooltip.SetBackpackToken
 	tooltip.SetBackpackToken = function(self, ...)
-		self.BankItems_Link = "currency:"..select(4,GetBackpackCurrencyInfo(...))
+		if TOC < 90000 then
+			--BFA
+			self.BankItems_Link = "currency:"..select(4,GetBackpackCurrencyInfo(...))
+		else
+			--Shadowlands
+			self.BankItems_Link = "currency:"..GetBackpackCurrencyInfo(...).currencyTypesID
+		end
 		i(self, ...)
 		BankItems_AddTooltipData(self)
 	end
