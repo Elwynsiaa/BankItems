@@ -1,6 +1,6 @@
 ﻿--[[*****************************************************************
-	BankItems v60200
-	17th October 2014
+	BankItems v9.0.1.0
+	2nd October 2020
 
 	Author: Xinhuan @ US Frostmourne Alliance
 	Fixes: by many addon Fans.
@@ -78,290 +78,6 @@ Xinhuan's Note:
 	from other functions in Blizzard code.
 ]]
 
---------------------
---[[ Patch Notes:
-
--- Updated to handle larger than 16 slot bags by Galmok@Stormrage-EU: Version 11000
--- Removed double variable definitions (first defined in ContainerFrame.lua): Version 11001
--- Updated to be patch 1.11 compatible (bag texture fix) by Galmok@Stormrage-EU: Version 11100
-
-
--- 2 December 2006, by Xinhuan @ Blackrock US Alliance: Version 20000
--- Updated to be TBC v2.0.2 compliant.
--- BankItems expanded to include the 4 extra bank slots and 1 bank bag slot in the expansion.
--- BankItems bags will now use the right side of the screen like normal bags and stack with them.
--- Removed the "resetpos" option since all frames are now not movable.
--- Updated link parsing format to TBC itemlinks.
--- Fixed the dropdown menu bug.
-
-
--- 6 December 2006, by Xinhuan @ Blackrock US Alliance: Version 20001
--- Updated to be Live Servers v2.0.1.6180 compliant.
--- Added function to upgrade saved data to TBC itemlink format.
-
-
--- 10 January 2007, by Xinhuan @ Blackrock US Alliance: Version 20300
--- For use with Live Servers v2.0.3.6299. TOC update to 20003.
--- NEW: BankItems will now also remember the contents of your 5 inventory bags.
--- NEW: BankItems Will now remember purchased and unused bank bag slots (grey/red background).
--- NEW: Added optional draggable minimap button.
--- NEW: Added "/bi showbutton" and "/bi hidebutton" to show and hide the minimap button.
--- NEW: The BankItems main window is now movable (and cannot be dragged offscreen).
--- NEW: You can now set the scale and transparency of BankItems. The default scale is now 80%.
--- NEW: Added GUI options panel which contain most of the available options.
--- UPDATED: When hovering over the bag portrait of an open BankItems bagframe, the tooltip will now show the bag link.
--- CHANGED/FIXED: Changed the way BankItems bags show. They will no longer open up together with the normal bags because doing so taints the default UI and causes the petbar not to show/hide in combat. They will now open next to the BankItems main bank frame instead.
--- FIXED: Fixed extra spaces that can appear on "/bi list".
--- FIXED: Removed invisible "unclickable" space below the BankItems main bank frame.
--- FIXED: Fixed error due to ContainerIDToInventoryID(bagID) API change. Inputs outside the range of 1-11 (4 bag and 7 bank) are no longer valid input.
--- NEW: FuBar and Titan Panel plugins for BankItems are now available.
---
--- Because up to 12 possible bags can be displayed, users are adviced to change the scale in the GUI options.
-
-
--- 17 January 2007, by Xinhuan @ Blackrock US Alliance: Version 20500
--- For use with Live Servers v2.0.5.6320. TOC remains at 20003 (don't ask me why).
--- FIXED: Fixed a rare possible error with item link parsing.
--- CHANGED: BankItems normal inventory bags will now have normal bag textures to match the default UI. This makes it easier to tell which ones are bank bags and which aren't.
-
-
--- 26 January 2007, by Xinhuan @ Blackrock US Alliance: Version 20600
--- For use with Live Servers v2.0.6.6337. TOC remains at 20003.
--- NEW: Added an extra keybind and slash command option (/bi allbank) to only open bank bags as opposed to all bags.
--- NEW: Added in Auctioneer tooltip support for BankItems (thanks Knaledge).
--- NEW: Readded in the option to open the BankItem bags along with the default bags in the bottom right corner as per in v20300, because tainting issues are fixed.
-
-
--- 5 February 2007, by Xinhuan @ Blackrock US Alliance: Version 20601
--- For use with Live Servers v2.0.6.6337. TOC remains at 20003.
--- NEW: Added an option to make the BankItems main frame behave like Blizzard frames (will push frames to the right). However, this only works at 100% frame scaling.
--- NEW: Added a little hook to support Saeris Lootlink tooltips.
--- NEW: Added an option to change the default behavior of "/bi" without having to add the "all" or "allbank" options.
--- NEW: You can now export a list of items in your bags/bank by copying text from an export window.
--- FIXED: BankItems will now work with OneBank, Bagnon and other bag/bank type addons.
-
-
--- 5 February 2007, by Xinhuan @ Blackrock US Alliance: Version 20602
--- FIXED: Fixed the errors that occur on hitting the Options Button due to a mistake.
-
-
--- 17 April 2007, by Xinhuan @ Blackrock US Alliance: Version 20603
--- For use with Live Servers v2.0.12.6546. TOC remains at 20003.
--- NEW: BankItems will now remember the 20 items that are equipped on each character.
--- NEW: Added HealPoints tooltip support.
--- CHANGED: The user dropdown list is now sorted alphabetically by name then by realm (for characters of the same name on multiple realms).
--- FIXED: Saeris LootLink, Auctioneer and other Auctioneer related addons will now show information with the correct stack sizes instead of 1 item.
-
-
--- 31 May 2007, by Xinhuan @ Blackrock US Alliance: Version 21000
--- For use with Live Servers v2.1.0.6729. TOC update to 20100.
--- NEW: Added some extra options for item groupings and no-preformatting for exporting bank content.
-
-
--- 21 June 2007, by Xinhuan @ Blackrock US Alliance: Version 21001
--- For use with Live Servers v2.1.2.6803.
--- UPDATED: BankItems will now generate minimal garbage to be collected (memory efficiency). It used to generate as much as 50kb of garbage on _every_ inventory change.
--- NEW: BankItems will now remember where your character last logged out and display it in the BankItems frame title.
-
-
--- 17 August 2007, by Xinhuan @ Blackrock US Alliance: Version 21002
--- For use with Live Servers v2.1.3.6898.
--- FIXED: Opening and closing BankItems with keybindings will no longer cause Blizzard frames to behave oddly.
--- NEW: BankItems will now remember your items and cumulative gold in the mailbox when you visit it.
--- NEW: You may now search for items by name using "/bi search itemname".
-
-
--- 24 August 2007, by Xinhuan @ Blackrock US Alliance: Version 22000
--- For use with Live Servers v2.1.3.6898 and PTR Servers v0.2.0.7125.
--- UPDATED: Rewrote BankItems fully using the latest available APIs and layout functions. The original addon was written 2 years ago.
--- UPDATED: Improved load time, speed, efficiency, garbage generation, event handling. Lowered memory usage, removed redundant code.
--- UPDATED: Rewrote event handling code so that BankItems will no longer record your whole inventory multiple times on bag/equipped changes. This means when you change equipment sets using closetgnome/itemrack/etc, it will only record changes once and not as much as 38 times.
--- UPDATED: When something in your bags change, BankItems will now only record the affected bag(s) once instead of your whole inventory.
--- UPDATED: BankItems no longer uses XML files. BankItems.xml is still included as a zero-byte file to overwrite the old 49KB file and can be deleted.
--- REMOVED: Removed '/bi list' because it is useless and text exporting is already available.
--- FIXED: Occasional inverted toggle for 'Show Bag Prefix' option.
--- FIXED: Clicking on bags/items in BankItems no longer inserts a link when typing a message if the Shift key isn't held down.
--- FIXED: BankItems will no longer stop recording bags at the first empty bag slot it found (if for some reason you skipped bag slots).
--- FIXED: Bankitems will now store items when you leave/close the mailbox instead of opening to avoid a possible WoW client hang.
--- FIXED: Hopefully fixed the Auctioneer/EnhTooltip tooltip display bugs.
--- CHANGED: Mailbag display has been changed to a single bag with next/prev buttons to allow unlimited mail to be shown.
--- NEW: Added a number in brackets indicating the total number of each item found when using 'Group similar items' mode while using /bi search itemname.
--- NEW: Items and money that are sent to known alts on your account are saved in the BankItems recipient's mailbag directly.
-
-
--- 1st October 2007, by Xinhuan @ Blackrock US Alliance: Version 22001
--- For use with Live Servers v2.2.0.7272. TOC update to 20200.
--- CHANGED: Pressing Esc will now close the export/search results window.
--- CHANGED: Made the search results more readable and more detailed.
--- CHANGED: Changed options so that you can now choose which bags (bank, inventory, equipped, mail) to open on /bi.
--- NEW: Added /bis as a shortcut for /bi search.
--- NEW: Added button to bring up the search results window.
--- NEW: Added checkbox to only search the current realm instead of all realms.
--- REMOVED: Removed EnhTooltip and Stubby from OptionalDeps. They are no longer required to load before BankItems.
--- FIXED: Attempted to fix line 1555 concatenate local 'recipient' nil error.
--- FIXED: Fixed Export and Search only counting the first 18 slots of the mail bag.
-
-
--- 27th November 2007, by Xinhuan @ Blackrock US Alliance: Version 23000
--- For use with Live Servers v2.3.0.7561. TOC update to 20300.
--- FIXED: Removed the "Behavior" character from appearing on the dropdown list when "Show All Realms" is selected.
--- UPDATED: Updated BankItems to work with multiple attachments mail in 2.3.
--- UPDATED: Split off localization into its own file. Removed the empty XML file.
--- ADDED: Added Chinese and Taiwan localizations by Isler.
--- ADDED: Added search filters to choose which bags to search.
--- ADDED: Added initial guild banks support. This is still in early stages.
--- ADDED: Added optional tooltip data display showing how many of the same item you have. Using this option may cost a slight performance hit. You can disable this in the options.
-
-
--- 25th December 2007, by Xinhuan @ Blackrock US Alliance: Version 23001
--- For use with Live Servers v2.3.0.7561.
--- UPDATED: BankItems Guild Bank (BIGB) frame is now movable.
--- UPDATED: Transparency, scale and movement settings now also apply on BIGB.
--- ADDED: Added show all realms checkbox to BIGB.
--- ADDED: Added keybinding to open BIGB.
--- FIXED: Fixed an issue that can potentially result in the X, Options and other buttons being shown near the minimap.
--- UPDATED: The BIGB display will now update along with the real guild bank if both are open and changes are detected.
--- ADDED: Added initial support for exporting BIGB.
--- ADDED: Guild banks can now be searched in addition to your own banks.
--- ADDED: Guild tabards now show up on BIGB.
--- ADDED: Added '/bigb clear' command to delete guilds from BankItems.
--- UPDATED: Added tooltip data display to itemlinks clicked in chat. Added a summed total line if more than 1 character has the item.
--- UPDATED: You may now search for items using a direct itemlink (/bis [itemlink]) instead of typing it out.
--- ADDED: You may now selectively choose guild banks to be included in the tooltip data display (for you people with personal guild banks).
--- ADDED: Added French localization by pettigrow.
--- UPDATED: Add tooltip support for some addons.
-
-
--- 2nd January 2008, by Xinhuan @ Blackrock US Alliance: Version 23002
--- FIXED: Add a tooltip:Show() to force tooltip repainting after adding tooltip information.
--- FIXED: *Very* aggressively cache tooltip text that is added for performance (slight memory increase).
--- FIXED: Switched method of hooking tooltips to improve performance (credit to Siz).
--- FIXED: Rebuild alt-cache on returning items to an existing alt.
--- ADDED: Added a button to open BIGB in BankItems.
-
-
--- 9th January 2008, by Xinhuan @ Blackrock US Alliance: Version 23003
--- For use with Live Servers v2.3.2.7741.
--- FIXED: Fix for BankItems.lua: 3894: attempt to call global 'GetUIPanelWindowInfo' (a nil value)
-
-
--- 27th March 2008, by Xinhuan @ Blackrock US Alliance: Version 24000
--- For use with Live Servers v2.4.0.8089.
--- ADDED: Store mail expiry time for each item in the mailbox.
--- ADDED: New option to ignore soulbound items that are not stackable for tooltip information.
--- UPDATED: Moved the options window into the default UI's new Interace Options panel.
-
-
--- 16th May 2008, by Xinhuan @ Blackrock US Alliance: Version 24001
--- For use with Live Servers v2.4.2.8278.
--- CODING: Removed redundant semicolons and brackets.
--- FIXED: Fix deleted/returned flags that mark if a mail item is going to be deleted or returned when it expires. Existing incorrect flags remain incorrect until you next visit the mailbox.
--- UPDATED: BankItems no longer stores iconpath data or itemcount data if it is 1. This results in roughly 30% reduction in savedvariable size.
-
-
--- 14th October 2008, by Xinhuan @ Blackrock US Alliance: Version 30000
--- For use with Live Servers v3.0.2.9056 or WotLK Beta Servers v3.0.2.9061.
--- FIXED: Fix errors resulting from the base UI code being rewritten to use locals and "self" arguments in WotLK.
--- UPDATED: Delay creation of some 600+ child frames and textures (mostly item buttons) until they are shown (saves 50kb). Experimental. May screw up Skinner.
--- UPDATED: Add upgrade function to convert old TBC format links to new WotLK format links.
-
-
--- 15th October 2008, by Xinhuan @ Blackrock US Alliance: Version 30001
--- For use with Live Servers v3.0.2.9056 or WotLK Beta Servers v3.0.2.9061.
--- FIXED: Fix errors that appear when opening the Addon options frame.
-
-
--- 24th October 2008, by Xinhuan @ Blackrock US Alliance: Version 30002
--- FIXED: Fix errors that occur when used with HealPoints.
--- FIXED: Fix errors that occur when clearing data of a player/guildbank.
--- REMOVED: Removed support for Saeris' Lootlink, which is discontinued and no longer works in patch 3.0.2.
-
-
--- 9th June 2009, by Xinhuan @ Blackrock US Alliance: Version 30100
--- FIXED: Fix rare "selfPlayer (nil value)" error.
--- UPDATED: Remove all pre-Wrath compatibility code.
--- UPDATED: Export now exports equipped gear as well.
--- UPDATED: BankItems now uses the WoWAce localization system at http://www.wowace.com/projects/bank-items/localization/
--- UPDATED: Update BankItems tooltip information to work with LinkWrangler's dynamic frame creation.
--- UPDATED: Linking items from BankItems should now behave like the default UI (including being able to link into the AH search box).
--- UPDATED: Significantly reduce string garbage generation. Also some code optimizations.
--- UPDATED: When taking items from the mailbox, the tooltip information is now updated immediately.
--- UPDATED: Add esES localization.
--- NEW: Currency tokens are now recorded.
--- NEW: The contents of the Keyring are now recorded.
--- NEW: Items you have put up for auction are now recorded when you visit the Auction House. These items are not included in searches or tooltips.
--- NEW: Register a LDB launcher if LDB-1.1 is detected during VARIABLES_LOADED.
--- NEW: BankItems will now only show/search characters and guilds from the same faction and realm. You will need to login at least once per character/guild for BankItems to save faction information otherwise these characters will no longer show up unless the "Show/Search All Realms" checkbox is checked.
-
-
--- 16 August 2009, by Xinhuan @ Blackrock US Alliance: Version 30200
--- NEW: Added a checkbox to toggle displaying data from the opposite faction (affects both dropdowns and tooltips).
--- UPDATED: Items on the Auction House are now shown in the tooltip information. Note that this information can be inaccurate if these items are sold or expired.
-
-
--- 24 December 2009, by Xinhuan @ Blackrock US Alliance: Version 30300
--- FIXED: Ammo will no longer count double when equipped.
--- NEW: Add support for oGlow (github version - http://github.com/haste/oGlow, not the wowinterface one).
-
-
--- 13 October 2010, by Xinhuan @ Barthilas US Alliance: Version 40000
--- For use with Live Servers v4.0.1.13164 or Cataclysm Beta Servers v4.0.3.13117.
--- FIXED: Fix bug where ammo is not registering as unequipped when you unequip ammo.
--- UPDATED: Items with the same name but with different itemIDs (such as heroic and non-heroic versions of the same item) are now treated as different items in the tooltips.
--- UPDATED: Upgrade all saved data to Cataclysm itemlinks.
--- NEW: Add "/bi open charname" and "/bi charname" command to open the bank of desired character on the same server.
-
-
--- 3 July 2011, by Xinhuan @ Barthilas US Alliance: Version 40200
--- For use with Live Servers v4.2.0.14333.
--- FIXED: Fix errors with the export/search result frame's scrolling edit box.
--- UPDATED: Reimplement currency recording.
-
-
--- 3 December 2011, by Xinhuan @ Barthilas US Alliance: Version 40300
--- For use with Live Servers v4.3.0.15050.
--- FIXED: Fix errors caused by patch 4.3 when visiting the Auction House.
--- TO BE IMPLEMENTED: Void Storage/Bag search filter.
-
-
--- 23 September 2012, by Xinhuan @ Barthilas US Alliance: Version 50001
--- For use with Live Servers v5.0.5.16057.
--- UPDATED: Upgrade all saved data to new itemlinks format.
--- FIXED: Remove Keyring and ranged slot + ammo (thanks iceeagle).
--- NEW: Add ptBR and itIT localizations.
-
-
--- 7 October 2012, by Xinhuan @ Frostmourne US Alliance: Version 50002
--- For use with Live Servers v5.0.5.16057.
--- UPDATED: Add workaround for crash problems with the game client if the user has taint log enabled.
--- NEW: Added Void Storage support (thanks cybermind)
--- FIXED: Fix the bug where a 4-slot or smaller sized bag doesn't display the bottom background texture.
-
-
--- 13 October 2012, by Xinhuan @ Frostmourne US Alliance: Version 50003
--- For use with Live Servers v5.0.5.16135.
--- FIXED: Fixed incorrect item linking bug introduced in the last update.
-
--- 30 October 2013, by Kernighan @ Zul'jin US Alliance: Version 50400
--- For use with Live Servers v5.4.1
--- FIXED: Updated TOC
--- FIXED: Updated to use GetRealmName()
-
--- 18 October 2014
--- For use with Live Server v6.0.2.19034
--- NEW: Support for second Void Storage tab
--- NEW: Support for Reagent Bank
--- UPDATED: Changed layout of additional buttons.
--- REMOVED: Support for oGlow (glowing is now built into WoW)
-
--- 3 November 2014
--- UPDATED: Use large reagent and guild frames to show those banks
--- ADDED: Alt and Ctrl clicking the LDB feed can now show Guild and Reagent banks
--- ADDED: Crafting from reagent bank will now track inventory decreases
--- ADDED: slash commands now support characters on other realms (character-realm)
--- FIXED: Mailing across realm (character-realm) will track inventory correctly
-]]
-
 BankItems_Save           	= {}		-- table, SavedVariable, can't be local
 BankItems_SaveGuild      	= {}		-- table, another SavedVariable
 local bankPlayer         	= nil		-- table reference
@@ -408,7 +124,7 @@ BankItems_GFactionCache = {} -- table, contains a cache of guild faction info
 local filterSearchText = ""  -- filter text
 local function strVerToIntVer(stringVer) --convert version text to an integer for easier comparison
 	if not stringVer then return end
-	local a,b,c,d = strsplit(".", stringVer)	
+	local a,b,c,d = strsplit(".", stringVer)
 	--6.2.0.1 = 6.02.00.01 = 6020001
 	return a*1000000+b*10000+c*100+d
 end
@@ -7994,7 +7710,7 @@ do
 	UIDropDownMenu_EnableDropDown(BankItems_DelUserDropdown)
 	BankItems_DelUserDropdown:CreateFontString("BankItems_DelUserDropdownLabel", "BACKGROUND", "GameFontNormalSmall")
 	BankItems_DelUserDropdownLabel:SetPoint("BOTTOMLEFT", BankItems_DelUserDropdown, "TOPLEFT", 21, 1)
-	BankItems_DelUserDropdownLabel:SetText(L["Delete a Character:"]) --new text string to localize
+	BankItems_DelUserDropdownLabel:SetText(L["Delete a Character:"])
 	
 	BankItems_DelGuildDropdown = CreateFrame("Frame", "BankItems_DelGuildDropdown", BankItems_OptionsFrame, "UIDropDownMenuTemplate")
 	BankItems_DelGuildDropdown:SetPoint("TOPLEFT", 5, -524)
@@ -8003,7 +7719,7 @@ do
 	UIDropDownMenu_EnableDropDown(BankItems_DelGuildDropdown)
 	BankItems_DelGuildDropdown:CreateFontString("BankItems_DelGuildDropdownLabel", "BACKGROUND", "GameFontNormalSmall")
 	BankItems_DelGuildDropdownLabel:SetPoint("BOTTOMLEFT", BankItems_DelGuildDropdown, "TOPLEFT", 21, 1)
-	BankItems_DelGuildDropdownLabel:SetText(L["Delete a Guild:"]) --new text string to localize
+	BankItems_DelGuildDropdownLabel:SetText(L["Delete a Guild:"])
 	
 	-- Add to Blizzard Interface Options
 	BankItems_OptionsFrame.name = "BankItems"
