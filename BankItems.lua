@@ -3557,9 +3557,9 @@ end
 function BankItems_Initialize3()
 	-- Fires at PLAYER_LOGIN
 	selfPlayerConRealms = GetAutoCompleteRealms(selfPlayerConRealms)
-	--[[for k, v in pairs(selfPlayerConRealms) do
-		print(v)
-	end ]]--debug connected realms list
+	for k, v in pairs(selfPlayerConRealms) do
+		selfPlayerConRealms[k] = strtrim(v)
+	end
 end
 
 function BankItems_SetPlayer(playerName)
