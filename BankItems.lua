@@ -215,16 +215,9 @@ local GetPetInfoBySpeciesID = C_PetJournal.GetPetInfoBySpeciesID
 local ShowInspectCursor, ResetCursor, GetMouseFocus, IsControlKeyDown = ShowInspectCursor, ResetCursor, GetMouseFocus, IsControlKeyDown
 
 -- Localize globals changing in Shadowlands
-local GetCurrencyListInfo, GetCurrencyListLink, GetCurrencyListSize, GetBackpackCurrencyInfo, LE_ITEM_QUALITY_COMMON
-if TOC < 90000 then
-	--BFA
-	GetCurrencyListInfo, GetCurrencyListLink, GetCurrencyListSize, GetBackpackCurrencyInfo = _G.GetCurrencyListInfo, _G.GetCurrencyListLink, _G.GetCurrencyListSize, _G.GetBackpackCurrencyInfo
-	LE_ITEM_QUALITY_COMMON = _G.LE_ITEM_QUALITY_COMMON
-else
-	--Shadowlands
-	GetCurrencyListInfo, GetCurrencyListLink, GetCurrencyListSize, GetBackpackCurrencyInfo = C_CurrencyInfo.GetCurrencyListInfo, C_CurrencyInfo.GetCurrencyListLink, C_CurrencyInfo.GetCurrencyListSize, C_CurrencyInfo.GetBackpackCurrencyInfo
-	LE_ITEM_QUALITY_COMMON = Enum.ItemQuality.Common
-end
+local GetCurrencyListInfo, GetCurrencyListLink, GetCurrencyListSize, GetBackpackCurrencyInfo = C_CurrencyInfo.GetCurrencyListInfo, C_CurrencyInfo.GetCurrencyListLink, C_CurrencyInfo.GetCurrencyListSize, C_CurrencyInfo.GetBackpackCurrencyInfo
+local GetSelectedQuest, LE_ITEM_QUALITY_COMMON = C_QuestLog.GetSelectedQuest, Enum.ItemQuality.Common
+
 
 
 -- Localize some frame references
@@ -6544,8 +6537,9 @@ function BankItems_Hooktooltip(tooltip)
 	end
 	local m = tooltip.SetQuestLogCurrency
 	tooltip.SetQuestLogCurrency = function(self, ...)
-		local _, index = ...
-		self.BankItems_Link = GetCurrencyString(GetQuestLogRewardCurrencyInfo(index))
+		local _, index, questID = ...
+		questID = questID or GetSelectedQuest()
+		self.BankItems_Link = GetCurrencyString(GetQuestLogRewardCurrencyInfo(index, questID))
 		m(self, ...)
 		BankItems_AddTooltipData(self)
 	end
