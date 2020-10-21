@@ -2686,15 +2686,7 @@ end
 function GetCurrencyString(name1)
 	if CurrencyStringCache[name1] then return CurrencyStringCache[name1] end
 	for i=1, GetCurrencyListSize() do
-		local name2
-		if TOC < 90000 then
-			--BFA
-			name2 = GetCurrencyListInfo(i)
-		else
-			--Shadowlands
-			name2 = GetCurrencyListInfo(i).name
-		end
-		if name1 == name2 then
+		if name1 == GetCurrencyListInfo(i).name then
 			CurrencyStringCache[name1] = strmatch(GetCurrencyListLink(i), "(currency:%d+)")
 			return CurrencyStringCache[name1]
 		end
@@ -3936,18 +3928,11 @@ function BankItems_SaveCurrency()
 	selfPlayer.Bag102.icon = ICON_Currency
 
 	for i = 1, GetCurrencyListSize() do
-		if TOC < 90000 then
-			--BFA
-			--name, isHeader, isExpanded, isUnused, isWatched, count, icon = GetCurrencyListInfo(i)
-			name, isHeader, _, _, _, count, icon = GetCurrencyListInfo(i)
-		else
-			--Shadowlands
-			local t = GetCurrencyListInfo(i)
-			name = t.name
-			isHeader = t.isHeader
-			count = t.quantity
-			icon = t.iconFileID
-		end
+		local t = GetCurrencyListInfo(i)
+		name = t.name
+		isHeader = t.isHeader
+		count = t.quantity
+		icon = t.iconFileID
 
 		if name and name ~= "" and not isHeader and count > 0 then
 			j = j + 1
@@ -6508,13 +6493,7 @@ function BankItems_Hooktooltip(tooltip)
 	end
 	local i = tooltip.SetBackpackToken
 	tooltip.SetBackpackToken = function(self, ...)
-		if TOC < 90000 then
-			--BFA
-			self.BankItems_Link = "currency:"..select(4,GetBackpackCurrencyInfo(...))
-		else
-			--Shadowlands
-			self.BankItems_Link = "currency:"..GetBackpackCurrencyInfo(...).currencyTypesID
-		end
+		self.BankItems_Link = "currency:"..GetBackpackCurrencyInfo(...).currencyTypesID
 		i(self, ...)
 		BankItems_AddTooltipData(self)
 	end
