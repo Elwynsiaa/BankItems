@@ -84,16 +84,18 @@ local bankPlayer         	= nil		-- table reference
 local bankPlayerName     	= nil		-- string
 local selfPlayer         	= nil		-- table reference
 local selfPlayerName     	= nil		-- string
-local selfPlayerRealm    	= nil		-- string
+local selfPlayerRealmName   = nil		-- string, name of player's realm with spaces if applicable (e.g. Thorium Brotherhood)
+local selfPlayerRealmNormalized = nil	-- string, name of player's realm with any spaces removed (e.g. ThoriumBrotherhood)
 local isBankOpen         	= false		-- boolean, whether the real bank is open
 local isVoidReadable     	= false		-- boolean, whether the real void storage is open
 local isGuildBankOpen    	= false		-- boolean, whether the real guild bank is open
 local dontUpdateClosedBank 	= false		-- boolean, whether we should skip updating the closed bank's counts due to out-of-date data
-local mailPage           	= 1			-- integer, current page of bag 101
-local AHPage             	= 1			-- integer, current page of bag 103
-local voidPage           	= 1			-- integer, current page of bag 104
+local pages					= {}		-- table, reduce number of local variables in main function for bag pages
+pages.Mail					= 1			-- integer, current page of bag 101
+pages.AH					= 1			-- integer, current page of bag 103
+pages.Void					= 1			-- integer, current page of bag 104
 local voidPageSize       	= 18		-- integer, size of pages for bag 104
-local reagentBankPage   	= 1			-- integer, current page of bag 105 (Reagent Bank)
+pages.ReagentBank			= 1			-- integer, current page of bag 105 (Reagent Bank)
 local reagentBankPageSize	= 28		-- integer, size of pages for bag 105 (Reagent Bank)
 local BankItems_Quantity	= 1			-- integer, used for hooking EnhTooltip data
 local bagsToUpdate			= {}		-- table, stores data about bags to update on next OnUpdate
@@ -104,6 +106,7 @@ local sortedDelUserKeys		= {}		-- table, for sorted player deletion drop-down me
 local sortedDelGuildKeys	= {}		-- table, for sorted guild deletion drop-down menu
 local sortedGuildKeys		= {}		-- table, for sorted guild drop-down menu
 local selfPlayerConRealms	= {}		-- table, for list of realms connected to current character's realm
+local realmNormalizer		= {}		-- table, key = realm name, value = normalized realm name
 local info					= {}		-- table, for drop-down menu generation
 local CurrencyStringCache	= {}		-- table, stores data of currency strings for currency names
 local BankItemsMouseover	= nil		-- frame reference, current button with mouseover
@@ -128,7 +131,6 @@ local function strVerToIntVer(stringVer) --convert version text to an integer fo
 	--6.2.0.1 = 6.02.00.01 = 6020001
 	return a*1000000+b*10000+c*100+d
 end
-
 
 -- Cataclysm and backwards compatibility
 local TOC = select(4, GetBuildInfo())
@@ -314,21 +316,20 @@ local lastErrorItemID = 0
 local lastErrorSearch = ""
 
 --8.3 switched these ContainerFrame variables to local so replicate them here for reference
-local MAX_CONTAINER_ITEMS = 36;
-local NUM_CONTAINER_COLUMNS = 4;
-local ROWS_IN_BG_TEXTURE = 6;
-local MAX_BG_TEXTURES = 2;
-local BG_TEXTURE_HEIGHT = 512;
-local CONTAINER_WIDTH = 192;
-local CONTAINER_SPACING = 0;
-local VISIBLE_CONTAINER_SPACING = 3;
-local CONTAINER_SCALE = 0.75;
-local BACKPACK_BASE_HEIGHT = 255;
-local BACKPACK_DEFAULT_TOPHEIGHT = 255;
-local BACKPACK_EXTENDED_TOPHEIGHT = 226;
-local BACKPACK_BASE_SIZE = 16;
-local FIRST_BACKPACK_BUTTON_OFFSET_BASE = -225;
-local FIRST_BACKPACK_BUTTON_OFFSET_PER_EXTRA_ROW = 41;
+--use a table to reduce number of local variables in main function
+local CFrame = {}
+CFrame.MAX_CONTAINER_ITEMS = 36;
+CFrame.NUM_CONTAINER_COLUMNS = 4;
+CFrame.ROWS_IN_BG_TEXTURE = 6;
+CFrame.MAX_BG_TEXTURES = 2;
+CFrame.CONTAINER_WIDTH = 192;
+CFrame.CONTAINER_SPACING = 0;
+CFrame.VISIBLE_CONTAINER_SPACING = 3;
+CFrame.CONTAINER_SCALE = 0.75;
+CFrame.BACKPACK_BASE_HEIGHT = 255;
+CFrame.BACKPACK_DEFAULT_TOPHEIGHT = 255;
+CFrame.BACKPACK_EXTENDED_TOPHEIGHT = 226;
+CFrame.BACKPACK_BASE_SIZE = 16;
 
 -------------------------------------------------
 -- Constants for the keybindings menu
@@ -463,7 +464,7 @@ function BankItems_Bag_OnClick(self, button)
 		local bgTextureMiddle2 = _G[name.."BackgroundMiddle2"];
 		local bgTextureBottom = _G[name.."BackgroundBottom"];
 		local bgTexture1Slot = _G[name.."Background1Slot"];
-		local columns = NUM_CONTAINER_COLUMNS;
+		local columns = CFrame.NUM_CONTAINER_COLUMNS;
 		local rows = ceil(size / columns);
 		local extraRows = 0;
 		
@@ -475,22 +476,22 @@ function BankItems_Bag_OnClick(self, button)
 			--_G[name.."MoneyFrame"]:Show();
 			--Check to see if backpack was extended by an authenticator
 
-			local extended = size > BACKPACK_BASE_SIZE;
+			local extended = size > CFrame.BACKPACK_BASE_SIZE;
 			-- Set Backpack texture
 			bgTextureTop:SetTexture("Interface\\ContainerFrame\\UI-BackpackBackground");
 			if (extended) then
-				extraRows = math.ceil((size - BACKPACK_BASE_SIZE) / columns);
-				bgTextureTop:SetHeight(BACKPACK_EXTENDED_TOPHEIGHT);
-				bgTextureTop:SetTexCoord(0, 1, 0, BACKPACK_EXTENDED_TOPHEIGHT / BACKPACK_DEFAULT_TOPHEIGHT);
+				extraRows = math.ceil((size - CFrame.BACKPACK_BASE_SIZE) / columns);
+				bgTextureTop:SetHeight(CFrame.BACKPACK_EXTENDED_TOPHEIGHT);
+				bgTextureTop:SetTexCoord(0, 1, 0, CFrame.BACKPACK_EXTENDED_TOPHEIGHT / CFrame.BACKPACK_DEFAULT_TOPHEIGHT);
 			else
-				bgTextureTop:SetHeight(BACKPACK_DEFAULT_TOPHEIGHT);
+				bgTextureTop:SetHeight(CFrame.BACKPACK_DEFAULT_TOPHEIGHT);
 				bgTextureTop:SetTexCoord(0, 1, 0, 1);
 			end
 			bgTextureTop:Show();
 			bgTextureBottom:Hide();
 			
 			-- Hide unused textures
-			for i=1, MAX_BG_TEXTURES do
+			for i=1, CFrame.MAX_BG_TEXTURES do
 				_G[name.."BackgroundMiddle"..i]:SetTexture("Interface\\ContainerFrame\\UI-Bag-Components");
 				_G[name.."BackgroundMiddle"..i]:Hide();
 			end
@@ -504,21 +505,21 @@ function BankItems_Bag_OnClick(self, button)
 				local remainingRows = extraRows;
 				
 				-- Calculate the number of background textures we're going to need
-				bgTextureCount = ceil(remainingRows/ROWS_IN_BG_TEXTURE);
+				bgTextureCount = ceil(remainingRows/CFrame.ROWS_IN_BG_TEXTURE);
 				
 				-- Try to cycle all the middle bg textures
 				local firstRowPixelOffset = 9;
 				local firstRowTexCoordOffset = 0.353515625;
 				for i=1, bgTextureCount do
 					bgTextureMiddle = _G[name.."BackgroundMiddle"..i];
-					if ( remainingRows > ROWS_IN_BG_TEXTURE ) then
+					if ( remainingRows > CFrame.ROWS_IN_BG_TEXTURE ) then
 						-- If more rows left to draw than can fit in a texture then draw the max possible
-						height = ( ROWS_IN_BG_TEXTURE*rowHeight ) - firstRowPixelOffset
-						bgTextureMiddle:SetHeight(ROWS_IN_BG_TEXTURE*rowHeight);
+						height = ( CFrame.ROWS_IN_BG_TEXTURE*rowHeight ) - firstRowPixelOffset
+						bgTextureMiddle:SetHeight(CFrame.ROWS_IN_BG_TEXTURE*rowHeight);
 						bgTextureMiddle:SetTexCoord(0, 1, firstRowTexCoordOffset, ( height/BG_TEXTURE_HEIGHT + firstRowTexCoordOffset) );
 						bgTextureMiddle:Show();
-						remainingRows = remainingRows - ROWS_IN_BG_TEXTURE;
-						middleBgHeight = middleBgHeight + ROWS_IN_BG_TEXTURE+rowHeight;
+						remainingRows = remainingRows - CFrame.ROWS_IN_BG_TEXTURE;
+						middleBgHeight = middleBgHeight + CFrame.ROWS_IN_BG_TEXTURE+rowHeight;
 					else
 						-- If not its a huge bag
 						bgTextureMiddle:Show();
@@ -532,12 +533,12 @@ function BankItems_Bag_OnClick(self, button)
 				-- Position and setup bottom texture
 				bgTextureBottom:SetPoint("TOP", bgTextureMiddle:GetName(), "BOTTOM", 0, 0);
 				bgTextureBottom:SetTexture("Interface\\ContainerFrame\\UI-BackpackBackground");
-				bgTextureBottom:SetHeight(BACKPACK_DEFAULT_TOPHEIGHT - BACKPACK_EXTENDED_TOPHEIGHT);
-				bgTextureBottom:SetTexCoord(0, 1, BACKPACK_EXTENDED_TOPHEIGHT / BACKPACK_DEFAULT_TOPHEIGHT, 1);
+				bgTextureBottom:SetHeight(CFrame.BACKPACK_DEFAULT_TOPHEIGHT - CFrame.BACKPACK_EXTENDED_TOPHEIGHT);
+				bgTextureBottom:SetTexCoord(0, 1, CFrame.BACKPACK_EXTENDED_TOPHEIGHT / CFrame.BACKPACK_DEFAULT_TOPHEIGHT, 1);
 				bgTextureBottom:Show();
 			end
 
-			frame:SetHeight(BACKPACK_BASE_HEIGHT + middleBgHeight);
+			frame:SetHeight(CFrame.BACKPACK_BASE_HEIGHT + middleBgHeight);
 		else
 			if (size == 1) then
 				-- Halloween gag gift
@@ -562,7 +563,7 @@ function BankItems_Bag_OnClick(self, button)
 				
 				-- Set textures
 				bgTextureTop:SetTexture("Interface\\ContainerFrame\\UI-Bag-Components"..bagTextureSuffix);
-				for i=1, MAX_BG_TEXTURES do
+				for i=1, CFrame.MAX_BG_TEXTURES do
 					_G[name.."BackgroundMiddle"..i]:SetTexture("Interface\\ContainerFrame\\UI-Bag-Components"..bagTextureSuffix);
 					_G[name.."BackgroundMiddle"..i]:Hide();
 				end
@@ -596,7 +597,7 @@ function BankItems_Bag_OnClick(self, button)
 					end
 				end
 				-- Calculate the number of background textures we're going to need
-				bgTextureCount = ceil(remainingRows/ROWS_IN_BG_TEXTURE);
+				bgTextureCount = ceil(remainingRows/CFrame.ROWS_IN_BG_TEXTURE);
 	
 				local middleBgHeight = 0;
 				-- If one row only special case
@@ -604,7 +605,7 @@ function BankItems_Bag_OnClick(self, button)
 					bgTextureBottom:SetPoint("TOP", bgTextureMiddle:GetName(), "TOP", 0, 0);
 					bgTextureBottom:Show();
 					-- Hide middle bg textures
-					for i=1, MAX_BG_TEXTURES do
+					for i=1, CFrame.MAX_BG_TEXTURES do
 						_G[name.."BackgroundMiddle"..i]:Hide();
 					end
 				else
@@ -613,13 +614,13 @@ function BankItems_Bag_OnClick(self, button)
 					local firstRowTexCoordOffset = 0.353515625;
 					for i=1, bgTextureCount do
 						bgTextureMiddle = _G[name.."BackgroundMiddle"..i];
-						if ( remainingRows > ROWS_IN_BG_TEXTURE ) then
+						if ( remainingRows > CFrame.ROWS_IN_BG_TEXTURE ) then
 							-- If more rows left to draw than can fit in a texture then draw the max possible
-							height = ( ROWS_IN_BG_TEXTURE*rowHeight ) + firstRowTexCoordOffset;
+							height = ( CFrame.ROWS_IN_BG_TEXTURE*rowHeight ) + firstRowTexCoordOffset;
 							bgTextureMiddle:SetHeight(height);
 							bgTextureMiddle:SetTexCoord(0, 1, firstRowTexCoordOffset, ( height/BG_TEXTURE_HEIGHT + firstRowTexCoordOffset) );
 							bgTextureMiddle:Show();
-							remainingRows = remainingRows - ROWS_IN_BG_TEXTURE;
+							remainingRows = remainingRows - CFrame.ROWS_IN_BG_TEXTURE;
 							middleBgHeight = middleBgHeight + height;
 						else
 							-- If not its a huge bag
@@ -650,7 +651,7 @@ function BankItems_Bag_OnClick(self, button)
 			itemButton:SetPoint("BOTTOMRIGHT", name, "BOTTOMRIGHT", -10, 5);
 			itemButton:Show();
 		else
-			frame:SetWidth(CONTAINER_WIDTH);
+			frame:SetWidth(CFrame.CONTAINER_WIDTH);
 			
 			local index, itemButton;
 			for i=1, size, 1 do
@@ -678,7 +679,7 @@ function BankItems_Bag_OnClick(self, button)
 				itemButton:Show();
 			end
 		end
-		for i=size + 1, MAX_CONTAINER_ITEMS, 1 do
+		for i=size + 1, CFrame.MAX_CONTAINER_ITEMS, 1 do
 			_G[name.."Item"..i]:Hide();
 		end
 	
@@ -766,14 +767,14 @@ function BankItems_BagItem_OnEnter(self)
 	BankItemsMouseover = self
 	local itemID = self:GetID()
 	if bagID == 101 then
-		itemID = itemID + (mailPage - 1) * 18
+		itemID = itemID + (pages.Mail - 1) * 18
 	elseif bagID == 103 then
-		itemID = itemID + (AHPage - 1) * 18
+		itemID = itemID + (pages.AH - 1) * 18
 	elseif bagID == 104 then
-		itemID = itemID + (voidPage - 1) * voidPageSize
+		itemID = itemID + (pages.Void - 1) * voidPageSize
 		itemID = slotAdjust[104][itemID] --table listing all non-empty slots
 	elseif bagID == 105 then
-		itemID = itemID + (reagentBankPage - 1) * reagentBankPageSize
+		itemID = itemID + (pages.ReagentBank - 1) * reagentBankPageSize
 		itemID = slotAdjust[105][itemID] --table listing all non-empty slots
 	end
 	local item = bankPlayer[format("Bag%d", bagID)][itemID]
@@ -835,14 +836,14 @@ function BankItems_BagItem_OnClick(self, button)
 	local bagID = self:GetParent():GetID()
 	local itemID = self:GetID()
 	if bagID == 101 then
-		itemID = itemID + (mailPage - 1) * 18
+		itemID = itemID + (pages.Mail - 1) * 18
 	elseif bagID == 103 then
-		itemID = itemID + (AHPage - 1) * 18
+		itemID = itemID + (pages.AH - 1) * 18
 	elseif bagID == 104 then
-		itemID = itemID + (voidPage - 1) * voidPageSize
+		itemID = itemID + (pages.Void - 1) * voidPageSize
 		itemID = slotAdjust[104][itemID] --table listing all non-empty slots
 	elseif bagID == 105 then
-		itemID = itemID + (reagentBankPage - 1) * reagentBankPageSize
+		itemID = itemID + (pages.ReagentBank - 1) * reagentBankPageSize
 		itemID = slotAdjust[105][itemID] --table listing all non-empty slots
 	end
 	local item = bankPlayer[format("Bag%d", bagID)][itemID]
@@ -1039,6 +1040,7 @@ function BankItems_Frame_OnEvent(self, event, ...)
 		BankItems_UpgradeDataToPanda()
 		BankItems_UpgradeDataTo60200()
 		BankItems_UpgradeDataToLegion()
+		BankItems_UpgradeToNormalizedGuildRealms()
 		BankItems_Initialize()
 		self:UnregisterEvent(event)
 		BankItems_UpgradeDataToTBC = nil
@@ -1048,6 +1050,7 @@ function BankItems_Frame_OnEvent(self, event, ...)
 		BankItems_UpgradeDataToPanda = nil
 		BankItems_UpgradeDataTo60200 = nil
 		BankItems_UpgradeDataToLegion = nil
+		BankItems_UpgradeToNormalizedGuildRealms = nil
 		if selfPlayer then
 			BankItems_Generate_ItemCache()
 			BankItems_Initialize = nil
@@ -1190,7 +1193,7 @@ function BankItems_GBFrame_OnShow()
 	if not BankItems_GuildDropdown.selectedValue then
 		-- First time showing, initialize display
 		local guild, _, _, selfGuildRealm = GetGuildInfo("player")
-		selfGuildRealm = selfGuildRealm and strtrim(selfGuildRealm) or strtrim(GetRealmName())
+		selfGuildRealm = selfGuildRealm and strtrim(selfGuildRealm) or selfPlayerRealmNormalized
 		--local selfGuildRealm = strtrim(GetRealmName()) --doesn't account for connected realm guilds
 		--local guild = GetGuildInfo("player")
 		if guild then
@@ -1664,7 +1667,7 @@ function BankItems_CreateFrames()
 		BagContainerAr[i].background1Slot:SetHeight(74)
 		BagContainerAr[i].background1Slot:SetPoint("TOPLEFT", 0, 0)
 		BagContainerAr[i].background1Slot:SetTexCoord(0, 0.7734375, 0, 0.578125)
-		for j = 1, MAX_CONTAINER_ITEMS do
+		for j = 1, CFrame.MAX_CONTAINER_ITEMS do
 			BagContainerAr[i][j] = CreateFrame("ItemButton", name.."Item"..j, BagContainerAr[i])
 			--BagContainerAr[i][j]:SetID(j)
 			if i == 102 then -- currency bag
@@ -2467,7 +2470,7 @@ function BankItems_CreateFrames()
 	for _, i in ipairs(BAGNUMBERS) do
 		BagContainerAr[i]:SetScript("OnShow", BankItems_Bag_OnShow)
 		BagContainerAr[i]:SetScript("OnHide", BankItems_Bag_OnHide)
-		for j = 1, MAX_CONTAINER_ITEMS do
+		for j = 1, CFrame.MAX_CONTAINER_ITEMS do
 			BagContainerAr[i][j]:SetScript("OnLeave", BankItems_Button_OnLeave)
 			BagContainerAr[i][j]:SetScript("OnEnter", BankItems_BagItem_OnEnter)
 			BagContainerAr[i][j]:SetScript("OnClick", BankItems_BagItem_OnClick)
@@ -2509,60 +2512,60 @@ function BankItems_CreateFrames()
 
 	-- The Mailbag next button
 	BankItems_NextMailButton:SetScript("OnClick", function(self)
-		if mailPage * 18 < #bankPlayer.Bag101 then
-			mailPage = mailPage + 1
+		if pages.Mail * 18 < #bankPlayer.Bag101 then
+			pages.Mail = pages.Mail + 1
 			BankItems_PopulateBag(101)
 		end
 	end)
 	-- The Mailbag prev button
 	BankItems_PrevMailButton:SetScript("OnClick", function(self)
-		if mailPage > 1 then
-			mailPage = mailPage - 1
+		if pages.Mail > 1 then
+			pages.Mail = pages.Mail - 1
 			BankItems_PopulateBag(101)
 		end
 	end)
 
 	-- The AH Bag next button
 	BankItems_NextAHButton:SetScript("OnClick", function(self)
-		if AHPage * 18 < #bankPlayer.Bag103 then
-			AHPage = AHPage + 1
+		if pages.AH * 18 < #bankPlayer.Bag103 then
+			pages.AH = pages.AH + 1
 			BankItems_PopulateBag(103)
 		end
 	end)
 	-- The AH Bag prev button
 	BankItems_PrevAHButton:SetScript("OnClick", function(self)
-		if AHPage > 1 then
-			AHPage = AHPage - 1
+		if pages.AH > 1 then
+			pages.AH = pages.AH - 1
 			BankItems_PopulateBag(103)
 		end
 	end)
 
 	-- The Void Bag next button
 	BankItems_NextVoidButton:SetScript("OnClick", function(self)
-		if voidPage * voidPageSize < #slotAdjust[104] then
-			voidPage = voidPage + 1
+		if pages.Void * voidPageSize < #slotAdjust[104] then
+			pages.Void = pages.Void + 1
 			BankItems_PopulateBag(104)
 		end
 	end)
 	-- The Void Bag prev button
 	BankItems_PrevVoidButton:SetScript("OnClick", function(self)
-		if voidPage > 1 then
-			voidPage = voidPage - 1
+		if pages.Void > 1 then
+			pages.Void = pages.Void - 1
 			BankItems_PopulateBag(104)
 		end
 	end)
 
 	-- The Reagent Bag next button
 	BankItems_NextReagentButton:SetScript("OnClick", function(self)
-		if reagentBankPage * reagentBankPageSize < #slotAdjust[105] then --use list of valid items for size since full table has nil entries now
-			reagentBankPage = reagentBankPage + 1
+		if pages.ReagentBank * reagentBankPageSize < #slotAdjust[105] then --use list of valid items for size since full table has nil entries now
+			pages.ReagentBank = pages.ReagentBank + 1
 			BankItems_PopulateBag(105)
 		end
 	end)
 	-- The Reagent Bag prev button
 	BankItems_PrevReagentButton:SetScript("OnClick", function(self)
-		if reagentBankPage > 1 then
-			reagentBankPage = reagentBankPage - 1
+		if pages.ReagentBank > 1 then
+			pages.ReagentBank = pages.ReagentBank - 1
 			BankItems_PopulateBag(105)
 		end
 	end)
@@ -2771,6 +2774,50 @@ local function delTable(t)
 	return nil
 end
 
+local function DateToTime(Date)
+	if not Date then return 0 end
+	local pattern = "%a+ (%a+) (%d+) (%d+):(%d+):(%d+) (%d+)"
+	local month, day, hour, minute, second, year = Date:match(pattern)
+	if month and day and hour and minute and second and year then
+		if month == "Jan" then
+			month = 1
+		elseif month == "Feb" then
+			month = 2
+		elseif month == "Mar" then
+			month = 3
+		elseif month == "Apr" then
+			month = 4
+		elseif month == "May" then
+			month = 5
+		elseif month == "Jun" then
+			month = 6
+		elseif month == "Jul" then
+			month = 7
+		elseif month == "Aug" then
+			month = 8
+		elseif month == "Sep" then
+			month = 9
+		elseif month == "Oct" then
+			month = 10
+		elseif month == "Nov" then
+			month = 11
+		else
+			month = 12
+		end
+		local dateTable = newTable()
+		dateTable.month = month
+		dateTable.day = day
+		dateTable.year = year
+		dateTable.hour = hour
+		dateTable.min = minute
+		dateTable.sec = second
+		local theTime = time(dateTable)
+		delTable(dateTable)
+		return theTime
+	else
+		return 0
+	end
+end
 
 ------------------------------------------------------
 -- BankItems functions
@@ -3280,6 +3327,68 @@ function BankItems_UpgradeDataToLegion()
 	BankItems_Save.Upgraded = 7.2
 end
 
+function BankItems_UpgradeToNormalizedGuildRealms()
+	if TOC < 90000 then return end
+	if not BankItems_SaveGuild then return end
+	if BankItems_Save.Upgraded and BankItems_Save.Upgraded >= 9 then return end
+	for key, bankPlayer in pairs(BankItems_SaveGuild) do
+		local guild, realm = strsplit("|", key)
+		local temp
+		if realm and strfind(realm, " ") then
+			temp = guild.."|"..gsub(realm, " ", "")
+			if BankItems_SaveGuild[temp] then
+				--A correct version of the guild name is already saved
+				--compare the 2 matching guild saves and keep the most recent data from each one
+				local tempPlayer = newTable()
+				local lastSeen1, lastSeen2, mostRecentTime, mostRecentBank = 0, 0, 0, bankPlayer
+				local tabs = max(bankPlayer.numTabs, BankItems_SaveGuild[temp].numTabs)
+				for i = 1, tabs do
+					lastSeen1 = bankPlayer[i] and bankPlayer[i].seen and DateToTime(bankPlayer[i].seen) or 0
+					lastSeen2 = BankItems_SaveGuild[temp][i] and BankItems_SaveGuild[temp][i].seen and DateToTime(BankItems_SaveGuild[temp][i].seen) or 0
+					if lastSeen1 > lastSeen2 or lastSeen1 == lastSeen2 then
+						tempPlayer[i] = bankPlayer[i]
+						bankPlayer[i] = nil --clear table reference for when we delete the original parent table later
+						if lastSeen1 > mostRecentTime then
+							mostRecentTime = lastSeen1
+							mostRecentBank = bankPlayer
+						end
+					else
+						tempPlayer[i] = BankItems_SaveGuild[temp][i]
+						BankItems_SaveGuild[temp][i] = nil --clear table reference for when we delete the original parent table later
+						if lastSeen2 > mostRecentTime then
+							mostRecentTime = lastSeen2
+							mostRecentBank = BankItems_SaveGuild[temp]
+						end
+					end
+					if not tempPlayer[i] then
+						--nothing was assigned to this tab so create an empty tab
+						tempPlayer[i] = newTable()
+						tempPlayer[i].name = "Tab "..i
+						tempPlayer[i].icon = "Interface\\Icons\\INV_Misc_QuestionMark"
+					end
+				end
+				mostRecentBank = mostRecentBank or bankPlayer --set to bankPlayer if somehow it hasn't been set yet
+				tempPlayer.track = (bankPlayer.track or BankItems_SaveGuild[temp].track)
+				tempPlayer.numTabs = mostRecentBank.numTabs
+				tempPlayer.tabard = mostRecentBank.tabard
+				mostRecentBank.tabard = nil --clear table reference for when we delete the original parent table later
+				tempPlayer.money = mostRecentBank.money
+				tempPlayer.VerNum = mostRecentBank.VerNum --main guild bank version, tabs save their own versions
+				tempPlayer.TOC = mostRecentBank.TOC --main guild bank version, tabs save their own versions
+				tempPlayer.faction = mostRecentBank.faction
+				mostRecentBank = nil
+				delTable(BankItems_SaveGuild[temp])
+				delTable(bankPlayer)
+				bankPlayer = tempPlayer
+				tempPlayer = nil
+			end
+			BankItems_SaveGuild[temp] = bankPlayer --assign existing table to corrected guild name
+			BankItems_SaveGuild[key] = nil --remove incorrect guild name
+		end
+	end
+	BankItems_Save.Upgraded = 9
+end
+
 function BankItems_SlashHandler(message)
 	BankItems_CreateFrames()
 	message = strtrim(message or "") -- need original case message data for some commands
@@ -3345,7 +3454,7 @@ function BankItems_SlashHandler(message)
 				p1, p2 = strmatch(strsub(message, p4+1), "(.)(.*)") -- correct first letter of realm name not being capitalized but won't work if past the first case mistake
 				playerName = strsub(playerName, 1, p4-p3).."|"..strupper(p1)..p2
 			else
-				playerName = playerName.."|"..selfPlayerRealm
+				playerName = playerName.."|"..selfPlayerRealmName
 			end
 			if BankItems_Save[playerName] then
 				ShowUIPanel(BankItems_Frame)
@@ -3396,9 +3505,10 @@ function BankItems_SlashHandler(message)
 end
 
 function BankItems_Initialize()
+	-- Fires at ADDON_LOADED and again at PLAYER_LOGIN if selfPlayer is still nil
 	-- Set variables about self
-	selfPlayerRealm = strtrim(GetRealmName())
-	selfPlayerName = UnitName("player").."|"..selfPlayerRealm
+	selfPlayerRealmName = strtrim(GetRealmName())
+	selfPlayerName = UnitName("player").."|"..selfPlayerRealmName
 	BankItems_Save[selfPlayerName] = BankItems_Save[selfPlayerName] or newTable()
 	selfPlayer = BankItems_Save[selfPlayerName]
 	selfPlayer.TOC = TOC --track TOC version for last save
@@ -3407,6 +3517,7 @@ function BankItems_Initialize()
 end
 
 function BankItems_Initialize2()
+	-- Fires at VARIABLES_LOADED
 	if not BankItems_Save.pospoint then
 		BankItems_Save.pospoint = "TOPLEFT"
 		BankItems_Save.posrelpoint = "TOPLEFT"
@@ -3541,20 +3652,26 @@ end
 
 function BankItems_Initialize3()
 	-- Fires at PLAYER_LOGIN
-	selfPlayerConRealms = GetAutoCompleteRealms(selfPlayerConRealms)
-	for k, v in pairs(selfPlayerConRealms) do
-		selfPlayerConRealms[k] = strtrim(v)
+	selfPlayerConRealms = GetAutoCompleteRealms(selfPlayerConRealms) --realms return normalized without spaces
+	selfPlayerRealmNormalized = GetNormalizedRealmName() --current realm name with any spaces removed, function may return nil at earlier points in the load process
+	for key, value in pairs(BankItems_Save) do
+		if type(value) == "table" and key ~= "Behavior" and key ~= "Behavior2" then
+			local _, realm = strsplit("|", key)
+			--save a table to convert normal realm names to normalized realm names
+			realmNormalizer[realm] = gsub(realm, " ", "")
+		end
 	end
+	
 end
 
 function BankItems_SetPlayer(playerName)
 	if not BankItems_Save[playerName] then return end
 	bankPlayerName = playerName
 	bankPlayer = BankItems_Save[playerName]
-	mailPage = 1
-	AHPage = 1
-	voidPage = 1
-	reagentBankPage = 1
+	pages.Mail = 1
+	pages.AH = 1
+	pages.Void = 1
+	pages.ReagentBank = 1
 	local validCount = 0
 	for i = 1, (VOID_STORAGE_PAGES*VOID_STORAGE_MAX) do
 		slotAdjust[104][i] = nil
@@ -3636,7 +3753,7 @@ end
 function BankItems_SaveGuildFaction()
 	if IsInGuild() and GetGuildInfo("player") then
 		local guild, _, _, selfGuildRealm = GetGuildInfo("player")
-		selfGuildRealm = selfGuildRealm and strtrim(selfGuildRealm) or strtrim(GetRealmName())
+		selfGuildRealm = selfGuildRealm and strtrim(selfGuildRealm) or selfPlayerRealmNormalized
 		--local selfGuildRealm = strtrim(GetRealmName()) --doesn't account for connected realm guilds
 		local selfGuildName = guild.."|"..selfGuildRealm
 		if BankItems_SaveGuild[selfGuildName] then
@@ -3862,7 +3979,7 @@ function BankItems_SaveMailbox()
 						itemPointer.deleted = nil
 						itemPointer.returned = true
 						if sender then sender, subCount = sender:gsub("-","|",1) end --mail received from character on connected realm
-						if sender and subCount == 0 then sender = sender.."|"..selfPlayerRealm end --mail received from character on own realm
+						if sender and subCount == 0 then sender = sender.."|"..selfPlayerRealmName end --mail received from character on own realm
 						if BankItems_Save[sender] then itemPointer.returnChar = sender end
 					end
 				end
@@ -3995,8 +4112,8 @@ function BankItems_SaveVoidStorage()
 	selfPlayer.Bag104.realSize = j
 	--make sure you don't get stuck on an unused page with no paging buttons
 	slot = max(ceil(j/selfPlayer.Bag104.size), 1)
-	if voidPage > slot then
-		voidPage = slot --swap pages if items are removed and new max page number is below current page
+	if pages.Void > slot then
+		pages.Void = slot --swap pages if items are removed and new max page number is below current page
 	end
 	--update open bag/container
 	if bankPlayer == selfPlayer then
@@ -4049,8 +4166,8 @@ function BankItems_SaveReagentBank()
 	selfPlayer.Bag105.realSize = j
 	--make sure you don't get stuck on an unused page with no paging buttons
 	local slot = max(ceil(j/selfPlayer.Bag105.size), 1)
-	if reagentBankPage > slot then
-		reagentBankPage = slot 
+	if pages.ReagentBank > slot then
+		pages.ReagentBank = slot 
 	end
 	--update open bag/container
 	if bankPlayer == selfPlayer then
@@ -4356,8 +4473,8 @@ function BankItems_MoneyTooltip(self)
 		if type(value) == "table" and key ~= "Behavior" and key ~= "Behavior2" then
 			local name, realm = strsplit("|", key)
 			if value.money > 0 then
-				if BankItems_Save.ShowAllRealms or ((tContains(selfPlayerConRealms, realm) or realm == selfPlayerRealm) and (BankItems_Save.ShowOppositeFaction or value.faction == selfPlayer.faction)) then
-					if realm == selfPlayerRealm then
+				if BankItems_Save.ShowAllRealms or ((tContains(selfPlayerConRealms, realm) or tContains(selfPlayerConRealms, realmNormalizer[realm]) or realm == selfPlayerRealmName or realm == selfPlayerRealmNormalized) and (BankItems_Save.ShowOppositeFaction or value.faction == selfPlayer.faction)) then
+					if realm == selfPlayerRealmName or realm == selfPlayerRealmNormalized then
 						tooltip:AddDoubleLine(name, BankItems_GetBrokenUpCoinTextureString(value.money), 255, 255, 255, 255, 255, 255)
 					else
 						tooltip:AddDoubleLine(gsub(key, "|", "-"), BankItems_GetBrokenUpCoinTextureString(value.money), 255, 255, 255, 255, 255, 255)
@@ -4375,7 +4492,7 @@ function BankItems_UpdateMoney()
 	for key, value in pairs(BankItems_Save) do
 		if type(value) == "table" and key ~= "Behavior" and key ~= "Behavior2" then
 			local _, realm = strsplit("|", key)
-			if BankItems_Save.ShowAllRealms or ((tContains(selfPlayerConRealms, realm) or realm == selfPlayerRealm) and (BankItems_Save.ShowOppositeFaction or value.faction == selfPlayer.faction)) then
+			if BankItems_Save.ShowAllRealms or ((tContains(selfPlayerConRealms, realm) or tContains(selfPlayerConRealms, realmNormalizer[realm]) or realm == selfPlayerRealmName or realm == selfPlayerRealmNormalized) and (BankItems_Save.ShowOppositeFaction or value.faction == selfPlayer.faction)) then
 				total = total + (value.money or 0)
 			end
 		end
@@ -4506,8 +4623,8 @@ function BankItems_PopulateBag(bagID)
 			button = BagContainerAr[bagID][bagItem]
 			idx = theBag.size - (bagItem - 1)
 			if (bagID == 101) then  -- Adjust for page number
-				idx = idx + (mailPage - 1) * 18
-				BagContainerAr[101].mailtext:SetText(((mailPage - 1) * 18 + 1).."-"..min(mailPage * 18, #bankPlayer.Bag101).."/"..#bankPlayer.Bag101)
+				idx = idx + (pages.Mail - 1) * 18
+				BagContainerAr[101].mailtext:SetText(((pages.Mail - 1) * 18 + 1).."-"..min(pages.Mail * 18, #bankPlayer.Bag101).."/"..#bankPlayer.Bag101)
 				if theBag.size >= 18 then
 					BagContainerAr[101].mailtext:Show()
 					BankItems_NextMailButton:Show()
@@ -4518,8 +4635,8 @@ function BankItems_PopulateBag(bagID)
 					BankItems_PrevMailButton:Hide()
 				end
 			elseif (bagID == 103) then  -- Adjust for page number
-				idx = idx + (AHPage - 1) * 18
-				BagContainerAr[103].mailtext:SetText(((AHPage - 1) * 18 + 1).."-"..min(AHPage * 18, #bankPlayer.Bag103).."/"..#bankPlayer.Bag103)
+				idx = idx + (pages.AH - 1) * 18
+				BagContainerAr[103].mailtext:SetText(((pages.AH - 1) * 18 + 1).."-"..min(pages.AH * 18, #bankPlayer.Bag103).."/"..#bankPlayer.Bag103)
 				if theBag.size >= 18 then
 					BagContainerAr[103].mailtext:Show()
 					BankItems_NextAHButton:Show()
@@ -4530,9 +4647,9 @@ function BankItems_PopulateBag(bagID)
 					BankItems_PrevAHButton:Hide()
 				end
 			elseif bagID == 104 then -- Adjust for page number
-				idx = idx + (voidPage - 1) * voidPageSize
+				idx = idx + (pages.Void - 1) * voidPageSize
 				idx = slotAdjust[104][idx]
-				BagContainerAr[104].mailtext:SetText(((voidPage - 1) * voidPageSize + 1).."-"..min(voidPage * voidPageSize, #slotAdjust[104]).."/"..#slotAdjust[104])
+				BagContainerAr[104].mailtext:SetText(((pages.Void - 1) * voidPageSize + 1).."-"..min(pages.Void * voidPageSize, #slotAdjust[104]).."/"..#slotAdjust[104])
 				if #slotAdjust[104] >= voidPageSize then
 					BagContainerAr[104].mailtext:Show()
 					BankItems_NextVoidButton:Show()
@@ -4543,9 +4660,9 @@ function BankItems_PopulateBag(bagID)
 					BankItems_PrevVoidButton:Hide()
 				end
 			elseif bagID == 105 then -- Adjust for page number
-				idx = idx + (reagentBankPage - 1) * reagentBankPageSize
+				idx = idx + (pages.ReagentBank - 1) * reagentBankPageSize
 				idx = slotAdjust[105][idx]
-				BagContainerAr[105].mailtext:SetText(((reagentBankPage - 1) * reagentBankPageSize + 1).."-"..min(reagentBankPage * reagentBankPageSize, #slotAdjust[105]).."/"..#slotAdjust[105])
+				BagContainerAr[105].mailtext:SetText(((pages.ReagentBank - 1) * reagentBankPageSize + 1).."-"..min(pages.ReagentBank * reagentBankPageSize, #slotAdjust[105]).."/"..#slotAdjust[105])
 				if #slotAdjust[105] >= reagentBankPageSize then
 					BagContainerAr[105].mailtext:Show()
 					BankItems_NextReagentButton:Show()
@@ -4812,14 +4929,14 @@ function BankItems_FilterBags()
 					local button = BagContainerAr[bagID][bagItem]
 					local idx = theBag.size - (bagItem - 1)
 					if (bagID == 101) then  -- Adjust for page number
-						idx = idx + (mailPage - 1) * 18
+						idx = idx + (pages.Mail - 1) * 18
 					elseif (bagID == 103) then  -- Adjust for page number
-						idx = idx + (AHPage - 1) * 18
+						idx = idx + (pages.AH - 1) * 18
 					elseif bagID == 104 then -- Adjust for page number
-						idx = idx + (voidPage - 1) * voidPageSize
+						idx = idx + (pages.Void - 1) * voidPageSize
 						idx = slotAdjust[104][idx]
 					elseif (bagID == 105) then  -- Adjust for page number
-						idx = idx + (reagentBankPage - 1) * reagentBankPageSize
+						idx = idx + (pages.ReagentBank - 1) * reagentBankPageSize
 						idx = slotAdjust[105][idx]
 					end
 					if theBag[idx] then
@@ -4931,7 +5048,7 @@ function BankItems_updateContainerFrameAnchors()
 		end
 	end
 	
-	while containerScale > CONTAINER_SCALE do
+	while containerScale > CFrame.CONTAINER_SCALE do
 		screenHeight = GetScreenHeight() / containerScale
 		-- Adjust the start anchor for bags depending on the multibars
 		xOffset = CONTAINER_OFFSET_X / containerScale
@@ -4946,10 +5063,10 @@ function BankItems_updateContainerFrameAnchors()
 			if freeScreenHeight < frameHeight then
 				-- Start a new column
 				column = column + 1
-				leftMostPoint = screenWidth - ( column * CONTAINER_WIDTH * containerScale ) - xOffset
+				leftMostPoint = screenWidth - ( column * CFrame.CONTAINER_WIDTH * containerScale ) - xOffset
 				freeScreenHeight = screenHeight - yOffset
 			end
-			freeScreenHeight = freeScreenHeight - frameHeight - VISIBLE_CONTAINER_SPACING
+			freeScreenHeight = freeScreenHeight - frameHeight - CFrame.VISIBLE_CONTAINER_SPACING
 		end
 		if leftMostPoint < leftLimit then
 			containerScale = containerScale - 0.01
@@ -4958,8 +5075,8 @@ function BankItems_updateContainerFrameAnchors()
 		end
 	end
 
-	if containerScale < CONTAINER_SCALE then
-		containerScale = CONTAINER_SCALE
+	if containerScale < CFrame.CONTAINER_SCALE then
+		containerScale = CFrame.CONTAINER_SCALE
 	end
 
 	screenHeight = GetScreenHeight() / containerScale
@@ -4979,12 +5096,12 @@ function BankItems_updateContainerFrameAnchors()
 			-- Start a new column
 			column = column + 1
 			freeScreenHeight = screenHeight - yOffset
-			frame:SetPoint("BOTTOMRIGHT", frame:GetParent(), "BOTTOMRIGHT", -(column * CONTAINER_WIDTH) - xOffset, yOffset )
+			frame:SetPoint("BOTTOMRIGHT", frame:GetParent(), "BOTTOMRIGHT", -(column * CFrame.CONTAINER_WIDTH) - xOffset, yOffset )
 		else
 			-- Anchor to the previous bag
-			frame:SetPoint("BOTTOMRIGHT", ContainerFrame1.bags[index - 1], "TOPRIGHT", 0, CONTAINER_SPACING)
+			frame:SetPoint("BOTTOMRIGHT", ContainerFrame1.bags[index - 1], "TOPRIGHT", 0, CFrame.CONTAINER_SPACING)
 		end
-		freeScreenHeight = freeScreenHeight - frame:GetHeight() - VISIBLE_CONTAINER_SPACING
+		freeScreenHeight = freeScreenHeight - frame:GetHeight() - CFrame.VISIBLE_CONTAINER_SPACING
 	end
 end
 
@@ -4993,9 +5110,14 @@ function BankItems_UserDropdown_Sort(a, b)
 	local nameA, realmA = strsplit("|", a)
 	local nameB, realmB = strsplit("|", b)
 	if nameA == nameB then
+		--names are the same so sort by realm name
 		return realmA < realmB
-	else
+	elseif strupper(nameA) == strupper(nameB) then
+		--if equal in all caps then compare original names
 		return nameA < nameB
+	else
+		--convert to caps to compare otherwise  "a" would come after "Z"
+		return strupper(nameA) < strupper(nameB)
 	end
 end
 
@@ -5010,7 +5132,7 @@ function BankItems_UserDropdownGenerateKeys(sortTable, saveTable, showAll)
 	for key, value in pairs(saveTable) do
 		if type(value) == "table" and key ~= "Behavior" and key ~= "Behavior2" then
 			local _, realm = strsplit("|", key)
-			if showAll or BankItems_Save.ShowAllRealms or ((tContains(selfPlayerConRealms, realm) or realm == selfPlayerRealm) and (BankItems_Save.ShowOppositeFaction or value.faction == selfPlayer.faction)) then
+			if showAll or BankItems_Save.ShowAllRealms or ((tContains(selfPlayerConRealms, realm) or tContains(selfPlayerConRealms, realmNormalizer[realm]) or realm == selfPlayerRealmName or realm == selfPlayerRealmNormalized) and (BankItems_Save.ShowOppositeFaction or value.faction == selfPlayer.faction)) then
 				tinsert(sortTable, key)
 			end
 		end
@@ -5384,7 +5506,7 @@ function BankItems_Search(searchText)
 		local itemName = ""
 		for key, bankPlayer in pairs(BankItems_Save) do
 			local _, realm = strsplit("|", key)
-			if type(bankPlayer) == "table" and (BankItems_Save.SearchAllRealms or ((tContains(selfPlayerConRealms, realm) or realm == selfPlayerRealm) and bankPlayer.faction == selfPlayer.faction)) and key ~= "Behavior" and key ~= "Behavior2" then
+			if type(bankPlayer) == "table" and (BankItems_Save.SearchAllRealms or ((tContains(selfPlayerConRealms, realm) or tContains(selfPlayerConRealms, realmNormalizer[realm]) or realm == selfPlayerRealmName or realm == selfPlayerRealmNormalized) and bankPlayer.faction == selfPlayer.faction)) and key ~= "Behavior" and key ~= "Behavior2" then
 				if BankItems_Save.Behavior2[1] then
 					for num = 1, NUM_BANKGENERIC_SLOTS do
 						if bankPlayer[num] then
@@ -5479,7 +5601,7 @@ function BankItems_Search(searchText)
 		if BankItems_Save.Behavior2[5] then	-- Search guild banks too
 			for key, bankPlayer in pairs(BankItems_SaveGuild) do
 				local _, realm = strsplit("|", key)
-				if type(bankPlayer) == "table" and (BankItems_Save.SearchAllRealms or ((tContains(selfPlayerConRealms, realm) or realm == selfPlayerRealm) and bankPlayer.faction == selfPlayer.faction)) then
+				if type(bankPlayer) == "table" and (BankItems_Save.SearchAllRealms or ((tContains(selfPlayerConRealms, realm) or tContains(selfPlayerConRealms, realmNormalizer[realm]) or realm == selfPlayerRealmName or realm == selfPlayerRealmNormalized) and bankPlayer.faction == selfPlayer.faction)) then
 					for tab = 1, MAX_GUILDBANK_TABS do
 						if bankPlayer[tab] and bankPlayer[tab].seen then
 							-- Tab exists and seen before
@@ -5568,7 +5690,7 @@ function BankItems_Search(searchText)
 		for key, bankPlayer in pairs(BankItems_Save) do
 			if lineLimit and line > lineLimit then break end
 			local _, realm = strsplit("|", key)
-			if type(bankPlayer) == "table" and (BankItems_Save.SearchAllRealms or ((tContains(selfPlayerConRealms, realm) or realm == selfPlayerRealm) and bankPlayer.faction == selfPlayer.faction)) and key ~= "Behavior" and key ~= "Behavior2" then
+			if type(bankPlayer) == "table" and (BankItems_Save.SearchAllRealms or ((tContains(selfPlayerConRealms, realm) or tContains(selfPlayerConRealms, realmNormalizer[realm]) or realm == selfPlayerRealmName or realm == selfPlayerRealmNormalized) and bankPlayer.faction == selfPlayer.faction)) and key ~= "Behavior" and key ~= "Behavior2" then
 				count = 0
 				if BankItems_Save.Behavior2[1] then
 					for num = 1, NUM_BANKGENERIC_SLOTS do
@@ -5683,7 +5805,7 @@ function BankItems_Search(searchText)
 			for key, bankPlayer in pairs(BankItems_SaveGuild) do
 				if lineLimit and line > lineLimit then break end
 				local _, realm = strsplit("|", key)
-				if type(bankPlayer) == "table" and (BankItems_Save.SearchAllRealms or ((tContains(selfPlayerConRealms, realm) or realm == selfPlayerRealm) and bankPlayer.faction == selfPlayer.faction)) then
+				if type(bankPlayer) == "table" and (BankItems_Save.SearchAllRealms or ((tContains(selfPlayerConRealms, realm) or tContains(selfPlayerConRealms, realmNormalizer[realm]) or realm == selfPlayerRealmName or realm == selfPlayerRealmNormalized) and bankPlayer.faction == selfPlayer.faction)) then
 					count = 0
 					for tab = 1, MAX_GUILDBANK_TABS do
 						if bankPlayer[tab] and bankPlayer[tab].seen then
@@ -5770,7 +5892,7 @@ function BankItems_Hook_SendMail(recipient, subject, body)
 	-- Capitalize the first letter, lower the rest
 	recipient = string.upper(strsub(recipient, 1, 1))..strsub(recipient, 2)
 	recipient, subCount = recipient:gsub("-","|",1) --mail sent to character on another realm
-	if subCount == 0 then recipient = recipient.."|"..selfPlayerRealm end --mail sent to character on own realm
+	if subCount == 0 then recipient = recipient.."|"..selfPlayerRealmName end --mail sent to character on own realm
 	if BankItems_Save[recipient] then --realm is already formatted above
 		-- Target recipient exists in our database, cache some data to be saved later if mail sending is successful
 		mailItem.recipient = recipient
@@ -5846,7 +5968,7 @@ function ReturnInboxItem(index, ...)
 	local _, _, recipient, _, money = GetInboxHeaderInfo(index)
 	-- _, _, recipient, _, money, CODAmount, _, hasItem = GetInboxHeaderInfo(index)
 	if recipient then recipient, subCount = recipient:gsub("-","|",1) end --mail sent to character on connected realm
-	if recipient and subCount == 0 then recipient = recipient.."|"..selfPlayerRealm end --mail sent to character on own realm
+	if recipient and subCount == 0 then recipient = recipient.."|"..selfPlayerRealmName end --mail sent to character on own realm
 	if recipient and BankItems_Save[recipient] then --realm is already formatted above
 		-- Target recipient exists in our database, set some data to be saved
 		mailItem.recipient = recipient
@@ -6038,7 +6160,7 @@ function BankItems_Generate_ItemCache()
 	local data = newTable()
 	for key, bankPlayer in pairs(BankItems_Save) do
 		local _, realm = strsplit("|", key)
-		if type(bankPlayer) == "table" and selfPlayer ~= bankPlayer and (BankItems_Save.ShowAllRealms or ((tContains(selfPlayerConRealms, realm) or realm == selfPlayerRealm) and (BankItems_Save.ShowOppositeFaction or bankPlayer.faction == selfPlayer.faction))) and key ~= "Behavior" and key ~= "Behavior2" then
+		if type(bankPlayer) == "table" and selfPlayer ~= bankPlayer and (BankItems_Save.ShowAllRealms or ((tContains(selfPlayerConRealms, realm) or tContains(selfPlayerConRealms, realmNormalizer[realm]) or realm == selfPlayerRealmName or realm == selfPlayerRealmNormalized) and (BankItems_Save.ShowOppositeFaction or bankPlayer.faction == selfPlayer.faction))) and key ~= "Behavior" and key ~= "Behavior2" then
 			BankItems_FactionCache[key] = bankPlayer.faction
 			for num = 1, NUM_BANKGENERIC_SLOTS do
 				if bankPlayer[num] then
@@ -6231,7 +6353,7 @@ function BankItems_Generate_GuildItemCache()
 
 	for key, bankPlayer in pairs(BankItems_SaveGuild) do
 		local _, realm = strsplit("|", key)
-		if bankPlayer.track and (BankItems_Save.ShowAllRealms or ((tContains(selfPlayerConRealms, realm) or realm == selfPlayerRealm) and (BankItems_Save.ShowOppositeFaction or bankPlayer.faction == selfPlayer.faction))) then
+		if bankPlayer.track and (BankItems_Save.ShowAllRealms or ((tContains(selfPlayerConRealms, realm) or tContains(selfPlayerConRealms, realmNormalizer[realm]) or realm == selfPlayerRealmName or realm == selfPlayerRealmNormalized) and (BankItems_Save.ShowOppositeFaction or bankPlayer.faction == selfPlayer.faction))) then
 			BankItems_GFactionCache[key] = bankPlayer.faction
 			for tab = 1, MAX_GUILDBANK_TABS do
 				if bankPlayer[tab] and bankPlayer[tab].seen then
@@ -6342,7 +6464,7 @@ function BankItems_AddTooltipData(self, ...)
 				local text
 				local name
 				local n, r = strsplit("|", who)
-				if selfPlayerRealm ~= r then
+				if selfPlayerRealmName ~= r then
 					name = n.."-"..r
 				else
 					name = n
@@ -6384,7 +6506,7 @@ function BankItems_AddTooltipData(self, ...)
 				local n, r = strsplit("|", who)
 				local name
 				local n, r = strsplit("|", who)
-				if selfPlayerRealm ~= r then
+				if selfPlayerRealmName ~= r then
 					name = n.."-"..r
 				else
 					name = n
@@ -6656,7 +6778,7 @@ function BankItems_SaveGuildBankItems()
 		local name, icon, isViewable
 		local numTabs = GetNumGuildBankTabs()
 		local guild, _, _, selfGuildRealm = GetGuildInfo("player")
-		selfGuildRealm = selfGuildRealm and strtrim(selfGuildRealm) or strtrim(GetRealmName())
+		selfGuildRealm = selfGuildRealm and strtrim(selfGuildRealm) or selfPlayerRealmNormalized
 		--local selfGuildRealm = strtrim(GetRealmName()) --doesn't account for connected realm guilds
 		local selfGuildName = guild.."|"..selfGuildRealm
 		if not BankItems_SaveGuild[selfGuildName] then
@@ -6727,7 +6849,7 @@ function BankItems_SaveGuildBankTabs()
 		local name, icon, isViewable
 		local numTabs = GetNumGuildBankTabs()
 		local guild, _, _, selfGuildRealm = GetGuildInfo("player")
-		selfGuildRealm = selfGuildRealm and strtrim(selfGuildRealm) or strtrim(GetRealmName())
+		selfGuildRealm = selfGuildRealm and strtrim(selfGuildRealm) or selfPlayerRealmNormalized
 		--local selfGuildRealm = strtrim(GetRealmName()) --doesn't account for connected realm guilds
 		local selfGuildName = guild.."|"..selfGuildRealm
 		if not BankItems_SaveGuild[selfGuildName] then
@@ -6763,7 +6885,7 @@ end
 function BankItems_SaveGuildBankMoney()
 	if isGuildBankOpen then
 		local guild, _, _, selfGuildRealm = GetGuildInfo("player")
-		selfGuildRealm = selfGuildRealm and strtrim(selfGuildRealm) or strtrim(GetRealmName())
+		selfGuildRealm = selfGuildRealm and strtrim(selfGuildRealm) or selfPlayerRealmNormalized
 		--local selfGuildRealm = strtrim(GetRealmName()) --doesn't account for connected realm guilds
 		local selfGuildName = guild.."|"..selfGuildRealm
 		if not BankItems_SaveGuild[selfGuildName] then
@@ -6783,7 +6905,7 @@ end
 function BankItems_SaveGuildBankTabard()
 	if isGuildBankOpen then
 		local guild, _, _, selfGuildRealm = GetGuildInfo("player")
-		selfGuildRealm = selfGuildRealm and strtrim(selfGuildRealm) or strtrim(GetRealmName())
+		selfGuildRealm = selfGuildRealm and strtrim(selfGuildRealm) or selfPlayerRealmNormalized
 		--local selfGuildRealm = strtrim(GetRealmName()) --doesn't account for connected realm guilds
 		local selfGuildName = guild.."|"..selfGuildRealm
 		if not BankItems_SaveGuild[selfGuildName] then
@@ -6794,8 +6916,8 @@ function BankItems_SaveGuildBankTabard()
 
 		local tabardBackgroundUpper, tabardBackgroundLower, tabardEmblemUpper, tabardEmblemLower, tabardBorderUpper, tabardBorderLower = GetGuildTabardFiles()
 		if not tabardEmblemUpper then
-			tabardBackgroundUpper = "Textures\\GuildEmblems\\Background_49_TU_U"
-			tabardBackgroundLower = "Textures\\GuildEmblems\\Background_49_TL_U"
+			tabardBackgroundUpper = 180159 --"Textures\\GuildEmblems\\Background_49_TU_U"
+			tabardBackgroundLower = 180158 --"Textures\\GuildEmblems\\Background_49_TL_U"
 		end
 
 		local t = BankItems_SaveGuild[selfGuildName]
