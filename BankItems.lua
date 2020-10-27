@@ -3330,12 +3330,12 @@ end
 function BankItems_UpgradeToNormalizedGuildRealms()
 	if TOC < 90000 then return end
 	if not BankItems_SaveGuild then return end
-	if BankItems_Save.Upgraded and BankItems_Save.Upgraded >= 9 then return end
+	if BankItems_Save.Upgraded and BankItems_Save.Upgraded >= 9.01 then return end
 	for key, bankPlayer in pairs(BankItems_SaveGuild) do
 		local guild, realm = strsplit("|", key)
 		local temp
 		if realm and strfind(realm, " ") then
-			temp = guild.."|"..gsub(realm, " ", "")
+			temp = guild.."|"..gsub(realm, "[ -]", "")
 			if BankItems_SaveGuild[temp] then
 				--A correct version of the guild name is already saved
 				--compare the 2 matching guild saves and keep the most recent data from each one
@@ -3386,7 +3386,7 @@ function BankItems_UpgradeToNormalizedGuildRealms()
 			BankItems_SaveGuild[key] = nil --remove incorrect guild name
 		end
 	end
-	BankItems_Save.Upgraded = 9
+	BankItems_Save.Upgraded = 9.01
 end
 
 function BankItems_SlashHandler(message)
@@ -3658,7 +3658,7 @@ function BankItems_Initialize3()
 		if type(value) == "table" and key ~= "Behavior" and key ~= "Behavior2" then
 			local _, realm = strsplit("|", key)
 			--save a table to convert normal realm names to normalized realm names
-			realmNormalizer[realm] = gsub(realm, " ", "")
+			realmNormalizer[realm] = gsub(realm, "[ -]", "")
 		end
 	end
 	
