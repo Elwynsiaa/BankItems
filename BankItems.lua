@@ -3334,7 +3334,7 @@ function BankItems_UpgradeToNormalizedGuildRealms()
 	for key, bankPlayer in pairs(BankItems_SaveGuild) do
 		local guild, realm = strsplit("|", key)
 		local temp
-		if realm and strfind(realm, " ") then
+		if realm and strfind(realm, "[ -]") then
 			temp = guild.."|"..gsub(realm, "[ -]", "")
 			if BankItems_SaveGuild[temp] then
 				--A correct version of the guild name is already saved
