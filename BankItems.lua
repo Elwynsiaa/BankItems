@@ -84,8 +84,8 @@ local bankPlayer         	= nil		-- table reference
 local bankPlayerName     	= nil		-- string
 local selfPlayer         	= nil		-- table reference
 local selfPlayerName     	= nil		-- string
-local selfPlayerRealmName   = nil		-- string, name of player's realm with spaces if applicable (e.g. Thorium Brotherhood)
-local selfPlayerRealmNormalized = nil	-- string, name of player's realm with any spaces removed (e.g. ThoriumBrotherhood)
+local selfPlayerRealmName   = nil		-- string, name of player's realm with all special characterrs (e.g. Thorium Brotherhood, Azjol-Nerub, etc.)
+local selfPlayerRealmNormalized = nil	-- string, name of player's realm with any spaces and hyphens removed (e.g. ThoriumBrotherhood, AzjolNerub, etc.)
 local isBankOpen         	= false		-- boolean, whether the real bank is open
 local isVoidReadable     	= false		-- boolean, whether the real void storage is open
 local isGuildBankOpen    	= false		-- boolean, whether the real guild bank is open
@@ -937,9 +937,15 @@ end
 
 function BankItems_Frame_OnEvent(self, event, ...)
 	local arg1, arg2 = ...
-
 	if event == "UNIT_INVENTORY_CHANGED" and arg1 == "player" then
-		-- Delay updating to the next frame as multiple UNIT_INVENTORY_CHANGED events can occur in 1 frame
+		-- Delay updating to the next frame as multiple UNIT_INVENTORY_CHANGED and PLAYER_EQUIPMENT_CHANGED events can occur in 1 frame
+		-- This is the reason why BankItemsFu delays updates by 2 frames.
+		bagsToUpdate.inv = true
+		BankItems_UpdateFrame:SetScript("OnUpdate", BankItems_UpdateFrame_OnUpdate)
+
+	elseif event == "PLAYER_EQUIPMENT_CHANGED" then
+		--equipment types with multiple slots won't fire UNIT_INVENTORY_CHANGED
+		-- Delay updating to the next frame as multiple PLAYER_EQUIPMENT_CHANGED and UNIT_INVENTORY_CHANGED events can occur in 1 frame
 		-- This is the reason why BankItemsFu delays updates by 2 frames.
 		bagsToUpdate.inv = true
 		BankItems_UpdateFrame:SetScript("OnUpdate", BankItems_UpdateFrame_OnUpdate)
@@ -1011,9 +1017,10 @@ function BankItems_Frame_OnEvent(self, event, ...)
 		self:UnregisterEvent(event)
 
 	elseif event == "KNOWN_CURRENCY_TYPES_UPDATE" or event == "CURRENCY_DISPLAY_UPDATE" then
+		--this can fire extra early during initial login load process
 		BankItems_SaveCurrency()
 		BankItems_Generate_SelfItemCache()
-
+		
 	elseif event == "VOID_STORAGE_UPDATE" or event == "VOID_STORAGE_CONTENTS_UPDATE" or event == "VOID_TRANSFER_DONE" or event == "VOID_STORAGE_OPEN" then
 		--first load of void storage for each character after client load runs a large number
 		--of VOID_STORAGE_UPDATE events in a short period so delay update
@@ -1426,6 +1433,7 @@ BankItems_Frame:RegisterEvent("PLAYERREAGENTBANKSLOTS_CHANGED") --watch for reag
 BankItems_Frame:RegisterEvent("REAGENTBANK_UPDATE") --watch for reagent bank updates
 BankItems_Frame:RegisterEvent("BAG_UPDATE")
 BankItems_Frame:RegisterEvent("UNIT_INVENTORY_CHANGED")
+BankItems_Frame:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 BankItems_Frame:RegisterEvent("MAIL_SHOW")
 BankItems_Frame:RegisterEvent("MAIL_CLOSED")
 BankItems_Frame:RegisterEvent("CURRENCY_DISPLAY_UPDATE")
@@ -1708,7 +1716,7 @@ function BankItems_CreateFrames()
 	BankItems_ShowAllRealms_Check:SetHeight(16)
 	BankItems_ShowAllRealms_Check:SetHitRectInsets(0, -100, 0, 0)
 	BankItems_ShowAllRealms_Check:SetChecked(BankItems_Save.ShowAllRealms)
-	BankItems_ShowAllRealms_CheckText:SetText(L["Show All Realms"])
+	BankItems_ShowAllRealms_CheckText:SetText(L["Show All Characters"])
 	BankItems_ShowAllRealms_Check:SetScript("OnClick", function(self)
 		BankItems_Save.ShowAllRealms = self:GetChecked()
 		if BankItems_Save.ShowAllRealms then
@@ -3626,17 +3634,21 @@ function BankItems_Initialize2()
 			OnTooltipShow = function(tt)
 				tt:AddLine(BANKITEMS_VERSIONTEXT)
 				local total = 0
-				local realm = "|"..strtrim(GetRealmName())
+				local realmName = selfPlayerRealmName or strtrim(GetRealmName())
+				realmName = "|"..realmName
 				local t = newTable()
 				for key, value in pairs(BankItems_Save) do
-					if type(value) == "table" and strfind(key, realm, 1, true) and (BankItems_Save.ShowOppositeFaction or value.faction == selfPlayer.faction) and value.money then
-						tinsert(t, key)
-						total = total + value.money
+					if type(value) == "table" and key ~= "Behavior" and key ~= "Behavior2" then
+						local name, realm = strsplit("|", key)
+						if ((tContains(selfPlayerConRealms, realm) or tContains(selfPlayerConRealms, realmNormalizer[realm]) or realm == selfPlayerRealmName or realm == selfPlayerRealmNormalized) and (BankItems_Save.ShowOppositeFaction or value.faction == selfPlayer.faction)) and value.money then
+							tinsert(t, key)
+							total = total + value.money
+						end
 					end
 				end
 				table.sort(t, TTSort)
 				for i = 1, #t do
-					tt:AddDoubleLine("|cffffff00"..t[i]:gsub(realm, ""), "|cffffffff"..BankItems_GetCoinTextureString(BankItems_Save[t[i]].money))
+					tt:AddDoubleLine("|cffffff00"..t[i]:gsub(realmName, ""):gsub("|","-"), "|cffffffff"..BankItems_GetCoinTextureString(BankItems_Save[t[i]].money))
 				end
 				delTable(t)
 				tt:AddLine(" ")
@@ -3652,8 +3664,8 @@ end
 
 function BankItems_Initialize3()
 	-- Fires at PLAYER_LOGIN
-	selfPlayerConRealms = GetAutoCompleteRealms(selfPlayerConRealms) --realms return normalized without spaces
-	selfPlayerRealmNormalized = GetNormalizedRealmName() --current realm name with any spaces removed, function may return nil at earlier points in the load process
+	selfPlayerConRealms = GetAutoCompleteRealms(selfPlayerConRealms) --realms return normalized without spaces or hyphens
+	selfPlayerRealmNormalized = GetNormalizedRealmName() --current realm name with any spaces and hyphens removed, function may return nil at earlier points in the load process
 	for key, value in pairs(BankItems_Save) do
 		if type(value) == "table" and key ~= "Behavior" and key ~= "Behavior2" then
 			local _, realm = strsplit("|", key)
@@ -4037,6 +4049,7 @@ function BankItems_SaveMailbox()
 end
 
 function BankItems_SaveCurrency()
+	if not selfPlayer then return end --prevent errors if an event calls this too early in the load process
 	local name, isHeader, count, icon, itemPointer
 	local j = 0
 
@@ -6245,7 +6258,7 @@ end
 
 function BankItems_Generate_SelfItemCache()
 	-- This function generates an item cache with only the player's items
-	if not BankItems_Save.TooltipInfo then return end
+	if not BankItems_Save.TooltipInfo or not selfPlayer then return end
 	local temp, uniqueItem
 	local data = newTable()
 	local equippedBags = newTable()
