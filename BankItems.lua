@@ -6557,6 +6557,25 @@ function BankItems_TooltipHidden(self)
 	self.BankItems_Link = nil
 end
 
+local function PCallTooltipHook(func, add, self, ...)
+	--call this function on tooltip hooks when you suspect another addon
+	--or Blizzard error could cause the hooked function to throw an error
+	--the hooked function will process through pcall and display any error messages at the calling addon's level
+	--this should not be used when the hook needs to return values
+	--func = function to call
+	--add = whether to call BankItems_AddTooltipData(self) after func is called; typically used for currency related functions
+	
+	local success, msg = pcall(func,self, ...)
+	if not success then
+		--we caught an error so display the message at the level of the addon that called the hooked function
+		error(msg, 3)
+	else
+		if add then
+			BankItems_AddTooltipData(self)
+		end
+	end
+end
+
 function BankItems_Hooktooltip(tooltip)
 	-- Use nonsecure hooks and upvalues for speed
 	local a = tooltip:GetScript("OnTooltipSetItem")
@@ -6639,15 +6658,27 @@ function BankItems_Hooktooltip(tooltip)
 		j(self, ...)
 	end
 
-	local k = tooltip.SetQuestLogItem --is this still needed in 7.0?
+	local k = tooltip.SetQuestLogItem
 	tooltip.SetQuestLogItem = function(self, ...)
 		self.BankItems_Link = GetQuestLogItemLink(...)
-		k(self, ...)
+		if self.BankItems_Link then
+			--we know args passed were valid so call function directly
+			k(self, ...)
+		else
+			--args passed were probably invalid so use custom pcall function
+			PCallTooltipHook(k, false, self, ...)
+		end
 	end
-	local l = tooltip.SetQuestItem --is this still needed in 7.0?
+	local l = tooltip.SetQuestItem
 	tooltip.SetQuestItem = function(self, ...)
 		self.BankItems_Link = GetQuestItemLink(...)
-		l(self, ...)
+		if self.BankItems_Link then
+			--we know args passed were valid so call function directly
+			l(self, ...)
+		else
+			--args passed were probably invalid so use custom pcall function
+			PCallTooltipHook(l, false, self, ...)
+		end
 	end
 	local m = tooltip.SetQuestLogCurrency
 	tooltip.SetQuestLogCurrency = function(self, ...)
