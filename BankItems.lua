@@ -935,6 +935,11 @@ function BankItems_Frame_OnDragStop(self)
 	self:SetUserPlaced(nil)
 end
 
+local function NormalizeRealm(realm)
+	if not realm then return end
+	return gsub(realm, "[ -]", "")
+end
+
 function BankItems_Frame_OnEvent(self, event, ...)
 	local arg1, arg2 = ...
 	if event == "UNIT_INVENTORY_CHANGED" and arg1 == "player" then
@@ -3665,12 +3670,12 @@ end
 function BankItems_Initialize3()
 	-- Fires at PLAYER_LOGIN
 	selfPlayerConRealms = GetAutoCompleteRealms(selfPlayerConRealms) --realms return normalized without spaces or hyphens
-	selfPlayerRealmNormalized = GetNormalizedRealmName() --current realm name with any spaces and hyphens removed, function may return nil at earlier points in the load process
+	selfPlayerRealmNormalized = GetNormalizedRealmName() or selfPlayerRealmName and NormalizeRealm(selfPlayerRealmName) --current realm name with any spaces and hyphens removed, GetNormalizedRealmName()  may return nil at earlier points in the load process
 	for key, value in pairs(BankItems_Save) do
 		if type(value) == "table" and key ~= "Behavior" and key ~= "Behavior2" then
 			local _, realm = strsplit("|", key)
 			--save a table to convert normal realm names to normalized realm names
-			realmNormalizer[realm] = gsub(realm, "[ -]", "")
+			realmNormalizer[realm] = NormalizeRealm(realm)
 		end
 	end
 	
@@ -3767,9 +3772,11 @@ function BankItems_SaveGuildFaction()
 		local guild, _, _, selfGuildRealm = GetGuildInfo("player")
 		selfGuildRealm = selfGuildRealm and strtrim(selfGuildRealm) or selfPlayerRealmNormalized
 		--local selfGuildRealm = strtrim(GetRealmName()) --doesn't account for connected realm guilds
-		local selfGuildName = guild.."|"..selfGuildRealm
-		if BankItems_SaveGuild[selfGuildName] then
-			BankItems_SaveGuild[selfGuildName].faction = UnitFactionGroup("player")
+		if selfGuildRealm then
+			local selfGuildName = guild.."|"..selfGuildRealm
+			if BankItems_SaveGuild[selfGuildName] then
+				BankItems_SaveGuild[selfGuildName].faction = UnitFactionGroup("player")
+			end
 		end
 	end
 end
