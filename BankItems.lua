@@ -1,11 +1,4 @@
-﻿--[[*****************************************************************
-	BankItems v9.0.1.0
-	2nd October 2020
-
-	Author: Xinhuan @ US Frostmourne Alliance
-	Fixes: by many addon Fans.
-	*****************************************************************
-	Description:
+﻿--[[Description:
 		Type /bi or /bankitems to see what is currently in your
 		bank.  You must visit your bank once to initialize.
 
@@ -24,20 +17,14 @@
 
 
 	- Curse: http://www.curse.com/addons/wow/bank-items
-	- Project site: http://www.wowace.com/addons/bank-items/
-	- GitHub: https://github.com/JoseJimeniz/BankItems
-
+	- Project site: https://www.wowace.com/projects/bank-items
 
 	Plugins:
 		These plugins allow clicking on the panel/plugin icon to
 		open BankItems, giving a summarised view money of each
 		character on the same realm.
 
-		Titan Panel - http://wowui.incgamers.com/?p=mod&m=3848
-		FuBar       - http://www.wowace.com/projects/bank-items-fu
 		LDB         - Supplied by BankItems if LDB is detected
-
-		Note: I no longer support the Titan Panel plugin.
 
 	Commands:
 		/bi : open BankItems
@@ -63,7 +50,7 @@
 
 	Credits:
 		Original concept from Merphle.
-		Last maintained by JASlaughter, then Galmok@Stormrage-EU.
+		Maintained by JASlaughter, Galmok@Stormrage-EU, Xinhuan@Blackrock/Barthilas/Frostmourne-US, and Burstroc@Area 52-US.
 	*****************************************************************
 
 Xinhuan's Note:
@@ -92,6 +79,7 @@ local isGuildBankOpen    	= false		-- boolean, whether the real guild bank is op
 local dontUpdateClosedBank 	= false		-- boolean, whether we should skip updating the closed bank's counts due to out-of-date data
 local pages					= {}		-- table, reduce number of local variables in main function for bag pages
 pages.Mail					= 1			-- integer, current page of bag 101
+pages.Currency				= 1			-- integer, current page of bag 102
 pages.AH					= 1			-- integer, current page of bag 103
 pages.Void					= 1			-- integer, current page of bag 104
 local voidPageSize       	= 18		-- integer, size of pages for bag 104
@@ -272,6 +260,8 @@ local BankItems_SearchButton
 local BankItems_SearchBox
 local BankItems_NextMailButton
 local BankItems_PrevMailButton
+local BankItems_NextCurrencyButton
+local BankItems_PrevCurrencyButton
 local BankItems_NextAHButton
 local BankItems_PrevAHButton
 local BankItems_NextVoidButton
@@ -768,6 +758,8 @@ function BankItems_BagItem_OnEnter(self)
 	local itemID = self:GetID()
 	if bagID == 101 then
 		itemID = itemID + (pages.Mail - 1) * 18
+	elseif bagID == 102 then
+		itemID = itemID + (pages.Currency - 1) * 32
 	elseif bagID == 103 then
 		itemID = itemID + (pages.AH - 1) * 18
 	elseif bagID == 104 then
@@ -837,6 +829,8 @@ function BankItems_BagItem_OnClick(self, button)
 	local itemID = self:GetID()
 	if bagID == 101 then
 		itemID = itemID + (pages.Mail - 1) * 18
+	elseif bagID == 102 then
+		itemID = itemID + (pages.Currency - 1) * 32
 	elseif bagID == 103 then
 		itemID = itemID + (pages.AH - 1) * 18
 	elseif bagID == 104 then
@@ -1827,6 +1821,32 @@ function BankItems_CreateFrames()
 	BagContainerAr[101].mailtext:SetText("1-18/18")
 	BagContainerAr[101].mailtext:SetJustifyH("RIGHT")
 
+	-- Create the Next Currency page button in bag 102
+	BankItems_NextCurrencyButton = CreateFrame("Button", "BankItems_NextCurrencyButton", BagContainerAr[102])
+	BankItems_NextCurrencyButton:SetWidth(24)
+	BankItems_NextCurrencyButton:SetHeight(24)
+	BankItems_NextCurrencyButton:SetPoint("TOPLEFT", 160, -26)
+	BankItems_NextCurrencyButton:SetNormalTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up")
+	BankItems_NextCurrencyButton:SetPushedTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Down")
+	BankItems_NextCurrencyButton:SetDisabledTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Disabled")
+	BankItems_NextCurrencyButton:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight")
+
+	-- Create the Prev Currency page button in bag 102
+	BankItems_PrevCurrencyButton = CreateFrame("Button", "BankItems_PrevCurrencyButton", BagContainerAr[102])
+	BankItems_PrevCurrencyButton:SetWidth(24)
+	BankItems_PrevCurrencyButton:SetHeight(24)
+	BankItems_PrevCurrencyButton:SetPoint("TOPLEFT", 141, -26)
+	BankItems_PrevCurrencyButton:SetNormalTexture("Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Up")
+	BankItems_PrevCurrencyButton:SetPushedTexture("Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Down")
+	BankItems_PrevCurrencyButton:SetDisabledTexture("Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Disabled")
+	BankItems_PrevCurrencyButton:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight")
+
+	-- Create the mail text in bag 102
+	BagContainerAr[102].mailtext = BagContainerAr[102]:CreateFontString("BankItems_ContainerFrame102_MailText", "ARTWORK", "GameFontHighlight")
+	BagContainerAr[102].mailtext:SetPoint("BOTTOMRIGHT", BagContainerAr[102], "TOPLEFT", 140, -44)
+	BagContainerAr[102].mailtext:SetText("1-32/32")
+	BagContainerAr[102].mailtext:SetJustifyH("RIGHT")
+	
 	-- Create the Next AH page button in bag 103
 	BankItems_NextAHButton = CreateFrame("Button", "BankItems_NextAHButton", BagContainerAr[103])
 	BankItems_NextAHButton:SetWidth(32)
@@ -2535,6 +2555,21 @@ function BankItems_CreateFrames()
 		if pages.Mail > 1 then
 			pages.Mail = pages.Mail - 1
 			BankItems_PopulateBag(101)
+		end
+	end)
+
+	-- The Currency Bag next button
+	BankItems_NextCurrencyButton:SetScript("OnClick", function(self)
+		if pages.Currency * 32 < #bankPlayer.Bag102 then
+			pages.Currency = pages.Currency + 1
+			BankItems_PopulateBag(102)
+		end
+	end)
+	-- The Currency Bag prev button
+	BankItems_PrevCurrencyButton:SetScript("OnClick", function(self)
+		if pages.Currency > 1 then
+			pages.Currency = pages.Currency - 1
+			BankItems_PopulateBag(102)
 		end
 	end)
 
@@ -3686,6 +3721,7 @@ function BankItems_SetPlayer(playerName)
 	bankPlayerName = playerName
 	bankPlayer = BankItems_Save[playerName]
 	pages.Mail = 1
+	pages.Currency = 1
 	pages.AH = 1
 	pages.Void = 1
 	pages.ReagentBank = 1
@@ -4084,8 +4120,7 @@ function BankItems_SaveCurrency()
 	for i = #selfPlayer.Bag102, j+1, -1 do
 		delTable(tremove(selfPlayer.Bag102))
 	end
-
-	selfPlayer.Bag102.size = min(max(4, j + j % 2), 32) -- Limit to 32 for now
+	selfPlayer.Bag102.size = min(max(4, j + j % 2), 32) -- Size of Void Bag is min 4, max 32, multiple of 2
 	if bankPlayer == selfPlayer and BagContainerAr[102] and BagContainerAr[102]:IsVisible() then
 		BagContainerAr[102]:Hide()
 		BagButtonAr[102]:Click()
@@ -4654,6 +4689,18 @@ function BankItems_PopulateBag(bagID)
 					BankItems_NextMailButton:Hide()
 					BankItems_PrevMailButton:Hide()
 				end
+			elseif (bagID == 102) then  -- Adjust for page number
+				idx = idx + (pages.Currency - 1) * 32
+				BagContainerAr[102].mailtext:SetText(((pages.Currency - 1) * 32 + 1).."-"..min(pages.Currency * 32, #bankPlayer.Bag102).."/"..#bankPlayer.Bag102)
+				if theBag.size >= 32 then
+					BagContainerAr[102].mailtext:Show()
+					BankItems_NextCurrencyButton:Show()
+					BankItems_PrevCurrencyButton:Show()
+				else
+					BagContainerAr[102].mailtext:Hide()
+					BankItems_NextCurrencyButton:Hide()
+					BankItems_PrevCurrencyButton:Hide()
+				end
 			elseif (bagID == 103) then  -- Adjust for page number
 				idx = idx + (pages.AH - 1) * 18
 				BagContainerAr[103].mailtext:SetText(((pages.AH - 1) * 18 + 1).."-"..min(pages.AH * 18, #bankPlayer.Bag103).."/"..#bankPlayer.Bag103)
@@ -4950,6 +4997,8 @@ function BankItems_FilterBags()
 					local idx = theBag.size - (bagItem - 1)
 					if (bagID == 101) then  -- Adjust for page number
 						idx = idx + (pages.Mail - 1) * 18
+					elseif (bagID == 102) then  -- Adjust for page number
+						idx = idx + (pages.Currency - 1) * 32
 					elseif (bagID == 103) then  -- Adjust for page number
 						idx = idx + (pages.AH - 1) * 18
 					elseif bagID == 104 then -- Adjust for page number
