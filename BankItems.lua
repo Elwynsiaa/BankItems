@@ -3453,8 +3453,8 @@ function BankItems_SlashHandler(message)
 		return
 	elseif strfind(msg, "search (.*)") then
 		local searchText = strtrim(strmatch(msg, "search (.*)"))
-		local itemMame = strmatch(searchText, "%[(.-)%]")
-		if itemMame then searchText = itemMame end
+		local itemName = strmatch(searchText, "%[(.-)%]")
+		if itemName then searchText = itemName end
 		BankItems_ExportFrame_SearchTextbox:SetText(searchText)
 		BankItems_ExportFrame_SearchTextbox:ClearFocus()
 		BankItems_Search(searchText)
@@ -4992,20 +4992,31 @@ function BankItems_FilterBags()
 			local theBag = bankPlayer[format("Bag%d", bagID)]
 			if theBag and (bagID ~= 105 or BankItems_Save.reagentBags) and (bagID ~= 104 or BankItems_Save.voidBags) then --skip Reagent and Void Storage bags unless option to show as a bag is set
 				BagButtonAr[bagID].showOverlay = true
+				local adjust, page = theBag.size, 1
+				if (bagID == 101) then  -- set page number and max bag slots
+					adjust = 18
+					page = pages.Mail
+				elseif (bagID == 102) then  -- set page number and max bag slots
+					adjust = 32
+					page = pages.Currency
+				elseif (bagID == 103) then  -- set page number and max bag slots
+					adjust = 18
+					page = pages.AH
+				elseif bagID == 104 then -- set page number and max bag slots
+					adjust = voidPageSize
+					page = pages.Void
+				elseif (bagID == 105) then  -- set page number and max bag slots
+					adjust = reagentBankPageSize
+					page = pages.ReagentBank
+				end
+				
 				for bagItem = 1, theBag.size do
 					local button = BagContainerAr[bagID][bagItem]
 					local idx = theBag.size - (bagItem - 1)
-					if (bagID == 101) then  -- Adjust for page number
-						idx = idx + (pages.Mail - 1) * 18
-					elseif (bagID == 102) then  -- Adjust for page number
-						idx = idx + (pages.Currency - 1) * 32
-					elseif (bagID == 103) then  -- Adjust for page number
-						idx = idx + (pages.AH - 1) * 18
-					elseif bagID == 104 then -- Adjust for page number
-						idx = idx + (pages.Void - 1) * voidPageSize
+					idx = idx + (page - 1) * adjust
+					if bagID == 104 then -- Adjust for page number
 						idx = slotAdjust[104][idx]
 					elseif (bagID == 105) then  -- Adjust for page number
-						idx = idx + (pages.ReagentBank - 1) * reagentBankPageSize
 						idx = slotAdjust[105][idx]
 					end
 					if theBag[idx] then
@@ -5025,6 +5036,19 @@ function BankItems_FilterBags()
 						end
 					else
 						button.searchOverlay:Hide()
+					end
+				end
+				for bagItem = 1, #theBag do
+					if theBag[bagItem] then
+						if type(theBag[bagItem].link) == "string" then
+							--local itemName, _, _, _, _, _, _, _, itemEquipLoc  = GetItemInfo(theBag[bagItem].link)
+							local itemEquipLoc = select(9,GetItemInfo(theBag[bagItem].link))
+							local temp = BankItems_SpecialCharactersLocalization(strmatch(theBag[bagItem].link, "%[(.*)%]"))
+							if strfind(temp, filterlocalized, 1, true) or (itemEquipLoc and _G[itemEquipLoc] and strfind(BankItems_SpecialCharactersLocalization(_G[itemEquipLoc]), filterlocalized, 1, true)) then
+								BagButtonAr[bagID].searchOverlay:Hide()
+								BagButtonAr[bagID].showOverlay = false
+							end
+						end
 					end
 				end
 				if BagButtonAr[bagID].showOverlay then
