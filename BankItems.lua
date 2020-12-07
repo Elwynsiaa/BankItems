@@ -5629,6 +5629,8 @@ function BankItems_Search(searchText)
 						local realSize = theBag.size or 0
 						if bagNum == 101 then
 							realSize = #theBag
+						elseif bagNum == 102 then
+							realSize = #theBag
 						elseif bagNum == 104 or bagNum == 105 then
 							realSize = theBag.realSize or #theBag
 						end
@@ -6496,12 +6498,14 @@ function BankItems_AddTooltipData(self, ...)
 		link = self.BankItems_Link
 		item = link and (tonumber(link:match("item:(%d+)")) or link:match("(currency:%d+)"))
 	end
-	if BankItems_Save.TTUnique and self.BankItemsStripLink then --need to strip irrelevant bonusID and instance difficulty data for this item
+	if link and BankItems_Save.TTUnique and self.BankItemsStripLink then --need to strip irrelevant bonusID and instance difficulty data for this item
 		link = gsub(link,"(item:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:[-%d]-:)[-%d]-:[-%d]-([:|])","%1:%2")
+		self.BankItemsStripLink = false
+	elseif self.BankItemsStripLink then
 		self.BankItemsStripLink = false
 	end
 	if not item or item == 0 then return ... end --if no link or a link from item id 0 was passed then stop function
-	if item == 6948 or item == 110560 then --Ignore Hearthstone and Garrison Hearthstone
+	if item == 6948 or item == 110560 or item == 140192 then --Ignore Hearthstone, Garrison Hearthstone, and Dalaran Hearthstone
 		self.BankItemsDone = true
 		return ...
 	end
