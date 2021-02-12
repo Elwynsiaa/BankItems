@@ -1540,15 +1540,29 @@ function BankItems_CreateFrames()
 	temp = CreateFrame("Button", "BankItems_CloseButton", BankItems_Frame, "UIPanelCloseButton")
 	temp:SetPoint("TOPRIGHT", 0, -8)
 	temp:SetScript("OnClick", function()
-		HideUIPanel(BankItems_Frame)
-		if BankItems_GBFrame:IsVisible() then
-			HideUIPanel(BankItems_GBFrame)
-		end
-		if BankItems_VoidFrame:IsVisible() then
-			HideUIPanel(BankItems_VoidFrame)
-		end
-		if BankItems_RBFrame:IsVisible()  then
-			HideUIPanel(BankItems_RBFrame)
+		if InCombatLockdown() then
+			--workaround to allow closing window in combat while still retaining position adjustment features out of combat
+			BankItems_Frame:Hide()
+			if BankItems_GBFrame:IsVisible() then
+				BankItems_GBFrame:Hide()
+			end
+			if BankItems_VoidFrame:IsVisible() then
+				BankItems_VoidFrame:Hide()
+			end
+			if BankItems_RBFrame:IsVisible()  then
+				BankItems_RBFrame:Hide()
+			end
+		else
+			HideUIPanel(BankItems_Frame)
+			if BankItems_GBFrame:IsVisible() then
+				HideUIPanel(BankItems_GBFrame)
+			end
+			if BankItems_VoidFrame:IsVisible() then
+				HideUIPanel(BankItems_VoidFrame)
+			end
+			if BankItems_RBFrame:IsVisible()  then
+				HideUIPanel(BankItems_RBFrame)
+			end
 		end
 	end)
 
@@ -1631,6 +1645,12 @@ function BankItems_CreateFrames()
 	BankItems_TotalMoneyText:SetText("("..L["Total"]..")")
 	BankItems_TotalMoneyText:SetJustifyH("LEFT")
 	BankItems_TotalMoneyText:SetPoint("RIGHT", "BankItems_MoneyFrameTotal", "LEFT", -3, 0)
+	BankItems_MoneyFrameTotalGoldButton:HookScript("OnEnter", BankItems_MoneyTooltip)
+	BankItems_MoneyFrameTotalGoldButton:HookScript("OnClick", BankItems_MoneyTooltip_Click)
+	BankItems_MoneyFrameTotalSilverButton:HookScript("OnEnter", BankItems_MoneyTooltip)
+	BankItems_MoneyFrameTotalSilverButton:HookScript("OnClick", BankItems_MoneyTooltip_Click)
+	BankItems_MoneyFrameTotalCopperButton:HookScript("OnEnter", BankItems_MoneyTooltip)
+	BankItems_MoneyFrameTotalCopperButton:HookScript("OnClick", BankItems_MoneyTooltip_Click)
 
 	-- Create the 14 bags
 	for _, i in ipairs(BAGNUMBERS) do
@@ -3530,15 +3550,29 @@ function BankItems_SlashHandler(message)
 	end
 
 	if BankItems_Frame:IsVisible() then
-		HideUIPanel(BankItems_Frame)
-		if BankItems_GBFrame:IsVisible() then
-			HideUIPanel(BankItems_GBFrame)
-		end
-		if BankItems_VoidFrame:IsVisible() then
-			HideUIPanel(BankItems_VoidFrame)
-		end
-		if BankItems_RBFrame:IsVisible()  then
-			HideUIPanel(BankItems_RBFrame)
+		if InCombatLockdown() then
+			--workaround to allow closing window in combat while still retaining position adjustment features out of combat
+			BankItems_Frame:Hide()
+			if BankItems_GBFrame:IsVisible() then
+				BankItems_GBFrame:Hide()
+			end
+			if BankItems_VoidFrame:IsVisible() then
+				BankItems_VoidFrame:Hide()
+			end
+			if BankItems_RBFrame:IsVisible()  then
+				BankItems_RBFrame:Hide()
+			end
+		else
+			HideUIPanel(BankItems_Frame)
+			if BankItems_GBFrame:IsVisible() then
+				HideUIPanel(BankItems_GBFrame)
+			end
+			if BankItems_VoidFrame:IsVisible() then
+				HideUIPanel(BankItems_VoidFrame)
+			end
+			if BankItems_RBFrame:IsVisible()  then
+				HideUIPanel(BankItems_RBFrame)
+			end
 		end
 	else
 		ShowUIPanel(BankItems_Frame)
@@ -3654,9 +3688,6 @@ function BankItems_Initialize2()
 	-- LDB launcher
 	local LDB = LibStub and LibStub("LibDataBroker-1.1", true)
 	if LDB then
-		local function TTSort(a, b)
-			return BankItems_Save[a].money < BankItems_Save[b].money
-		end
 		BankItemsLauncher = LDB:NewDataObject("BankItems", {
 			type = "launcher",
 			icon = "Interface\\Icons\\INV_Misc_Bag_10_Blue",
@@ -3673,24 +3704,7 @@ function BankItems_Initialize2()
 			end,
 			OnTooltipShow = function(tt)
 				tt:AddLine(BANKITEMS_VERSIONTEXT)
-				local total = 0
-				local realmName = selfPlayerRealmName or strtrim(GetRealmName())
-				realmName = "|"..realmName
-				local t = newTable()
-				for key, value in pairs(BankItems_Save) do
-					if type(value) == "table" and key ~= "Behavior" and key ~= "Behavior2" then
-						local name, realm = strsplit("|", key)
-						if ((tContains(selfPlayerConRealms, realm) or tContains(selfPlayerConRealms, realmNormalizer[realm]) or realm == selfPlayerRealmName or realm == selfPlayerRealmNormalized) and (BankItems_Save.ShowOppositeFaction or value.faction == selfPlayer.faction)) and value.money then
-							tinsert(t, key)
-							total = total + value.money
-						end
-					end
-				end
-				table.sort(t, TTSort)
-				for i = 1, #t do
-					tt:AddDoubleLine("|cffffff00"..t[i]:gsub(realmName, ""):gsub("|","-"), "|cffffffff"..BankItems_GetCoinTextureString(BankItems_Save[t[i]].money))
-				end
-				delTable(t)
+				local total = BankItems_MoneyTooltip(tt, nil, true)
 				tt:AddLine(" ")
 				tt:AddDoubleLine("|cffffff00"..L["Total"], "|cffffffff"..BankItems_GetCoinTextureString(total))
 				tt:AddLine(L["|cffeda55fClick|r to toggle BankItems"]);
@@ -4519,27 +4533,75 @@ function BankItems_OpenBagsByBehavior(bank, inv, equip, mail, currency, auction,
 	end
 end
 
-function BankItems_MoneyTooltip(self)
-	if not BankItems_Save.MoneyTooltip then return end
-	local tooltip = GameTooltip
-	tooltip:ClearLines()
-	tooltip:AddDoubleLine("Character", "Gold")
+local function TTSortA(a, b)
+	return BankItems_Save[a].money < BankItems_Save[b].money
+end
+
+local function TTSortD(a, b)
+	return BankItems_Save[a].money > BankItems_Save[b].money
+end
+
+function BankItems_MoneyTooltip_Click(self)
+	BankItems_MoneyFrameTotal.LimitToggle = not BankItems_MoneyFrameTotal.LimitToggle
+	BankItems_MoneyTooltip(self)
+end
+
+function BankItems_MoneyTooltip(self, _, ldb)
+	if not ldb and not BankItems_Save.MoneyTooltip then return end
+	local tooltip, limitToggle
+	if ldb then
+		tooltip = self
+	else
+		tooltip = GameTooltip
+		tooltip:ClearLines()
+		tooltip:AddDoubleLine("Character", "Gold")
+		limitToggle = self:GetParent().LimitToggle
+	end
+	
+	local realmName = selfPlayerRealmName or strtrim(GetRealmName())
+	local normalizedRealmName = selfPlayerRealmNormalized or realmName
+	realmName = "|"..realmName
+	normalizedRealmName = "|"..normalizedRealmName
+	local t = newTable()
+	local total = 0
+	
 	for key, value in pairs(BankItems_Save) do
 		if type(value) == "table" and key ~= "Behavior" and key ~= "Behavior2" then
-			local name, realm = strsplit("|", key)
-			if value.money > 0 then
-				if BankItems_Save.ShowAllRealms or ((tContains(selfPlayerConRealms, realm) or tContains(selfPlayerConRealms, realmNormalizer[realm]) or realm == selfPlayerRealmName or realm == selfPlayerRealmNormalized) and (BankItems_Save.ShowOppositeFaction or value.faction == selfPlayer.faction)) then
-					if realm == selfPlayerRealmName or realm == selfPlayerRealmNormalized then
-						tooltip:AddDoubleLine(name, BankItems_GetBrokenUpCoinTextureString(value.money), 255, 255, 255, 255, 255, 255)
-					else
-						tooltip:AddDoubleLine(gsub(key, "|", "-"), BankItems_GetBrokenUpCoinTextureString(value.money), 255, 255, 255, 255, 255, 255)
-					end
-				end
+			local _, realm = strsplit("|", key)
+			if value.money and (value.money > 0 or ldb) and ((not ldb and BankItems_Save.ShowAllRealms) or ((tContains(selfPlayerConRealms, realm) or tContains(selfPlayerConRealms, realmNormalizer[realm]) or realm == selfPlayerRealmName or realm == selfPlayerRealmNormalized) and (BankItems_Save.ShowOppositeFaction or value.faction == selfPlayer.faction))) then
+				tinsert(t, key)
+				total = total + value.money
 			end
 		end
 	end
-	tooltip:AddDoubleLine("Total:", BankItems_GetBrokenUpCoinTextureString(BankItems_MoneyFrameTotal.staticMoney))
-	tooltip:Show()
+	if (ldb and BankItems_Save.SortLDBTooltip) or (not ldb and BankItems_Save.MoneyTooltip and BankItems_Save.SortMoneyTooltip) then
+		table.sort(t, TTSortA)
+	else
+		table.sort(t, TTSortD)
+	end
+	
+	for i = 1, #t do
+		if ldb and  i > BankItems_Save.LDBLimit and not IsAltKeyDown() then
+			tooltip:AddLine(format(L["Hold down|cffeda55f Alt|r to show %d additional entries"],#t-i+1))
+			break
+		elseif not ldb and BankItems_Save.MoneyTooltip and i > BankItems_Save.MoneyLimit and not limitToggle then
+			tooltip:AddLine(format(L["     |cffeda55f Click|r to show %d additional entries"],#t-i+1))
+			break
+		end
+		tooltip:AddDoubleLine("|cffffff00"..t[i]:gsub(realmName, ""):gsub(normalizedRealmName, ""):gsub("|","-"), BankItems_GetBrokenUpCoinTextureString(BankItems_Save[t[i]].money), 255, 255, 255, 255, 255, 255)
+		
+	end
+	if not ldb and BankItems_Save.MoneyTooltip and #t > BankItems_Save.MoneyLimit and limitToggle then
+		tooltip:AddLine(format(L["     |cffeda55f Click|r to limit to %d entries"],BankItems_Save.MoneyLimit))
+	end
+	delTable(t)
+	
+	if ldb then
+		return total
+	else
+		tooltip:AddDoubleLine("Total:", BankItems_GetBrokenUpCoinTextureString(BankItems_MoneyFrameTotal.staticMoney))
+		tooltip:Show()
+	end
 end
 
 function BankItems_UpdateMoney()
@@ -4555,9 +4617,6 @@ function BankItems_UpdateMoney()
 	MoneyFrame_Update("BankItems_MoneyFrameTotal", total)
 	MoneyFrame_Update("BankItems_MoneyFrame", bankPlayer.money or 0)
 	BankItems_MoneyFrameTotal.showTooltip = BankItems_Save.MoneyTooltip
-	BankItems_MoneyFrameTotalGoldButton:HookScript("OnEnter", BankItems_MoneyTooltip)
-	BankItems_MoneyFrameTotalSilverButton:HookScript("OnEnter", BankItems_MoneyTooltip)
-	BankItems_MoneyFrameTotalCopperButton:HookScript("OnEnter", BankItems_MoneyTooltip)
 end
 
 function BankItems_PopulateFrame()
@@ -6893,7 +6952,11 @@ tinsert(UISpecialFrames, "BankItems_ExportFrame")
 
 function BankItems_DisplayGuildBank()
 	if BankItems_GBFrame:IsVisible() then
-		HideUIPanel(BankItems_GBFrame)
+		if InCombatLockdown() then
+			BankItems_GBFrame:Hide()
+		else
+			HideUIPanel(BankItems_GBFrame)
+		end
 	else
 		ShowUIPanel(BankItems_GBFrame)
 	end
@@ -7382,7 +7445,11 @@ end
 
 function BankItems_DisplayReagentBank()
 	if BankItems_RBFrame:IsVisible() then
-		HideUIPanel(BankItems_RBFrame)
+		if InCombatLockdown() then
+			BankItems_RBFrame:Hide()
+		else
+			HideUIPanel(BankItems_RBFrame)
+		end
 	else
 		ShowUIPanel(BankItems_RBFrame)
 	end
@@ -7451,7 +7518,11 @@ end
 
 function BankItems_DisplayVoidStorage()
 	if BankItems_VoidFrame:IsVisible() then
-		HideUIPanel(BankItems_VoidFrame)
+		if InCombatLockdown() then
+			BankItems_VoidFrame:Hide()
+		else
+			HideUIPanel(BankItems_VoidFrame)
+		end
 	else
 		ShowUIPanel(BankItems_VoidFrame)
 	end
@@ -7633,8 +7704,8 @@ do
 	-- Lock Window checkbox
 	BankItems_OptionsFrame_LockWindow = CreateFrame("CheckButton", "BankItems_OptionsFrame_LockWindow", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
 	BankItems_OptionsFrame_LockWindow:SetPoint("TOPLEFT", 16, -35)
-	BankItems_OptionsFrame_LockWindow:SetHitRectInsets(0, -300, 0, 0)
 	BankItems_OptionsFrame_LockWindowText:SetText(L["Lock main window from being moved"])
+	BankItems_OptionsFrame_LockWindow:SetHitRectInsets(0, -1 * BankItems_OptionsFrame_LockWindowText:GetWidth(), 0, 0)
 	BankItems_OptionsFrame_LockWindow:SetScript("OnClick", function(self)
 		if BankItems_Save.LockWindow then
 			BankItems_Save.LockWindow = false
@@ -7654,9 +7725,9 @@ do
 
 	-- Minimap Button checkbox
 	BankItems_OptionsFrame_MinimapButton = CreateFrame("CheckButton", "BankItems_OptionsFrame_MinimapButton", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
-	BankItems_OptionsFrame_MinimapButton:SetPoint("TOPLEFT", 16, -57)
-	BankItems_OptionsFrame_MinimapButton:SetHitRectInsets(0, -300, 0, 0)
+	BankItems_OptionsFrame_MinimapButton:SetPoint("TOPLEFT",BankItems_OptionsFrame_LockWindow,"TOPLEFT", 0, -28)
 	BankItems_OptionsFrame_MinimapButtonText:SetText(L["Show the minimap button"])
+	BankItems_OptionsFrame_MinimapButton:SetHitRectInsets(0, -1 * BankItems_OptionsFrame_MinimapButtonText:GetWidth(), 0, 0)
 	BankItems_OptionsFrame_MinimapButton:SetScript("OnClick", function(self)
 		if BankItems_Save.ButtonShown then
 			BankItems_Save.ButtonShown = false
@@ -7670,11 +7741,15 @@ do
 
 	-- Window Style checkbox
 	BankItems_OptionsFrame_WindowStyle = CreateFrame("CheckButton", "BankItems_OptionsFrame_WindowStyle", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
-	BankItems_OptionsFrame_WindowStyle:SetPoint("TOPLEFT", 16, -79)
-	BankItems_OptionsFrame_WindowStyle:SetHitRectInsets(0, -300, 0, 0)
+	BankItems_OptionsFrame_WindowStyle:SetPoint("TOPLEFT",BankItems_OptionsFrame_MinimapButton,"TOPLEFT", 0, -28)
 	BankItems_OptionsFrame_WindowStyleText:SetText(L["Open BankItems with Blizzard windows"])
+	BankItems_OptionsFrame_WindowStyle:SetHitRectInsets(0, -1 * BankItems_OptionsFrame_WindowStyleText:GetWidth(), 0, 0)
 	BankItems_OptionsFrame_WindowStyle:SetScript("OnClick", function(self)
-		HideUIPanel(BankItems_Frame)
+		if InCombatLockdown() then
+			BankItems_Frame:Hide()
+		else
+			HideUIPanel(BankItems_Frame)
+		end
 		if BankItems_Save.WindowStyle == 2 then
 			BankItems_Save.WindowStyle = 1
 			self:SetChecked(false)
@@ -7690,9 +7765,9 @@ do
 
 	-- Bag Parent checkbox
 	BankItems_OptionsFrame_BagParent = CreateFrame("CheckButton", "BankItems_OptionsFrame_BagParent", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
-	BankItems_OptionsFrame_BagParent:SetPoint("TOPLEFT", 16, -101)
-	BankItems_OptionsFrame_BagParent:SetHitRectInsets(0, -300, 0, 0)
+	BankItems_OptionsFrame_BagParent:SetPoint("TOPLEFT",BankItems_OptionsFrame_WindowStyle,"TOPLEFT", 0, -28)
 	BankItems_OptionsFrame_BagParentText:SetText(L["Open BankItems bags with Blizzard bags"])
+	BankItems_OptionsFrame_BagParent:SetHitRectInsets(0, -1 * BankItems_OptionsFrame_BagParentText:GetWidth(), 0, 0)
 	BankItems_OptionsFrame_BagParent:SetScript("OnClick", function(self)
 		BankItems_Frame_OnHide()
 		if BankItems_Save.BagParent == 1 then
@@ -7715,9 +7790,9 @@ do
 
 	-- Option to restore showing Void Storage as a bag
 	BankItems_OptionsFrame_VoidBag = CreateFrame("CheckButton", "BankItems_OptionsFrame_VoidBag", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
-	BankItems_OptionsFrame_VoidBag:SetPoint("TOPLEFT", 16, -123)
-	BankItems_OptionsFrame_VoidBag:SetHitRectInsets(0, -300, 0, 0)
+	BankItems_OptionsFrame_VoidBag:SetPoint("TOPLEFT",BankItems_OptionsFrame_BagParent,"TOPLEFT", 0, -28)
 	BankItems_OptionsFrame_VoidBagText:SetText(L["Show void storage contents in a bag"])
+	BankItems_OptionsFrame_VoidBag:SetHitRectInsets(0, -1 * BankItems_OptionsFrame_VoidBagText:GetWidth(), 0, 0)
 	BankItems_OptionsFrame_VoidBag:SetScript("OnClick", function(self)
 		if BankItems_Save.voidBags then
 			BankItems_Save.voidBags = false
@@ -7727,7 +7802,11 @@ do
 		else
 			BankItems_Save.voidBags = true
 			if BankItems_VoidFrame:IsVisible()  then --if new frame is visible close it since we want to show the bag now
-				HideUIPanel(BankItems_VoidFrame)
+				if InCombatLockdown() then
+					BankItems_VoidFrame:Hide()
+				else
+					HideUIPanel(BankItems_VoidFrame)
+				end
 			end
 		end
 		self:SetChecked(BankItems_Save.voidBags)
@@ -7735,9 +7814,9 @@ do
 
 	-- Option to restore showing the Reagent Bank as a bag
 	BankItems_OptionsFrame_ReagentBag = CreateFrame("CheckButton", "BankItems_OptionsFrame_ReagentBag", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
-	BankItems_OptionsFrame_ReagentBag:SetPoint("TOPLEFT", 16, -145)
-	BankItems_OptionsFrame_ReagentBag:SetHitRectInsets(0, -300, 0, 0)
+	BankItems_OptionsFrame_ReagentBag:SetPoint("TOPLEFT",BankItems_OptionsFrame_VoidBag,"TOPLEFT", 0, -28)
 	BankItems_OptionsFrame_ReagentBagText:SetText(L["Show reagent bank contents in a bag"])
+	BankItems_OptionsFrame_ReagentBag:SetHitRectInsets(0, -1 * BankItems_OptionsFrame_ReagentBagText:GetWidth(), 0, 0)
 	BankItems_OptionsFrame_ReagentBag:SetScript("OnClick", function(self)
 		if BankItems_Save.reagentBags then
 			BankItems_Save.reagentBags = false
@@ -7747,7 +7826,11 @@ do
 		else
 			BankItems_Save.reagentBags = true
 			if BankItems_RBFrame:IsVisible()  then --if new frame is visible close it since we want to show the bag now
-				HideUIPanel(BankItems_RBFrame)
+				if InCombatLockdown() then
+					BankItems_RBFrame:Hide()
+				else
+					HideUIPanel(BankItems_RBFrame)
+				end
 			end
 		end
 		self:SetChecked(BankItems_Save.reagentBags)
@@ -7755,9 +7838,9 @@ do
 
 	-- Add Tooltip Info checkbox
 	BankItems_OptionsFrame_TooltipInfo = CreateFrame("CheckButton", "BankItems_OptionsFrame_TooltipInfo", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
-	BankItems_OptionsFrame_TooltipInfo:SetPoint("TOPLEFT", 16, -167)
-	BankItems_OptionsFrame_TooltipInfo:SetHitRectInsets(0, -300, 0, 0)
+	BankItems_OptionsFrame_TooltipInfo:SetPoint("TOPLEFT",BankItems_OptionsFrame_ReagentBag,"TOPLEFT", 0, -28)
 	BankItems_OptionsFrame_TooltipInfoText:SetText(L["Show extra item tooltip information"])
+	BankItems_OptionsFrame_TooltipInfo:SetHitRectInsets(0, -1 * BankItems_OptionsFrame_TooltipInfoText:GetWidth(), 0, 0)
 	BankItems_OptionsFrame_TooltipInfo:SetScript("OnClick", function(self)
 		if BankItems_Save.TooltipInfo then
 			BankItems_Save.TooltipInfo = false
@@ -7796,9 +7879,9 @@ do
 	
 	-- Save unique versions of items to tooltip count caches
 	BankItems_OptionsFrame_TTUnique = CreateFrame("CheckButton", "BankItems_OptionsFrame_TTUnique", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
-	BankItems_OptionsFrame_TTUnique:SetPoint("TOPLEFT", 16, -189)
-	BankItems_OptionsFrame_TTUnique:SetHitRectInsets(0, -300, 0, 0)
+	BankItems_OptionsFrame_TTUnique:SetPoint("TOPLEFT",BankItems_OptionsFrame_TooltipInfo,"TOPLEFT", 0, -28)
 	BankItems_OptionsFrame_TTUniqueText:SetText(L["Show only exact item matches in tooltip counts"])
+	BankItems_OptionsFrame_TTUnique:SetHitRectInsets(0, -1 * BankItems_OptionsFrame_TTUniqueText:GetWidth(), 0, 0)
 	BankItems_OptionsFrame_TTUnique:SetScript("OnClick", function(self)
 		BankItems_Save.TTUnique = not BankItems_Save.TTUnique
 		if BankItems_Save.TTUnique then
@@ -7811,13 +7894,76 @@ do
 		end
 	end)
 	
+	-- Sort LDB Tooltip checkbox
+	BankItems_OptionsFrame_SortLDBTooltip = CreateFrame("CheckButton", "BankItems_OptionsFrame_SortLDBTooltip", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
+	BankItems_OptionsFrame_SortLDBTooltip:SetPoint("TOPLEFT",BankItems_OptionsFrame_TTUnique,"TOPLEFT", 0, -28)
+	BankItems_OptionsFrame_SortLDBTooltipText:SetText(L["Sort data broker gold tooltip in ascending order"])
+	BankItems_OptionsFrame_SortLDBTooltip:SetHitRectInsets(0, -1 * BankItems_OptionsFrame_SortLDBTooltipText:GetWidth(), 0, 0)
+	BankItems_OptionsFrame_SortLDBTooltip:SetScript("OnClick", function(self)
+		BankItems_Save.SortLDBTooltip = not BankItems_Save.SortLDBTooltip
+	end)
+	
+	-- LDB Tooltip Character limit slider
+	BankItems_LDBTooltipLimitSlider = CreateFrame("Slider", "BankItems_LDBTooltipLimitSlider", BankItems_OptionsFrame, "OptionsSliderTemplate")
+	BankItems_LDBTooltipLimitSlider:SetWidth(150)
+	BankItems_LDBTooltipLimitSlider:SetHeight(16)
+	BankItems_LDBTooltipLimitSlider:SetPoint("LEFT",BankItems_OptionsFrame_SortLDBTooltipText,"RIGHT", 20, 4)
+	BankItems_LDBTooltipLimitSliderText:SetFontObject("GameFontHighlightSmall")
+	BankItems_LDBTooltipLimitSliderText:SetPoint("TOP",BankItems_LDBTooltipLimitSlider,"BOTTOM", 0, -20)
+	BankItems_LDBTooltipLimitSliderLow:SetText("1")
+	BankItems_LDBTooltipLimitSliderHigh:SetText("50")
+	BankItems_LDBTooltipLimitSlider:SetMinMaxValues(1, 50)
+	BankItems_LDBTooltipLimitSlider:SetValueStep(1)
+	BankItems_LDBTooltipLimitSlider:SetScript("OnValueChanged", function(self, value)
+		BankItems_LDBTooltipLimitSliderText:SetFormattedText(L["Entries Limit %d"], value)
+		BankItems_Save.LDBLimit = value
+	end)
+	
 	-- Add Money Tooltip checkbox
 	BankItems_OptionsFrame_MoneyTooltip = CreateFrame("CheckButton", "BankItems_OptionsFrame_MoneyTooltip", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
-	BankItems_OptionsFrame_MoneyTooltip:SetPoint("TOPLEFT", 16, -211)
-	BankItems_OptionsFrame_MoneyTooltip:SetHitRectInsets(0, -300, 0, 0)
+	BankItems_OptionsFrame_MoneyTooltip:SetPoint("TOPLEFT",BankItems_OptionsFrame_SortLDBTooltip,"TOPLEFT", 0, -28)
 	BankItems_OptionsFrame_MoneyTooltipText:SetText(L["Show character gold in total gold tooltip"])
+	BankItems_OptionsFrame_MoneyTooltip:SetHitRectInsets(0, -1 * BankItems_OptionsFrame_MoneyTooltipText:GetWidth(), 0, 0)
 	BankItems_OptionsFrame_MoneyTooltip:SetScript("OnClick", function(self)
 		BankItems_Save.MoneyTooltip = not BankItems_Save.MoneyTooltip
+		if BankItems_Save.MoneyTooltip then
+			BankItems_OptionsFrame_SortMoneyTooltip:Enable()
+			BankItems_MoneyTooltipLimitSlider:Enable()
+		else
+			BankItems_OptionsFrame_SortMoneyTooltip:Disable()
+			BankItems_MoneyTooltipLimitSlider:Disable()
+		end
+		if BankItems_Frame:IsVisible() then
+			BankItems_UpdateMoney()
+		end
+	end)
+	
+	-- Sort Money Tooltip checkbox
+	BankItems_OptionsFrame_SortMoneyTooltip = CreateFrame("CheckButton", "BankItems_OptionsFrame_SortMoneyTooltip", BankItems_OptionsFrame, "InterfaceOptionsCheckButtonTemplate")
+	BankItems_OptionsFrame_SortMoneyTooltip:SetPoint("LEFT",BankItems_OptionsFrame_MoneyTooltipText,"RIGHT", 10, 0)
+	BankItems_OptionsFrame_SortMoneyTooltipText:SetText(L["Sort Ascending"])
+	BankItems_OptionsFrame_SortMoneyTooltip:SetHitRectInsets(0, -1 * BankItems_OptionsFrame_SortMoneyTooltipText:GetWidth(), 0, 0)
+	BankItems_OptionsFrame_SortMoneyTooltip:SetScript("OnClick", function(self)
+		BankItems_Save.SortMoneyTooltip = not BankItems_Save.SortMoneyTooltip
+		if BankItems_Frame:IsVisible() then
+			BankItems_UpdateMoney()
+		end
+	end)
+	
+	-- Money Tooltip Character limit slider
+	BankItems_MoneyTooltipLimitSlider = CreateFrame("Slider", "BankItems_MoneyTooltipLimitSlider", BankItems_OptionsFrame, "OptionsSliderTemplate")
+	BankItems_MoneyTooltipLimitSlider:SetWidth(150)
+	BankItems_MoneyTooltipLimitSlider:SetHeight(16)
+	BankItems_MoneyTooltipLimitSlider:SetPoint("LEFT",BankItems_OptionsFrame_SortMoneyTooltipText,"RIGHT", 20, 4)
+	BankItems_MoneyTooltipLimitSliderText:SetFontObject("GameFontHighlightSmall")
+	BankItems_MoneyTooltipLimitSliderText:SetPoint("TOP",BankItems_MoneyTooltipLimitSlider,"BOTTOM", 0, -20)
+	BankItems_MoneyTooltipLimitSliderLow:SetText("1")
+	BankItems_MoneyTooltipLimitSliderHigh:SetText("50")
+	BankItems_MoneyTooltipLimitSlider:SetMinMaxValues(1, 50)
+	BankItems_MoneyTooltipLimitSlider:SetValueStep(1)
+	BankItems_MoneyTooltipLimitSlider:SetScript("OnValueChanged", function(self, value)
+		BankItems_MoneyTooltipLimitSliderText:SetFormattedText(L["Entries Limit %d"], value)
+		BankItems_Save.MoneyLimit = value
 		if BankItems_Frame:IsVisible() then
 			BankItems_UpdateMoney()
 		end
@@ -7825,7 +7971,7 @@ do
 	
 	-- Guildtooltip dropdown --align with other dropdown
 	BankItems_GTTDropDown = CreateFrame("Frame", "BankItems_GTTDropDown", BankItems_OptionsFrame, "UIDropDownMenuTemplate")
-	BankItems_GTTDropDown:SetPoint("TOPLEFT", 5, -250)
+	BankItems_GTTDropDown:SetPoint("TOPLEFT",BankItems_OptionsFrame_MoneyTooltip,"TOPLEFT", -11, -39)
 	BankItems_GTTDropDown:SetHitRectInsets(16, 16, 0, 0)
 	UIDropDownMenu_SetWidth(BankItems_GTTDropDown, 320)
 	UIDropDownMenu_EnableDropDown(BankItems_GTTDropDown)
@@ -7835,7 +7981,7 @@ do
 
 	-- Behavior dropdown
 	BankItems_BehaviorDropDown = CreateFrame("Frame", "BankItems_BehaviorDropDown", BankItems_OptionsFrame, "UIDropDownMenuTemplate")
-	BankItems_BehaviorDropDown:SetPoint("TOPLEFT", 5, -290)
+	BankItems_BehaviorDropDown:SetPoint("TOPLEFT",BankItems_GTTDropDown,"TOPLEFT", 0, -40)
 	BankItems_BehaviorDropDown:SetHitRectInsets(16, 16, 0, 0)
 	UIDropDownMenu_SetWidth(BankItems_BehaviorDropDown, 320)
 	UIDropDownMenu_EnableDropDown(BankItems_BehaviorDropDown)
@@ -7845,9 +7991,9 @@ do
 
 	-- Minimap Button Radius slider
 	BankItems_ButtonRadiusSlider = CreateFrame("Slider", "BankItems_ButtonRadiusSlider", BankItems_OptionsFrame, "OptionsSliderTemplate")
-	BankItems_ButtonRadiusSlider:SetWidth(335)
+	BankItems_ButtonRadiusSlider:SetWidth(225)
 	BankItems_ButtonRadiusSlider:SetHeight(16)
-	BankItems_ButtonRadiusSlider:SetPoint("TOPLEFT", 25, -334)
+	BankItems_ButtonRadiusSlider:SetPoint("TOPLEFT",BankItems_BehaviorDropDown,"TOPLEFT", 20, -44)
 	BankItems_ButtonRadiusSliderLow:SetText("0")
 	BankItems_ButtonRadiusSliderHigh:SetText("200")
 	BankItems_ButtonRadiusSlider:SetMinMaxValues(0,200)
@@ -7860,9 +8006,9 @@ do
 
 	-- Minimap Button Position slider
 	BankItems_ButtonPosSlider = CreateFrame("Slider", "BankItems_ButtonPosSlider", BankItems_OptionsFrame, "OptionsSliderTemplate")
-	BankItems_ButtonPosSlider:SetWidth(335)
+	BankItems_ButtonPosSlider:SetWidth(225)
 	BankItems_ButtonPosSlider:SetHeight(16)
-	BankItems_ButtonPosSlider:SetPoint("TOPLEFT", 25, -367)
+	BankItems_ButtonPosSlider:SetPoint("LEFT",BankItems_ButtonRadiusSlider,"RIGHT", 30, 0)
 	BankItems_ButtonPosSliderLow:SetText("0")
 	BankItems_ButtonPosSliderHigh:SetText("360")
 	BankItems_ButtonPosSlider:SetMinMaxValues(0, 360)
@@ -7875,9 +8021,9 @@ do
 
 	-- Transparency slider
 	BankItems_TransparencySlider = CreateFrame("Slider", "BankItems_TransparencySlider", BankItems_OptionsFrame, "OptionsSliderTemplate")
-	BankItems_TransparencySlider:SetWidth(335)
+	BankItems_TransparencySlider:SetWidth(225)
 	BankItems_TransparencySlider:SetHeight(16)
-	BankItems_TransparencySlider:SetPoint("TOPLEFT", 25, -400)
+	BankItems_TransparencySlider:SetPoint("TOPLEFT",BankItems_ButtonRadiusSlider,"TOPLEFT", 0, -33)
 	BankItems_TransparencySliderLow:SetText("25%")
 	BankItems_TransparencySliderHigh:SetText("100%")
 	BankItems_TransparencySlider:SetMinMaxValues(25, 100)
@@ -7893,9 +8039,9 @@ do
 
 	-- Scale slider
 	BankItems_ScaleSlider = CreateFrame("Slider", "BankItems_ScaleSlider", BankItems_OptionsFrame, "OptionsSliderTemplate")
-	BankItems_ScaleSlider:SetWidth(335)
+	BankItems_ScaleSlider:SetWidth(225)
 	BankItems_ScaleSlider:SetHeight(16)
-	BankItems_ScaleSlider:SetPoint("TOPLEFT", 25, -433)
+	BankItems_ScaleSlider:SetPoint("LEFT",BankItems_TransparencySlider,"RIGHT", 30, 0)
 	BankItems_ScaleSliderLow:SetText("50%")
 	BankItems_ScaleSliderHigh:SetText("100%")
 	BankItems_ScaleSlider:SetMinMaxValues(50, 100)
@@ -7927,7 +8073,7 @@ do
 	
 	-- Data Deletion dropdowns
 	BankItems_DelUserDropdown = CreateFrame("Frame", "BankItems_DelUserDropdown", BankItems_OptionsFrame, "UIDropDownMenuTemplate")
-	BankItems_DelUserDropdown:SetPoint("TOPLEFT", 5, -479)
+	BankItems_DelUserDropdown:SetPoint("TOPLEFT",BankItems_TransparencySlider,"TOPLEFT", -20, -46)
 	BankItems_DelUserDropdown:SetHitRectInsets(16, 16, 0, 0)
 	UIDropDownMenu_SetWidth(BankItems_DelUserDropdown, 320)
 	UIDropDownMenu_EnableDropDown(BankItems_DelUserDropdown)
@@ -7936,7 +8082,7 @@ do
 	BankItems_DelUserDropdownLabel:SetText(L["Delete a Character:"])
 	
 	BankItems_DelGuildDropdown = CreateFrame("Frame", "BankItems_DelGuildDropdown", BankItems_OptionsFrame, "UIDropDownMenuTemplate")
-	BankItems_DelGuildDropdown:SetPoint("TOPLEFT", 5, -524)
+	BankItems_DelGuildDropdown:SetPoint("TOPLEFT",BankItems_DelUserDropdown,"TOPLEFT", 0, -45)
 	BankItems_DelGuildDropdown:SetHitRectInsets(16, 16, 0, 0)
 	UIDropDownMenu_SetWidth(BankItems_DelGuildDropdown, 320)
 	UIDropDownMenu_EnableDropDown(BankItems_DelGuildDropdown)
@@ -7996,8 +8142,20 @@ function BankItems_Options_Init(self, event)
 	if BankItems_Save.reagentBags == nil then
 		BankItems_Save.reagentBags = false
 	end
+	if BankItems_Save.SortLDBTooltip == nil then
+		BankItems_Save.SortLDBTooltip = true
+	end
+	if BankItems_Save.LDBLimit == nil then
+		BankItems_Save.LDBLimit = 50
+	end
 	if BankItems_Save.MoneyTooltip == nil then
 		BankItems_Save.MoneyTooltip = false
+	end
+	if BankItems_Save.SortMoneyTooltip == nil then
+		BankItems_Save.SortMoneyTooltip = true
+	end
+	if BankItems_Save.MoneyLimit == nil then
+		BankItems_Save.MoneyLimit = 50
 	end
 	
 
@@ -8231,7 +8389,19 @@ function BankItems_Options_OnShow()
 	BankItems_OptionsFrame_VoidBag:SetChecked(BankItems_Save.voidBags)
 	BankItems_OptionsFrame_ReagentBag:SetChecked(BankItems_Save.reagentBags)
 	BankItems_OptionsFrame_TooltipInfo:SetChecked(BankItems_Save.TooltipInfo)
+	BankItems_OptionsFrame_SortLDBTooltip:SetChecked(BankItems_Save.SortLDBTooltip)
+	BankItems_LDBTooltipLimitSlider:SetValue(BankItems_Save.LDBLimit)
 	BankItems_OptionsFrame_MoneyTooltip:SetChecked(BankItems_Save.MoneyTooltip)
+	BankItems_OptionsFrame_SortMoneyTooltip:SetChecked(BankItems_Save.SortMoneyTooltip)
+	BankItems_MoneyTooltipLimitSlider:SetValue(BankItems_Save.MoneyLimit)
+	if BankItems_Save.MoneyTooltip then
+		BankItems_OptionsFrame_SortMoneyTooltip:Enable()
+		BankItems_MoneyTooltipLimitSlider:Enable()
+	else
+		BankItems_OptionsFrame_SortMoneyTooltip:Disable()
+		BankItems_MoneyTooltipLimitSlider:Disable()
+	end
+	
 	BankItems_ButtonRadiusSlider:SetValue(BankItems_Save.ButtonRadius)
 	BankItems_ButtonPosSlider:SetValue(BankItems_Save.ButtonPosition)
 	BankItems_TransparencySlider:SetValue(BankItems_Save.Transparency)
