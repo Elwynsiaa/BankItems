@@ -8143,7 +8143,7 @@ function BankItems_Options_Init(self, event)
 		BankItems_Save.reagentBags = false
 	end
 	if BankItems_Save.SortLDBTooltip == nil then
-		BankItems_Save.SortLDBTooltip = true
+		BankItems_Save.SortLDBTooltip = false
 	end
 	if BankItems_Save.LDBLimit == nil then
 		BankItems_Save.LDBLimit = 50
@@ -8152,7 +8152,7 @@ function BankItems_Options_Init(self, event)
 		BankItems_Save.MoneyTooltip = false
 	end
 	if BankItems_Save.SortMoneyTooltip == nil then
-		BankItems_Save.SortMoneyTooltip = true
+		BankItems_Save.SortMoneyTooltip = false
 	end
 	if BankItems_Save.MoneyLimit == nil then
 		BankItems_Save.MoneyLimit = 50
